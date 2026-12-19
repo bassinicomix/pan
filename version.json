@@ -1,6 +1,6 @@
 {
- "version": 87,
+ "version": 88,
  "file": "index.html",
- "sha256": "4835685dd34a7bc367bce831488e751d4f785a09bc64212decfa1dbba4691ab5",
- "note": "Controluce rifatto: una luce dietro al modello, con una scheda tutta sua e comandi per angolo, avvolgimento e nitidezza."
+ "sha256": "9201637d9537b00af216c6fb2f5ebf88f29b9f7e97a3a99b3c42a19214c7593b",
+ "note": "PAN non si collega più a Internet per mostrarsi: il carattere dell'interfaccia ora è dentro il programma. Normal map piatta corretta sulle schede NVIDIA (128 invece di 127). Riga dei diritti nel menu Aiuto."
 }
