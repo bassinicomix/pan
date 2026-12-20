@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 96,
+ "version": 97,
  "file": "index.html",
- "sha256": "af3593a5893bf3eaebf8af1c91a43b886e087f01a014549ad0b5a592510ab618",
- "note": "Fino a quattro anteprime indipendenti. Clic destro sul modellino per aggiungere la vista opposta o dividere la viewport a destra o in basso."
+ "sha256": "ffb312c34b332f84f89d63c298f24d0f3354980e3d68cefc59570f7f3108b1d3",
+ "note": "Una barra per le anteprime unite. Clicca sulla vista da controllare. Con il clic destro puoi nascondere e mostrare i comandi."
 }

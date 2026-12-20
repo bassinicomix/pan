@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="96">
+<meta name="lab-version" content="97">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1833,6 +1833,29 @@ body.noui .previewDivider,.previewDivider[hidden],.previewMenu[hidden]{display:n
   .dk[data-edge=split] .overviewBar .btn{flex:none;height:20px;font-size:10px}
  }
 }
+
+/* Un solo gruppo di comandi per le anteprime integrate. */
+.previewTools{position:absolute;display:flex;align-items:center;gap:8px;pointer-events:auto;
+ padding:5px 9px;background:var(--panel);border-radius:8px;box-sizing:border-box}
+.previewTools[hidden]{display:none}
+.previewTools strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.previewTools .dkx{padding:0}
+.previewTools .overviewBar{margin-left:auto;gap:4px}
+.previewTools .overviewBar .btn{padding-inline:8px}
+.previewTools.stacked{display:grid;grid-template-columns:1fr auto;grid-template-rows:24px 25px;gap:5px;padding:5px 7px}
+.previewTools.stacked .overviewBar{grid-column:1/-1;margin:0}
+.previewTools.stacked .btn{padding:0 3px}
+.dk.toolsOff .overviewBar,.dk.sharedPreview .overviewBar,.dk.joinedPreview .overviewBar:not(.joinedBar){display:none}
+.dk.chosenPreview .overviewBox::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ box-shadow:inset 0 0 0 2px var(--accent)}
+.dk.sharedPreview>.dkh{position:absolute;z-index:2;top:3px;left:50%;transform:translateX(-50%);margin:0;
+ background:var(--panel);border:0;border-radius:5px;opacity:0;transition:opacity .15s}
+.dk.sharedPreview:not(.toolsOff)>.dkh:hover{opacity:1}
+.dk.sharedPreview>.dkh .dkt,.dk.sharedPreview>.dkh .dkx,.dk.sharedPreview>.dkh .dockClose{display:none}
+.dk.sharedPreview>.dkh .grip{height:12px;width:28px;cursor:grab}
+.dk.sharedPreview.toolsOff>.dkh{display:none}
+.dk.sharedPreview .dkb{padding:1px}
+.dk.sharedPreview .overviewBox{border-radius:6px}
 
 </style>
 
@@ -4758,7 +4781,7 @@ const overview=(()=>{
   }
  }
  function orient(y,p=0){yaw=y;pitch=p;fixed=true;epoch++;save();}
- return {id:'overview'+suffix,panel,display,changed,tick,orient,get visible(){return visible;},
+ return {id:'overview'+suffix,panel,bar,display,changed,tick,orient,get visible(){return visible;},
   get angle(){return fixed?{yaw,pitch}:source();}};
  }
  const views=Array.from({length:4},(_,i)=>create(i));
@@ -5608,6 +5631,84 @@ function hitTarget(targets,x,y){
  return null;
 }
 
+// I controlli appartengono alla vista: si spostano nella barra comune senza copiare lo stato.
+const previewTools=elx('div','previewTools isl'),previewLabel=elx('strong'),previewMode=elx('div','dkx');
+previewTools.append(previewLabel,previewMode);root.append(previewTools);
+const controlKey='pan-preview-controls';
+let selected=[],hiddenTools=new Set(),controlSets=[];
+try{
+ const prefs=JSON.parse(localStorage.getItem(controlKey));
+ if(Array.isArray(prefs?.selected))selected=prefs.selected.filter(id=>previews.has(id));
+ if(Array.isArray(prefs?.hidden))hiddenTools=new Set(prefs.hidden);
+}catch(_){}
+function rememberTools(){
+ try{localStorage.setItem(controlKey,JSON.stringify({selected,hidden:[...hiddenTools]}));}catch(_){}
+}
+function selectPreview(id){
+ if(!previews.has(id))return;
+ selected=[id,...selected.filter(p=>p!==id)];rememberTools();
+ const set=controlSets.find(s=>s.ids.includes(id));
+ if(set&&set.current!==id)mountTools(set,id);
+}
+function mountTools(set,id){
+ const v=previews.get(id);
+ if(set.current){
+  const prev=previews.get(set.current);
+  prev.bar.classList.remove('joinedBar');store.append(prev.display);prev.panel.append(prev.bar);
+ }
+ set.current=id;
+ for(const g of set.members)g.el.classList.toggle('chosenPreview',set.ids.length>1&&g.act===id);
+ if(set.split){
+  previewLabel.textContent=T(TITLES[id])+(id==='overview'?' 1':'');
+  previewTools.dataset.view=id;
+ }
+ if(hiddenTools.has(set.key))return;
+ if(set.split){
+  previewMode.append(v.display);previewTools.append(v.bar);
+ }else{
+  const anchor=set.members[0];v.bar.classList.toggle('joinedBar',set.ids.length>1);
+  anchor.el.querySelector('.dkx').append(v.display);
+  panes[anchor.act].append(v.bar);
+ }
+}
+function refreshPreviewControls(){
+ // Distingui le finestre agganciate dai pannelli semplicemente sovrapposti.
+ const pool=groups.filter(g=>previews.has(g.act));
+ const touching=(a,b)=>wide()&&!a.edge&&!b.edge&&(
+  (Math.abs(xover(a,b)+GAP)<=1&&yover(a,b)>.5*Math.min(a.hh,b.hh))||
+  (Math.abs(yover(a,b)+GAP)<=1&&xover(a,b)>.5*Math.min(a.w,b.w)));
+ controlSets=[];previewTools.hidden=true;
+ for(const g of groups)g.el.classList.remove('sharedPreview','chosenPreview','joinedPreview','toolsOff');
+ for(const v of previews.values()){
+  v.bar.classList.remove('joinedBar');if(v.bar.parentNode!==v.panel)v.panel.append(v.bar);
+  if(v.display.parentNode!==store)store.append(v.display);
+ }
+ while(pool.length){
+  const first=pool.shift(),members=[first],split=wide()&&first.edge==='split'&&pool.some(g=>g.edge==='split');
+  for(const a of members){
+   for(let i=pool.length-1;i>=0;i--){
+    if(split?pool[i].edge==='split':touching(a,pool[i]))members.push(...pool.splice(i,1));
+   }
+  }
+  const ids=members.map(g=>g.act),key=split?'split':ids.slice().sort().join('+');
+  const set={members,ids,split,key};controlSets.push(set);
+  const hidden=hiddenTools.has(key);
+  if(split)previewTools.hidden=hidden;
+  for(const g of members){
+   g.el.classList.toggle('sharedPreview',split);
+   g.el.classList.toggle('joinedPreview',!split&&members.length>1);
+   g.el.classList.toggle('toolsOff',hidden);
+  }
+  mountTools(set,selected.find(p=>ids.includes(p))||ids[0]);
+ }
+}
+root.addEventListener('pointerdown',e=>{
+ if(e.target.closest('.previewTools,.overviewBar,.dkx,.dockClose,.dkr'))return;
+ const g=groups.find(g=>g.el.contains(e.target));
+ if(g)selectPreview(g.act);
+},true);
+document.addEventListener('pan-language',refreshPreviewControls);
+
 // Una zona della viewport è riservata alle anteprime. La tela rimane l'unica superficie di pittura.
 let splitSide='right',splitSize=.37,splitBounds=null;
 const divider=elx('div','previewDivider');
@@ -5635,6 +5736,12 @@ function fitDivision(){
  divider.setAttribute('aria-orientation',vertical?'vertical':'horizontal');
  divider.setAttribute('aria-valuenow',Math.round(size/length*100));
  set(divider,vertical?x+main:x,vertical?y:y+main,vertical?space:w,vertical?h:space);
+ if(!previewTools.hidden){
+  const height=area.w>=485?39:65;
+  set(previewTools,area.x,area.y,area.w,height);
+  previewTools.classList.toggle('stacked',height===65);
+  area.y+=height+4;area.h-=height+4;
+ }
  const n=divided.length;
  const cols=vertical?(n>2&&area.w>=460?2:1):n===4&&area.w<880?2:Math.min(n,Math.max(1,Math.floor(area.w/216)));
  const rows=Math.ceil(n/cols),gap=5;
@@ -5672,7 +5779,7 @@ function newPreview(opposite){
    }
   }
  }
- const g=restorePane(v.id);if(!g)return;
+ const g=restorePane(v.id);if(!g)return;selectPreview(v.id);
  if(opposite){
   const a=opposite.angle;v.orient(a.yaw+Math.PI,-a.pitch);
   if(gof(opposite.id)?.edge==='split')dividePreview(v.id,splitSide);
@@ -5694,14 +5801,26 @@ document.addEventListener('pointerdown',e=>{if(!previewMenu.contains(e.target))h
 window.addEventListener('blur',hidePreviewMenu);
 window.addEventListener('keydown',e=>{if(!previewMenu.hidden&&e.key==='Escape'){hidePreviewMenu();e.stopImmediatePropagation();}},true);
 root.addEventListener('contextmenu',e=>{
- const group=groups.find(g=>g.el.contains(e.target)),v=previews.get(group?.act);
+ const group=groups.find(g=>g.el.contains(e.target));
+ const controls=controlSets.find(s=>s.members.includes(group));
+ const ownerId=e.target.closest('.overviewBar,.dkx')?controls?.current:group?.act;
+ const v=previews.get(previewTools.contains(e.target)?previewTools.dataset.view:ownerId);
  if(!v||S)return;
  e.preventDefault();e.stopPropagation();closeMenus();
- const it=LANG==='it',id=v.id;
+ const it=LANG==='it',id=v.id;selectPreview(id);
  previewMenu.replaceChildren();
  function item(name,label,en,fn,disabled=false){
   const el=elx('button','mi',it?label:en);el.type='button';el.dataset.action=name;el.disabled=disabled;
   el.onclick=()=>{hidePreviewMenu();fn();};previewMenu.append(el);
+ }
+ const owner=controlSets.find(s=>s.ids.includes(id));
+ if(owner){
+  const key=owner.key,hidden=hiddenTools.has(key);
+  item('controls',hidden?'Mostra comandi':'Nascondi comandi',hidden?'Show controls':'Hide controls',()=>{
+   if(hidden)hiddenTools.delete(key);else hiddenTools.add(key);
+   rememberTools();refreshPreviewControls();fitDivision();
+  });
+  previewMenu.append(elx('hr'));
  }
  const full=overview.views.every(o=>gof(o.id));
  item('add','Nuova anteprima','New preview',()=>newPreview(),full);
@@ -5741,6 +5860,7 @@ root.addEventListener('contextmenu',e=>{
   close.title=(LANG==='it'?'Chiudi ':'Close ')+T(TITLES[g.act]);close.setAttribute('aria-label',close.title);
   if(g.el.dataset.act&&g.el.dataset.act!==g.act&&motionOK()&&!dragged)b.animate([{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:138,easing:'ease-out'});
   g.el.dataset.act=g.act;
+  if(groups.includes(g))refreshPreviewControls();
   requestAnimationFrame(()=>{if(!tb.isConnected)return;const t=tb.querySelector('[aria-selected=true]');if(t)tb.scrollLeft+=t.offsetLeft-tb.offsetLeft-(tb.clientWidth-t.offsetWidth)/2;});if(g.act==='ref'&&R)requestAnimationFrame(()=>{try{R.fit();R.draw();}catch(err){}});}
  function put(g){const horizontal=wide()&&g.edge!=='split'&&(g.edge||g.w>=500&&g.w>=g.hh*2.15);
   g.el.classList.toggle('horizontal',!!horizontal);g.el.dataset.edge=g.edge||'';
@@ -5754,7 +5874,7 @@ root.addEventListener('contextmenu',e=>{
   /* una colonna che va da cima a fondo: un gruppo (i livelli, se ci sono) prende lo spazio che avanza */
   const tops=groups.filter(g=>Math.abs(g.y-TOP)<=2);tops.forEach(t=>{const col=[t];let cur=t;for(;;){const nx=groups.find(o=>!col.includes(o)&&Math.abs(o.y-(cur.y+cur.hh)-GAP)<=2&&xover(o,cur)>Math.min(o.w,cur.w)*.5);if(!nx)break;col.push(nx);cur=nx;}
    if(Math.abs(cur.y+cur.hh-(H-M))>2)return;let st=col.find(g=>g.tabs.includes('layers'))||col.slice().sort((a,b)=>b.hh-a.hh)[0];const i=col.indexOf(st);col.forEach((g,k)=>{g.ay=k<i?'t':k>i?'b':'s';});});}
- function relayout(){if(!wide()){groups.forEach(put);toolPut();divider.hidden=true;return;}const W=WW(),H=HH();groups.forEach(g=>{g.w=clamp(g.w,MINW,Math.max(MINW,W-2*M));g.x=g.ax==='r'?W-g.ox-g.w:g.ox;
+ function relayout(){if(!wide()){groups.forEach(put);toolPut();divider.hidden=true;refreshPreviewControls();return;}const W=WW(),H=HH();groups.forEach(g=>{g.w=clamp(g.w,MINW,Math.max(MINW,W-2*M));g.x=g.ax==='r'?W-g.ox-g.w:g.ox;
    if(g.ay==='s'){g.y=g.oy;g.hh=Math.max(MINH,H-g.oy-g.ob);}else if(g.ay==='b'){g.hh=Math.min(g.hh,Math.max(MINH,H-TOP-M));g.y=H-g.ob-g.hh;}else g.y=g.oy;
    g.hh=Math.min(g.hh,H-TOP-M);g.x=clamp(g.x,M,Math.max(M,W-M-g.w));g.y=clamp(g.y,TOP,Math.max(TOP,H-M-g.hh));put(g);});toolPut();fitStrips();after();}
  /* --- aggancio --- */
@@ -5836,7 +5956,7 @@ root.addEventListener('contextmenu',e=>{
  /* --- spazio libero per la vista, e le cose che seguono i pannelli --- */
  function free(forSplit=false){const W=WW();if(!wide()||document.body.classList.contains('noui'))return[0,W];const items=groups.filter(g=>!g.edge&&(!forSplit||!previews.has(g.act))).map(g=>({x:g.x,w:g.w})).concat(toolRects());let lx=0,rx=W;
   for(let k=0;k<4;k++)items.forEach(o=>{if(o.x<=lx+GAP+M+2&&o.x+o.w<W*.62)lx=Math.max(lx,o.x+o.w);if(o.x+o.w>=rx-GAP-M-2&&o.x>W*.38)rx=Math.min(rx,o.x);});return rx-lx>220?[lx,rx]:[0,W];}
- function after(){fitDivision();const f=free(true);document.body.style.setProperty('--axl',(f[0]+(f[0]>0?12:14))+'px');
+ function after(){refreshPreviewControls();fitDivision();const f=free(true);document.body.style.setProperty('--axl',(f[0]+(f[0]>0?12:14))+'px');
   {/* l'indicatore della penna resta in basso a sinistra, a meno che lì ci sia un pannello */const H=HH(),hit=groups.some(g=>g.x<300&&g.y+g.hh>H-52)||toolRects().some(o=>o.x<300&&o.y+o.hh>H-52);document.body.style.setProperty('--hudl',(hit?f[0]+12:12)+'px');}if(window.__bs&&!$('#brushPop').hidden)window.__bs.place();window.dispatchEvent(new CustomEvent('lab-layout'));}
  {const ob=$('#onlyBtn'),fly=document.querySelector('.pfly');if(ob&&fly)ob.addEventListener('click',()=>{if(fly.hidden)return;const r=ob.getBoundingClientRect(),w=fly.offsetWidth;if(tool.side==='r'||r.right+10+w>WW()-8)fly.style.left=Math.max(8,r.left-10-w)+'px';});
   const bo=$('#bifOpen'),bp=$('#bifPop');if(bo&&bp)bo.addEventListener('click',()=>{if(bp.hidden||!wide())return;const g=gof('layers');if(!g)return;const w=bp.offsetWidth||320,h=bp.offsetHeight||300,x=g.x-GAP-w>=M?g.x-GAP-w:Math.min(WW()-w-M,g.x+g.w+GAP);bp.style.left=Math.max(M,x)+'px';bp.style.right='auto';bp.style.top=clamp(g.y,TOP,Math.max(TOP,HH()-h-M))+'px';});}
@@ -5882,7 +6002,7 @@ root.addEventListener('contextmenu',e=>{
  $('#miAddOverview').onclick=()=>{closeMenus();newPreview();};
  $('#miOverview').onclick=()=>{
   const g=restorePane('overview');if(!g)return;
-  show('overview');g.el.style.zIndex=g.z=++zc;closeMenus();overview.changed();
+  show('overview');selectPreview('overview');g.el.style.zIndex=g.z=++zc;closeMenus();overview.changed();
  };
  window.__dock={restore:restorePane,get groups(){return groups.map(g=>({id:g.id,edge:g.edge,tabs:g.tabs.slice(),act:g.act,x:Math.round(g.x),y:Math.round(g.y),w:Math.round(g.w),h:Math.round(g.hh),ax:g.ax,ay:g.ay}));},get tool(){return{...tool};},free,show,set:n=>{setLayout(preset(n));save();},relayout,rects:el=>others({el}),snapMove:(el,x,y,w,h)=>snapMove({el,w,hh:h},x,y),
   float:(p,x,y)=>floatP(p,x,y)};
@@ -7097,12 +7217,14 @@ const GUIDE=[
  ['- **Organizzare** · [[overview|Anteprima]] · [[panels|Pannelli]] · [[tablet|iPad]] · [[keys|Scorciatoie]]','- **Arrange** · [[overview|Preview]] · [[panels|Panels]] · [[tablet|iPad]] · [[keys|Shortcuts]]'],
  ['- **Condividere** · [[movie|Time-lapse]] · [[bridge|Blender]] · [[export|Texture]]','- **Share** · [[movie]] · [[bridge]] · [[export]]'],
  ['! **F1** apre e chiude la guida. Cerca più parole e premi Invio per il primo risultato. [[updates|Aggiornare PAN Studio]]','! **F1** opens and closes help. Search for several words and press Enter for the first result. [[updates|Update PAN Studio]]']);
- topic('overview','Anteprima del modello','Model preview','navigatore navigator zoom miniatura finestra fissa rotazione intero angolo reference viewport divisione anteprime multiple split frontale posteriore',{menu:'#miOverview'},
+ topic('overview','Anteprima del modello','Model preview','navigatore navigator zoom miniatura finestra fissa rotazione intero angolo reference viewport divisione anteprime multiple barra pulsanti nascondi comandi controls toolbar split frontale posteriore',{menu:'#miOverview'},
  ['Apri **Vista → Anteprima**. Mentre dipingi un dettaglio, qui vedi il modello intero aggiornato, anche quando lavori sulle UV.','Open **View → Preview**. Watch the whole model update while painting details, even in UV view.'],
  ['Il menu accanto al titolo sceglie cosa mostrare. Lascia **Come tela** per seguire la vista principale. Per dipingere senza luci e controllare il volume, scegli **Colore** sulla tela e **Illuminato** nell’anteprima. La rotazione resta indipendente da questa scelta.','Use the menu beside the title to choose what to display. **As canvas** follows the main view. To paint without lighting and check volume, choose **Colour** on the canvas and **Lit** in the preview. Rotation works independently.'],
  ['Puoi anche controllare **Normali**, **Normal map** o **Compose**. Le [[wear|mappe del modello]] si attivano dopo il calcolo. La scelta delle mappe calcolate vale per il documento aperto.','You can also inspect **Normals**, **Normal map** or **Compose**. [[wear|Mesh maps]] become available after baking and apply to the current document.'],
  ['**Fronte e retro** · Clic destro sul modellino → **Frontale**. Ripeti il clic destro e scegli **Aggiungi vista opposta**. Ogni anteprima ha la propria rotazione e il proprio menu di visualizzazione. Con **Vista → Nuova anteprima** puoi aprirne fino a quattro.','**Front and back** · Right-click the miniature and choose **Front**. Right-click again and choose **Add opposite view**. Each preview has its own rotation and display menu. Use **View → New preview** for up to four previews.'],
  ['**Dividi viewport** · Clic destro su ciascuna anteprima per inserirla a destra o in basso. Le viste integrate condividono la stessa zona. Trascina il separatore per regolarla. **Rendi flottante** stacca la singola vista. Dipingi nella tela principale. Su schermi stretti PAN adatta la disposizione allo spazio disponibile.','**Split viewport** · Right-click each preview to insert it on the right or below. Integrated views share one area. Drag the divider to resize it. **Float preview** detaches a view. Paint in the main canvas. On narrow screens PAN adapts to available space.'],
+ ['**Comandi condivisi** · Clicca su una vista per selezionarla. Il bordo arancione indica dove agiscono il menu di visualizzazione e i pulsanti. Le anteprime integrate nella viewport o agganciate per i bordi condividono i comandi. Ogni finestra separata ha i suoi.','**Shared controls** · Click a preview to select it. The orange border shows which view the display menu and buttons control. Split or edge-snapped previews share one set of controls. Separate windows have their own.'],
+ ['**Clic destro → Nascondi comandi** libera spazio per il modello nell’intero gruppo o nella singola finestra separata. Per recuperarli fai clic destro sul modello e scegli **Mostra comandi**. PAN ricorda la scelta al riavvio.','**Right-click → Hide controls** gives more space to the model throughout the group or in one separate window. Right-click the model and choose **Show controls** to bring them back. PAN remembers this on restart.'],
  ['- **Segui rotazione** segue solo la rotazione della vista 3D. Zoom e spostamenti restano nella vista principale.','- **Follow rotation** tracks only the 3D view rotation. Zoom and pan stay in the main view.'],
  ['- **Fissa** conserva l’angolo attuale. Trascina sul modellino per sceglierne un altro senza muovere la tela. Un doppio clic torna a seguire la rotazione.','- **Fixed** holds the current angle. Drag on the miniature to choose a different angle without moving the canvas. Double-click to resume following.'],
  ['- **Copia angolo** prende la rotazione attuale della tela e la fissa nell’anteprima.','- **Copy angle** copies the current canvas rotation and locks it in the preview.'],
@@ -7361,7 +7483,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Fino a quattro anteprime indipendenti. Clic destro sul modellino per aggiungere la vista opposta o dividere la viewport a destra o in basso.','Up to four independent previews. Right-click a miniature to add the opposite view or split the viewport to the right or below.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Una barra per le anteprime unite. Clicca sulla vista da controllare. Con il clic destro puoi nascondere e mostrare i comandi.','Joined previews share one toolbar. Click a preview to control it. Right-click to hide or show controls.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
