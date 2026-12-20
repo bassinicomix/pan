@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 95,
+ "version": 96,
  "file": "index.html",
- "sha256": "430c625ab377bcbee2d1175cf15e45fe639e9c15cc5697e3ef9a24e1a783083d",
- "note": "Anteprima indipendente. Dipingi in Colore e scegli Illuminato nel menu accanto al titolo Anteprima. Come tela ripristina la sincronizzazione."
+ "sha256": "af3593a5893bf3eaebf8af1c91a43b886e087f01a014549ad0b5a592510ab618",
+ "note": "Fino a quattro anteprime indipendenti. Clic destro sul modellino per aggiungere la vista opposta o dividere la viewport a destra o in basso."
 }
