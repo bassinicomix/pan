@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 90,
+ "version": 91,
  "file": "index.html",
- "sha256": "dc121fd312080b11b47a0775bd840806e89e66b33fb96a6ad0be38a98860970f",
- "note": "Time-lapse esportabile in Pittura, risposta adattiva della penna e nuovi controlli per il rilievo dalle pennellate."
+ "sha256": "844fc73e934d533d37b7cfc67b24d4574aa0a8b05122e17b936e8ef8fc7c4142",
+ "note": "Secchiello corretto dopo una pennellata. Parte collegata funziona anche nella vista UV. Colore simile può campionare il livello attivo o il colore visibile."
 }
