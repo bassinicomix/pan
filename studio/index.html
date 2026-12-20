@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="91">
+<meta name="lab-version" content="92">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -3160,7 +3160,7 @@ function drawScene0(toTex,blm){if(NB&&NB.show&&!toTex&&!noModel)nbTick();const n
   {const wc=wireCol();gl.uniform4f(w.u.uCol,wc[0],wc[1],wc[2],wc[3]);}gl.bindVertexArray(wire.vao);gl.drawArrays(gl.LINES,0,wire.n);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);}}
 function frame(){const f0=performance.now();if(typeof navStep==='function'&&NAVS)navStep(f0);const busy=dirty||!!S;posR=null;
  if(queuedCursor){const {e,m,stroke}=queuedCursor;queuedCursor=null;if(S&&S===stroke){moveRing(m);hud(e,true);}}
- if(stageChanged||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S&&!S.kind&&flush())paintStep();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;lapse.capture();}}if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
+ if(stageChanged||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S&&!S.kind&&flush())paintStep();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;lapse.capture();}}if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
 var PF={on:false,n:0,f:0,dab:0,proj:0,comp:0,draw:0,max:0};window.__pf=PF;function pfFrame(){const fin=()=>{if(!PF.fb){PF.tx=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);PF.fb=mkFbo([PF.tx]);PF.px=new Uint8Array(4);}gl.bindFramebuffer(F,PF.fb);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PF.px);return performance.now();};let t0=fin(),did=false;if(S&&!S.kind){did=flush();const t1=fin();PF.dab+=t1-t0;if(did){const tr=tdTake();TR=tr;let t2,t3;try{project();t2=fin();PF.proj+=t2-t1;compose();t3=fin();PF.comp+=t3-t2;}finally{TR=null;}tdDone(tr);PF.n++;PF.max=Math.max(PF.max,t3-t0);}}const t4=fin();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;PF.draw+=fin()-t4;PF.f++;}}
 function pointAt(m){if(uvMode)return null;if(depthDirty)renderDepth();const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);const D=px[0];if(!(D>0))return null;
  const th=Math.tan(FOV/2),asp=W/H,sx=2*m.gx/W-1,sy=2*m.gy/H-1,kx=cam.ortho?cam.dist*th*asp:D*th*asp,ky=cam.ortho?cam.dist*th:D*th;return[0,1,2].map(i=>eye[i]+fwd[i]*D+camX[i]*sx*kx+camY[i]*sy*ky);}
@@ -3266,20 +3266,20 @@ function moveRing(m){pickMove(m);if(tool==='stencil'&&(!sten||stArm||stMoving)){
  const dist=(S?.len||0)/(dpr*B.size);const rd=tool==='particles'?1:tipRound(B,pc,0,dist);
  const a=cur||rd<1?-tipRotation(B,dist)-(B.angleMode==='tilt'?penTilt:B.angleMode==='dir'&&S?S.dir:B.angleMode==='init'&&S?S.initDir:0):0;
  ring.classList.toggle('busy',mode==='paint');ring.style.transform='translate('+(m.x-d/2)+'px,'+(m.y-d/2)+'px) rotate('+a.toFixed(3)+'rad) scaleY('+rd.toFixed(3)+')';}
-canvas.addEventListener('pointerdown',e=>{if(NAVS&&NAVS.cs){camSnap();if(depthDirty)renderDepth();}lastPT=e.pointerType;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){ }if(kdrag&&!kWant(e))kEnd();if((rdrag||kdrag)&&mode){hud(e,true);return;}if(e.button===0&&e.pointerType!=='touch'&&kWant(e)){kdrag=true;kset(kWant(e),e);hud(e,true);return;}readTilt(e);const m=pos(e);hoverM=m;hud(e,true);moveRing(m);
+canvas.addEventListener('pointerdown',e=>{if(S?.kind==='polygon')return;if(NAVS&&NAVS.cs){camSnap();if(depthDirty)renderDepth();}lastPT=e.pointerType;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){ }if(kdrag&&!kWant(e))kEnd();if((rdrag||kdrag)&&mode){hud(e,true);return;}if(e.button===0&&e.pointerType!=='touch'&&kWant(e)){kdrag=true;kset(kWant(e),e);hud(e,true);return;}readTilt(e);const m=pos(e);hoverM=m;hud(e,true);moveRing(m);
  cam.ry=cam.yaw;cam.rp=cam.pitch;
  if(padMode&&e.button===0){mode=padMode;panD=0;if(mode==='pick'){pickP=0;pick(m);}}else if(e.pointerType==='touch')mode='orbit';else if(e.button===2||(e.buttons&2)){rdrag={id:e.pointerId,b:2,bit:2};mode=null;rset(e,m);}else if((e.button===0||e.button===1)&&navPick(e,e.button)){rdrag={id:e.pointerId,b:e.button,bit:e.button===1?4:1};mode=null;rset(e,m);}else if(e.button===1)mode=null;
  else if(e.button===0){
   if((tool==='lasso'||tool==='gradient')&&!hit(m))mode='orbit';
   else if(tool==='lasso'){mode='lasso';lasso={pts:[[m.x,m.y]],mode:selModeOf(e)};}
-  else if(tool==='bucket'){if(qk(e,'pick')){mode='pick';pick(m);}else if(hit(m)){mode=null;bucketAt(m);}else mode='orbit';}
+  else if(tool==='bucket'){if(qk(e,'pick')){mode='pick';pick(m);}else if(hit(m)){mode=null;if($('#bkArea').value==='poly')polygonStart(e,m);else bucketAt(m);}else mode='orbit';}
   else if(tool==='wand'){if(hit(m)){mode=null;selDo(()=>wandAt(m,selModeOf(e)));}else mode='orbit';}
   else if(tool==='gradient'){if(qk(e,'pick')){mode='pick';pick(m);}else if(canPaint()){if(depthDirty)renderDepth();clearStroke();pushRecent();S={kind:'grad',ax:m.gx,ay:m.gy,mx:m.x,my:m.y};mode='grad';}else mode=null;}
   else if(tool==='particles'){if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hit(m)){mode=null;ptDown(e,m);}else mode='orbit';}
   else if(tool==='stencil'&&sten&&stMoving){mode='stmove';stDrag={x:m.x,y:m.y,ox:sten.cx,oy:sten.cy};}
   else if(tool==='stencil'&&(!sten||stArm)&&!qk(e,'pick')&&!vHeld){if(uvMode){mode=null;say('La proiezione si prende nella vista 3D.');}else{mode='stcap';stCap={pts:[[m.x,m.y]]};}}
   else if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hitNear(m)){if(tool==='brush'){if(qk(e,'erase')){erase=true;quick='erase';}else if(qk(e,'blur')){quick='blur';Bsave=B;B={...paintB,mix:1,blur:true,dual:false,dualTip:null,pSize:false};}}const fl=nrmFlat();mode=beginStroke(m.gx,m.gy,press(e),e.timeStamp)?'paint':null;if(mode==='paint'){strokeSub=fl;holdStart(m);moveRing(m);}else quickEnd();}else mode='orbit';}else mode=null;lastM=m;});
-canvas.addEventListener('pointermove',e=>{lastPT=e.pointerType;{const kw=e.pointerType==='touch'?null:kWant(e);if(kdrag){if(!kw)kEnd();else kset(kw,e);}
+canvas.addEventListener('pointermove',e=>{if(S?.kind==='polygon'){polygonMove(e);return;}lastPT=e.pointerType;{const kw=e.pointerType==='touch'?null:kWant(e);if(kdrag){if(!kw)kEnd();else kset(kw,e);}
   else if(kw&&!mode&&!rdrag){kdrag=true;kset(kw,e);}}
  if(!mode&&!rdrag&&(e.buttons&2)&&e.pointerType!=='touch'&&navMods(e)!==''&&navPick(e,2)){rdrag={id:e.pointerId,hover:true,b:2,bit:2};rset(e,pos(e));}
  if(rdrag){if((rdrag.hover||e.pointerId===rdrag.id)&&!(e.buttons&(rdrag.bit||2))){rdrag=null;mode=null;bsz=null;hud(e,false);return;}rset(e,pos(e));}
@@ -3299,7 +3299,7 @@ function viewName(){if(uvMode){$('#hudView').textContent='Vista UV'+(scene.mater
  const h=Math.PI/2,e=1e-4,pt=cam.pitch,k=Math.round(cam.yaw/h),on=Math.abs(cam.yaw-k*h)<e;let t='';
  if(Math.abs(pt-h)<e)t='Dall’alto';else if(Math.abs(pt+h)<e)t='Dal basso';else if(Math.abs(pt)<e&&on)t=['Frontale','Destra','Posteriore','Sinistra'][((k%4)+4)%4];$('#hudView').textContent=t;$('#hudView').hidden=!t;}
 function setView(y,pt){if(S||uvMode)return;cam.yaw=y;cam.pitch=pt;viewName();depthDirty=dirty=true;}
-const up=e=>{if(mode==='pick'&&!vHeld)pickEnd();pivDot.hidden=true;if(kdrag){hud(e,false);return;}if(mode==='stcap')stCapEnd();else if(mode==='stmove')stDrag=null;else if(mode==='paint'){holdStop();endStroke();quickEnd();}else if(mode==='lasso'&&lasso){const l=lasso;lasso=null;selDo(()=>applyLasso(l.pts,l.mode));}
+const up=e=>{if(S?.kind==='polygon'){if(S.id===e.pointerId){polygonEnd(e);hud(e,false);}return;}if(mode==='pick'&&!vHeld)pickEnd();pivDot.hidden=true;if(kdrag){hud(e,false);return;}if(mode==='stcap')stCapEnd();else if(mode==='stmove')stDrag=null;else if(mode==='paint'){holdStop();endStroke();quickEnd();}else if(mode==='lasso'&&lasso){const l=lasso;lasso=null;selDo(()=>applyLasso(l.pts,l.mode));}
  else if(mode==='grad'&&S){const m=pos(e);ovlClear();if(Math.hypot(m.gx-S.ax,m.gy-S.ay)<4){clearUV();S=null;compose();}else{gradDraw(m);ovlClear();commitStroke();}}
  mode=null;rdrag=null;lastM=null;hud(e,false);};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
@@ -4113,18 +4113,21 @@ window.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.
 // Il numero del triangolo resta valido anche nella vista UV.
 function triHit(gx,gy){
  if(!mesh||noModel)return -1;
+ return facePixels(clamp(gx|0,0,W-1),clamp(gy|0,0,H-1),1,1).getUint32(0,true)-1;
+}
+function facePixels(x,y,w,h){
  if(!P.faceId)P.faceId=prog(MESH_IN+`uniform mat4 uVP;out vec2 vId;flat out int face;
  void main(){vId=aId;face=gl_VertexID/3+1;gl_Position=uVP*vec4(aPos,1.);}`,
  HEAD+GL_VIS+`flat in int face;out vec4 o;
  void main(){if(hid())discard;o=vec4(face&255,(face>>8)&255,(face>>16)&255,face>>24)/255.;}`);
  updateVP();
- const x=clamp(gx|0,0,W-1),y=clamp(gy|0,0,H-1),pixel=new Uint8Array(4);
- gl.bindFramebuffer(F,scfbo);gl.viewport(0,0,W,H);gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,1,1);
+ const pixel=new Uint8Array(w*h*4);
+ gl.bindFramebuffer(F,scfbo);gl.viewport(0,0,W,H);gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,w,h);
  gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawMesh(P.faceId);
- gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+ gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
  gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);
- return new DataView(pixel.buffer).getUint32(0,true)-1;
+ return new DataView(pixel.buffer);
 }
 
 // Un anello per spigolo include anche le giunzioni con più di due facce.
@@ -4149,8 +4152,8 @@ function bucketWritable(t){
  const s=mesh.src,a=t*30,obj=scene.objects[s[a+8]],mat=scene.materials[s[a+9]];
  return obj?.visible!==false&&!obj?.locked&&mat?.visible!==false&&!mat?.locked&&(!uvMode||s[a+9]===(scene.cur||0));
 }
-function triRegion(t0,planar){
- const s=mesh.src,next=triAdj(),seen=new Uint8Array(next.length/3),out=[t0];seen[t0]=1;
+function triRegion(t0,planar,visited){
+ const s=mesh.src,next=triAdj(),seen=visited||new Uint32Array(next.length/3),out=[t0],stamp=t0+1;seen[t0]=stamp;
  const normal=t=>{
   const a=t*30,b=a+10,c=a+20,x1=s[b]-s[a],y1=s[b+1]-s[a+1],z1=s[b+2]-s[a+2],x2=s[c]-s[a],y2=s[c+1]-s[a+1],z2=s[c+2]-s[a+2];
   const x=y1*z2-z1*y2,y=z1*x2-x1*z2,z=x1*y2-y1*x2,l=Math.hypot(x,y,z)||1;
@@ -4159,7 +4162,7 @@ function triRegion(t0,planar){
  const n0=planar&&normal(t0);
  for(let i=0;i<out.length;i++)for(let e=out[i]*3;e<out[i]*3+3;e++){
   for(let k=next[e];k!==e;k=next[k]){
-   const q=k/3|0;if(seen[q])continue;seen[q]=1;
+   const q=k/3|0;if(seen[q]===stamp)continue;seen[q]=stamp;
    if(!bucketWritable(q))continue;
    if(planar){const n=normal(q);if(n[0]*n0[0]+n[1]*n0[1]+n[2]*n0[2]<.9994)continue;}
    out.push(q);
@@ -4253,33 +4256,104 @@ void main(){
  if(uLock==1&&texelFetch(uLayer,p,0).a==0.)v=0.;
  o=vec4(uColor,v);
 }`;
+const bucketHint=(it,en)=>say(LANG==='it'?it:en,3500);
 function bucketAt(m){
  if(S||!canPaint())return;
  const l=layers[active],mask=target==='mask'&&!!l.mask,surf=mask?l.mask:l;
  if(!surf.fbo)return;
  const area=$('#bkArea').value;
- const hint=(it,en)=>say(LANG==='it'?it:en,3500);
+
  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
  const t=triHit(m.gx,m.gy);if(t<0)return;
- if(!bucketWritable(t))return hint('Oggetto o materiale bloccato.','Object or material locked.');
+ if(!bucketWritable(t))return bucketHint('Oggetto o materiale bloccato.','Object or material locked.');
  if(area==='color'){
-  if(!colorMask(m,surf,mask))return hint('Nessun pixel da riempire qui. Controlla la selezione.','Nothing to fill here. Check the selection.');
+  if(!colorMask(m,surf,mask))return bucketHint('Nessun pixel da riempire qui. Controlla la selezione.','Nothing to fill here. Check the selection.');
  }else{
-  if(tilMode()&&tileN[0]*tileN[1]>144)return hint('Troppe ripetizioni UV.','Too many UV repeats.');
+  if(tilMode()&&tileN[0]*tileN[1]>144)return bucketHint('Troppe ripetizioni UV.','Too many UV repeats.');
   faceMask(triRegion(t,area==='poly'));
  }
+ bucketPreview(surf,mask,rgb,false);bucketCommit();
+}
+function bucketPreview(surf,mask,color,accumulate){
+ const l=layers[active];
  const q=P.bucketFill||(P.bucketFill=prog(VS_FULL,FS_BUCKET_FILL));
  gl.bindFramebuffer(F,ufbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);
  bind(0,scratch.tex,q.u.uMask);bind(1,sel.tex,q.u.uSel);bind(2,posT[bIdx],q.u.uPos);bind(3,surf.tex,q.u.uLayer);
  gl.uniform1i(q.u.uSelected,hasSel?1:0);gl.uniform1i(q.u.uTiles,tilMode()?1:0);gl.uniform1i(q.u.uLock,!mask&&l.lock?1:0);
- gl.uniform3fv(q.u.uColor,rgb);full();
+ gl.uniform3fv(q.u.uColor,color);
+ // L'unione per massimo conserva il bordo di una selezione morbida anche al secondo passaggio.
+ if(accumulate){gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);}
+ full();
+ if(accumulate){gl.disable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);}
+}
+function bucketCommit(){
  const keep=erase;erase=false;
  try{commitStroke(list=>{
   if(list.length)return true;
-  hint('Nessun pixel da riempire. Controlla selezione e blocco alfa.','Nothing to fill. Check selection and alpha lock.');
+  bucketHint('Nessun pixel da riempire. Controlla selezione e blocco alfa.','Nothing to fill. Check selection and alpha lock.');
   return false;
  });}finally{erase=keep;}
 }
+
+// Un solo tratto UV e una sola voce nella cronologia, come per la sfumatura.
+function polygonStart(e,m){
+ if(S||!canPaint())return;
+ if(tilMode()&&tileN[0]*tileN[1]>144)return bucketHint('Troppe ripetizioni UV.','Too many UV repeats.');
+ const l=layers[active],mask=target==='mask'&&!!l.mask,surf=mask?l.mask:l;
+ if(!surf.fbo)return;
+ clearUV();below.s=null;
+ mode='polygon';
+ S={kind:'polygon',id:e.pointerId,mask,surf,color:rgb.slice(),points:[m],last:m,
+    done:new Uint8Array(mesh.n/3),seen:new Uint32Array(mesh.n/3),count:0};
+ polygonFlush();
+}
+function polygonMove(e){
+ if(e.pointerId!==S.id)return;
+ if(!(e.buttons&1)){polygonEnd();return;}
+ for(const c of e.getCoalescedEvents?.()||[])S.points.push(pos(c));
+ S.points.push(pos(e));
+}
+function polygonFlush(){
+ const s=S;
+ if(!s.points.length)return;
+ const path=s.points;s.points=[];path.unshift(s.last);s.last=path.at(-1);
+ // Leggiamo solo il rettangolo attraversato in questo fotogramma, anche nei gesti veloci.
+ let x=W,y=H,r=0,b=0;
+ for(const p of path){
+  x=Math.min(x,Math.floor(p.gx));y=Math.min(y,Math.floor(p.gy));
+  r=Math.max(r,Math.floor(p.gx)+1);b=Math.max(b,Math.floor(p.gy)+1);
+ }
+ x=Math.max(0,x);y=Math.max(0,y);
+ const w=Math.min(W,r)-x,h=Math.min(H,b)-y;
+ if(w<=0||h<=0)return;
+ const pixels=facePixels(x,y,w,h),tris=[];
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],dx=path[i].gx-a.gx,dy=path[i].gy-a.gy;
+  const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))));
+  for(let j=0;j<=n;j++){
+   const u=Math.floor(a.gx+dx*j/n)-x,v=Math.floor(a.gy+dy*j/n)-y;
+   if(u<0||u>=w||v<0||v>=h)continue;
+   const t=pixels.getUint32((v*w+u)*4,true)-1;
+   if(t<0||t>=s.done.length||s.done[t])continue;
+   if(!bucketWritable(t)){s.done[t]=1;continue;}
+   for(const q of triRegion(t,true,s.seen)){
+    if(!s.done[q]){s.done[q]=1;tris.push(q);}
+   }
+  }
+ }
+ if(!tris.length)return;
+ s.count+=tris.length;
+ faceMask(tris.sort((a,b)=>a-b));bucketPreview(s.surf,s.mask,s.color,true);compose();
+}
+function polygonEnd(e){
+ if(S?.kind!=='polygon'||(e&&e.pointerId!==S.id))return;
+ if(e?.type==='pointerup')S.points.push(pos(e));
+ polygonFlush();mode=null;lastM=null;
+ if(S.count)bucketCommit();
+ else{clearUV();S=null;compose();bucketHint('Oggetto o materiale bloccato.','Object or material locked.');}
+}
+window.addEventListener('blur',()=>polygonEnd());
+canvas.addEventListener('lostpointercapture',polygonEnd);
 $('#bkTol').addEventListener('input',()=>{$('#bkTolOut').textContent=$('#bkTol').value;});
 function bucketOptions(){
  const area=$('#bkArea').value;
@@ -4287,11 +4361,11 @@ function bucketOptions(){
  const labels=LANG==='it'?{
   color:'Confronta il colore sotto il cursore. La tolleranza regola quali colori includere.',
   elem:'Riempie il pezzo connesso, anche sul retro e oltre i tagli UV.',
-  poly:'Riempie le facce adiacenti sullo stesso piano.'
+  poly:'Trascina sulla mesh per riempire interi poligoni. Annulla rimuove tutto il gesto.'
  }:{
   color:'Samples under the cursor. Tolerance controls the range of matching colours.',
   elem:'Fills connected geometry, including the back and across UV seams.',
-  poly:'Fills adjacent faces on the same plane.'
+  poly:'Drag over the mesh to fill whole polygons. Undo removes the entire stroke.'
  };
  $('#bkHelp').textContent=labels[area];
 }
@@ -6351,8 +6425,8 @@ const GUIDE=[
    'Shift adds to the selection, Alt subtracts. “Soft edges” and “Feather” soften the outline.',
    'With an active selection you paint only inside it, and Edit → Fill, Clear and Invert colours act only there.','- {k:desel} deselects, {k:invSel} inverts, {k:hideSel} hides the outline without dropping the selection.','- An [[adjust|adjustment]] added with an active selection takes it as its mask.']}},
  {id:'fill',t:{it:'Secchiello e sfumatura',en:'Bucket and gradient'},k:'riempi gradiente fill gradient',show:{sel:'#tool_bucket'},
-  b:{it:['- **Secchiello** ({k:tBucket}): un clic riempie il livello attivo con il colore scelto. “Area” decide cosa riempire: il colore simile (con Tolleranza), il poligono piano, oppure tutta la parte collegata.','- **Sfumatura** ({k:tGrad}): trascini sul modello dal punto di partenza a quello di arrivo. Forma lineare o radiale; dal primario al secondario oppure dal colore al trasparente.'],
-  en:['- **Bucket** ({k:tBucket}): a click fills the active layer with the chosen colour. “Area” decides what to fill: similar colour (with Tolerance), the flat polygon, or the whole connected part.','- **Gradient** ({k:tGrad}): drag on the model from the start point to the end point. Linear or radial shape; primary to secondary, or colour to transparent.']}},
+  b:{it:['- **Secchiello** ({k:tBucket}): un clic riempie il livello attivo con il colore scelto. “Area” decide cosa riempire: il colore simile (con Tolleranza), il poligono piano, oppure tutta la parte collegata. Con Poligono piano tieni premuto il tasto sinistro o la punta della penna e passa sui poligoni da riempire. Annulla rimuove tutto il gesto.','- **Sfumatura** ({k:tGrad}): trascini sul modello dal punto di partenza a quello di arrivo. Forma lineare o radiale; dal primario al secondario oppure dal colore al trasparente.'],
+  en:['- **Bucket** ({k:tBucket}): a click fills the active layer with the chosen colour. “Area” decides what to fill: similar colour (with Tolerance), the flat polygon, or the whole connected part. In Flat polygon mode, drag with the left mouse button or pen to fill several polygons. Undo removes the entire stroke.','- **Gradient** ({k:tGrad}): drag on the model from the start point to the end point. Linear or radial shape; primary to secondary, or colour to transparent.']}},
  {id:'proj',t:{it:'Proiezione',en:'Projection'},k:'timbro clona stencil copia area ruota scala specchia immagine file carica incolla esc clone stamp flip image load paste',show:{sel:'#tool_stencil'},
   b:{it:['**Proiezione** ({k:tStencil}) riporta sul modello un’immagine: un pezzo di ciò che vedi, oppure un’immagine dal disco.','- **Dal modello**: disegna un riquadro (o un lazo) sulla zona da prendere; può partire dal vuoto.','- **Da un file**: **Carica un’immagine…** nel pannello dello strumento; con lo strumento attivo puoi anche incollarla con Ctrl V. Arriva al centro della vista, pronta da sistemare; un PNG con trasparenza la mantiene.','- L’immagine resta sospesa sopra la vista: con le maniglie la sposti, la **ruoti** e la **scali**; nel pannello la specchi in orizzontale o in verticale e ne regoli visibilità e bordo morbido.','- Ruota il modello sotto e dipingi dove vuoi riportarla.','! **Esc** chiude lo strumento e torna al pennello; l’immagine resta pronta per quando riapri la Proiezione, **Togli** la elimina.'],
   en:['**Projection** ({k:tStencil}) transfers an image onto the model: a piece of what you see, or an image from disk.','- **From the model**: draw a box (or a lasso) over the area to take; it may start on the empty area.','- **From a file**: **Load an image…** in the tool panel; with the tool active you can also paste one with Ctrl V. It lands at the centre of the view, ready to be placed; a PNG keeps its transparency.','- The image floats over the view: with the handles you move, **rotate** and **scale** it; in the panel you flip it horizontally or vertically and set its visibility and soft edge.','- Rotate the model underneath and paint where you want to transfer it.','! **Esc** closes the tool and returns to the brush; the image stays ready for when you reopen Projection, **Remove** deletes it.']}},
@@ -6656,7 +6730,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Secchiello corretto dopo una pennellata. Parte collegata funziona anche nella vista UV.','Fixed bucket fills after painting. Connected part now works in UV view.')),elx('div','',tr('Colore simile può campionare il livello attivo o il colore visibile.','Similar color can sample the active layer or the visible color.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Secchiello · Poligono piano. Trascina con il mouse o la penna per colorare più poligoni. Un solo Annulla rimuove il gesto.','Bucket · Flat polygon. Drag with the mouse or pen to fill multiple polygons. Undo removes the whole stroke.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;

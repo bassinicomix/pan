@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 91,
+ "version": 92,
  "file": "index.html",
- "sha256": "844fc73e934d533d37b7cfc67b24d4574aa0a8b05122e17b936e8ef8fc7c4142",
- "note": "Secchiello corretto dopo una pennellata. Parte collegata funziona anche nella vista UV. Colore simile può campionare il livello attivo o il colore visibile."
+ "sha256": "d1bbdd01d5988eaa068d602239d21dc4f62c3759fde0111ecffbeb09edbd693a",
+ "note": "Secchiello · Poligono piano. Trascina con il mouse o la penna per colorare più poligoni. Un solo Annulla rimuove il gesto."
 }
