@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 102,
+ "version": 103,
  "file": "index.html",
- "sha256": "cbccae11cbaeb4eed7e92fa8eaa56de0ed312d172e9fb1e2245b78297ba2d561",
- "note": "Prova 2D e 3D in tutte le schede del pennello. Regola il pennello e rivedi i tratti già disegnati sul modello."
+ "sha256": "200215253d776974ba26b72200496a6abc3a0dc301ad744037ad2293667527ef",
+ "note": "Finestra del pennello e anteprima ridimensionabili. Trascina il divisore per dare più spazio alla prova 2D o 3D. PAN ricorda le dimensioni."
 }

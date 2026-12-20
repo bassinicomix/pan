@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="102">
+<meta name="lab-version" content="103">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1853,6 +1853,39 @@ dialog.brushProgress{width:auto;padding:20px 30px;color:var(--text);font-variant
  .bsside:has(.brushApply) .bsfoot{grid-column:2;grid-row:1;z-index:1}
  .bsside[data-preview=flat] .bsfoot+.brushModel+.brushApply{grid-row:2}
 }
+/* Ridimensionamento dell'editor e della prova */
+#brushPop{position:fixed;bottom:auto;max-width:none}
+#brushPop .bs{grid-template-columns:144px minmax(0,1fr) 10px var(--previewSize,40%)}
+#brushPop .bsside{border:0;padding-left:7px}
+#brushPop .bspages{padding-right:7px}
+#brushPop .bsExpand{order:2;margin-left:4px;flex:none;color:var(--muted)}
+#brushPop header:not(:has(.brushActions)) .bsExpand{margin-left:auto}
+#brushPop .bsExpand::before{content:'';width:13px;height:12px;border:1.5px solid currentColor;border-radius:3px}
+#brushPop .bsExpand[aria-pressed=true]::before{width:10px;height:9px;box-shadow:3px -3px 0 -1px var(--panel),3px -3px currentColor}
+#brushPop .bsExpand:hover{color:var(--text)}
+.bsSplit,.bsEdge{touch-action:none;user-select:none;cursor:ew-resize}
+.bsSplit{display:grid;place-items:center;background:linear-gradient(to right,transparent 45%,var(--line) 45% 55%,transparent 55%)}
+.bsSplit::before{content:'';width:4px;height:40px;border-radius:5px;background:var(--muted);opacity:.5}
+.bsSplit:is(:hover,:focus-visible)::before,#brushPop[data-sizing=split] .bsSplit::before{background:var(--accent);opacity:1}
+.bsEdge{position:absolute;z-index:3}
+.bsEdge[data-edge=width]{inset:10px 0 18px auto;width:7px}
+.bsEdge[data-edge=bottom]{inset:auto 18px 0;height:7px;cursor:ns-resize}
+.bsEdge[data-edge=corner]{right:0;bottom:0;width:19px;height:19px;cursor:nwse-resize;color:var(--muted)}
+.bsEdge[data-edge=corner]::before{content:'';position:absolute;inset:3px 4px 4px 3px;background:repeating-linear-gradient(135deg,transparent 0 2px,currentColor 2px 3px);clip-path:polygon(100% 0,100% 100%,0 100%)}
+.bsRight .bsEdge:is([data-edge=width],[data-edge=corner]){left:0;right:auto}
+.bsRight .bsEdge[data-edge=corner]{transform:scaleX(-1);cursor:nesw-resize}
+.bsEdge[data-edge=corner]:hover,#brushPop[data-sizing=corner] .bsEdge{color:var(--accent)}
+#brushPop[data-sizing]{user-select:none}
+@media(max-width:900px){
+ #brushPop .bs{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 12px var(--previewSize,40%)}
+ #brushPop .bsside{padding:5px 12px 12px}
+ .bsSplit{cursor:ns-resize;background:linear-gradient(transparent 45%,var(--line) 45% 55%,transparent 55%)}
+ .bsSplit::before{width:40px;height:4px}
+}
+
+#brushPop[data-sizing] :is(#bsPad,#effectPreview){object-fit:contain}
+#brushPop header .bstitle h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#brushPop header.bshead{min-height:46px}
 
 .dkh .dockClose{width:21px;height:23px;margin-left:2px;flex:none;color:var(--muted);opacity:.69}
 .dockClose .ic{width:13px;height:13px}
@@ -4925,7 +4958,7 @@ const overview=(()=>{
   return uvSource;
  }
  function tick(now,canRender){
-  if(!visible)return;
+  if(!visible||internal&&box.closest('[data-sizing]'))return;
   if(noModel||!mesh){if(target){release();cv.width=cv.height=1;}return;}
   if(fence){
    const status=gl.clientWaitSync(fence,0,0);
@@ -5448,7 +5481,9 @@ function releasePad(){
  surface=null;live=null;invalid=true;
 }
 function fit(){
- const w=Math.round(padCv.clientWidth*dpr),h=Math.round(padCv.clientHeight*dpr);
+ // Limita le superfici intermedie quando il riquadro occupa uno schermo ad alta densità.
+ const scale=Math.min(dpr,2048/Math.max(1,padCv.clientWidth,padCv.clientHeight));
+ const w=Math.round(padCv.clientWidth*scale),h=Math.round(padCv.clientHeight*scale);
  if(w<4||h<4)return false;
  if(w!==padCv.width||h!==padCv.height){
   releasePad();padCv.width=w;padCv.height=h;
@@ -5489,7 +5524,13 @@ function clearFrame(fbo,bg){
 }
 function startPadStroke(record,g){
  const first=record.points[0];
- const state=newS(record.camera?g.w/2+first.x*Math.min(g.w,g.h):first.x*g.w,record.camera?g.h/2+first.y*Math.min(g.w,g.h):first.y*g.h,first.p);
+ // Mantieni le proporzioni del gesto anche se il riquadro cambia forma.
+ const scale=record.camera?Math.min(g.w,g.h):record.paper?Math.min(g.w/record.paper.w,g.h/record.paper.h):1;
+ const sx=record.camera?scale:record.paper?scale*record.paper.w:g.w;
+ const sy=record.camera?scale:record.paper?scale*record.paper.h:g.h;
+ const x=(g.w-(record.camera?0:sx))/2,y=(g.h-(record.camera?0:sy))/2;
+ const state=newS(x+first.x*sx,y+first.y*sy,first.p);
+ if(record.paper)state.scaleOnMesh=scale/dpr;
  let seed=record.seed;
  state.rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  state.ink=record;state.adaptive=fastPen&&!B.direct&&record.pen;
@@ -5498,7 +5539,7 @@ function startPadStroke(record,g){
   gl.bindTexture(T2,g.pages[0].tex);gl.generateMipmap(T2);
   gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  }
- return {state,record,used:0,index:0};
+ return {state,record,used:0,index:0,x,y,sx,sy};
 }
 function drawPadStroke(run,g,projected=false){
  const record=run.record;
@@ -5508,7 +5549,7 @@ function drawPadStroke(run,g,projected=false){
   S=run.state;
   for(;run.used<record.points.length;run.used++){
    const pt=record.points[run.used];tiltDeg=pt.tilt;penTilt=pt.angle;
-   if(projected)addSample(g.w/2+pt.x*Math.min(g.w,g.h),g.h/2+pt.y*Math.min(g.w,g.h),pt.p,pt.time);else addSample(pt.x*g.w,pt.y*g.h,pt.p,pt.time);
+   addSample(run.x+pt.x*run.sx,run.y+pt.y*run.sy,pt.p,pt.time);
   }
   if(record.done){
    const last=record.points.at(-1);tiltDeg=last.tilt;penTilt=last.angle;
@@ -5531,7 +5572,7 @@ function drawPadStroke(run,g,projected=false){
 }
 function renderPad(){
  pending=0;
- if(pop.hidden||!fit())return;
+ if(pop.hidden||pop.dataset.sizing||!fit())return;
  if(!strokes.length){ctx.fillStyle='#19191c';ctx.fillRect(0,0,padCv.width,padCv.height);return;}
  const g=padSurface();
  try{
@@ -5577,7 +5618,7 @@ padCv.addEventListener('pointerdown',e=>{
  if(e.button!==0||pointer!==null)return;
  e.preventDefault();pointer=e.pointerId;
  try{padCv.setPointerCapture(pointer);}catch{}
- strokes.push({points:[],done:false,pen:e.pointerType==='pen'||WT.kind==='pen',rgb:rgb.slice(),hsv:{...hsv},hsv2:{...hsv2},seed:(Math.random()*4294967296)>>>0});
+ strokes.push({points:[],paper:{w:padCv.clientWidth,h:padCv.clientHeight},done:false,pen:e.pointerType==='pen'||WT.kind==='pen',rgb:rgb.slice(),hsv:{...hsv},hsv2:{...hsv2},seed:(Math.random()*4294967296)>>>0});
  recordSamples(e);
 });
 padCv.addEventListener('pointermove',e=>{if(pointer===e.pointerId)recordSamples(e);});
@@ -5727,7 +5768,7 @@ function trialPad(model,records,changed,zoom=1){
      drawModel(false,false,false,'',null,{...geom,mode:2,trialColor:base});
     }
     liveRun=startPadStroke(rec,g);
-    liveRun.state.scaleOnMesh=B.modelSize?meshScale(Math.min(w,h)/dpr,rec.camera.dist):rec.scale;
+    liveRun.state.scaleOnMesh=B.modelSize?meshScale(Math.min(w,h)/dpr,rec.camera.dist):Math.min(w,h)/(rec.span*dpr);
    }
    drawPadStroke(liveRun,g,true);
    const i=liveRun.index;
@@ -5757,7 +5798,7 @@ function trialPad(model,records,changed,zoom=1){
   const b=meshBounds(),r=cv.getBoundingClientRect(),angle=model.angle;
   const camera={...angle,ortho:true,tx:b.c[0],ty:b.c[1],tz:b.c[2],dist:b.r*1.075/Math.tan(FOV/2)/zoom};
   current=e.pointerId;cv.setPointerCapture(current);
-  records.push({camera,points:[],pen:e.pointerType==='pen'||WT.kind==='pen',scale:Math.min(dpr*1.35,800/Math.max(r.width,r.height))/dpr,
+  records.push({camera,points:[],pen:e.pointerType==='pen'||WT.kind==='pen',span:Math.min(r.width,r.height),
    rgb:rgb.slice(),hsv:{...hsv},hsv2:{...hsv2},seed:(Math.random()*4294967296)>>>0,done:false});
   point(e);changed();return true;
  }
@@ -5773,12 +5814,120 @@ function trialPad(model,records,changed,zoom=1){
  };
 }
 
- /* dove si apre: accanto al pannello degli strumenti, dal lato dove c'è più spazio */
- const lpForOptions=()=>document.querySelector('.dk[data-act=tools]')?.getBoundingClientRect();
- function place(){if(window.innerWidth<=900){pop.style.left=pop.style.top=pop.style.right=pop.style.height='';return;}const L=leftCol(),lw=document.querySelector('.lpw'),W=window.innerWidth,H=window.innerHeight,w=pop.offsetWidth;
-  let x=12,y=68,h=0;if(L&&lw){const q=lpForOptions();x=q&&q.left>W/2?q.right-w:q?q.left:L.r+12;y=68;h=Math.min(620,H-y-12);}x=clamp(x,12,Math.max(12,W-w-12));pop.style.left=x+'px';pop.style.right='auto';pop.style.top=y+'px';pop.style.height=clamp(Math.max(h,440),300,Math.max(300,H-y-12))+'px';}
- window.__bs={open(){body.querySelectorAll('fieldset.shut').forEach(f=>f.classList.remove('shut'));go(cur);place();requestAnimationFrame(()=>{fit();drawPop();});},place,go,get page(){return cur;},clear,redraw,thumbnail,forget,resetList,trialPad,close(){studio.endEditor();closePad()},get blank(){return !strokes.length;}};
- window.addEventListener('resize',()=>{if(!pop.hidden){place();fit();}});
+ // Inserito in bsInit. Le preferenze sono locali e non fanno parte del documento.
+const brushLayout=(()=>{
+ const key='pan-brush-layout',text=(it,en)=>LANG==='it'?it:en;
+ let saved={};
+ try{
+  const data=JSON.parse(localStorage.getItem(key));
+  for(const k of ['width','height','share','stack'])if(Number.isFinite(data?.[k]))saved[k]=data[k];
+ }catch{}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(saved))}catch{}};
+ let large=false,drag=null;
+ const split=elx('div','bsSplit'),expand=elx('button','ib bsExpand');
+ side.before(split);side.id='brushPreview';
+ split.tabIndex=0;split.setAttribute('role','separator');split.setAttribute('aria-controls',side.id);
+ expand.type='button';pop.querySelector('header').append(expand);
+ function labels(){
+  expand.ariaLabel=expand.title=large?text('Ripristina dimensioni','Restore size'):text('Ingrandisci finestra','Maximize window');
+  split.ariaLabel=text('Dimensione anteprima','Preview size');
+  split.title=text('Trascina per ridimensionare la prova · doppio clic per ripristinare','Drag to resize the preview · double-click to reset');
+  for(const edge of pop.querySelectorAll('.bsEdge'))edge.title=text('Ridimensiona finestra · doppio clic per ripristinare','Resize window · double-click to reset');
+ }
+ function limits(){
+  const compact=innerWidth<=900;
+  const top=compact?10:68,margin=compact?10:12;
+  const maxW=Math.max(1,innerWidth-margin*2),maxH=Math.max(1,innerHeight-top-margin);
+  return {compact,top,margin,maxW,maxH,minW:Math.min(maxW,compact?460:824),minH:Math.min(maxH,compact?460:478)};
+ }
+ function parts(){
+  const compact=innerWidth<=900,span=compact?bs.clientHeight:bs.clientWidth;
+  const name=compact?'stack':'share',min=Math.min(compact?174:250,span*.48);
+  const max=Math.max(min,span-(compact?215:554));
+  return {compact,span,name,min,max,value:Math.round(clamp(span*(saved[name]??.4),min,max))};
+ }
+ function divide(){
+  const p=parts();
+  bs.style.setProperty('--previewSize',p.value+'px');
+  split.setAttribute('aria-orientation',p.compact?'horizontal':'vertical');
+  split.ariaValueMin=String(Math.round(p.min));split.ariaValueMax=String(Math.round(p.max));
+  split.ariaValueNow=String(p.value);split.ariaValueText=p.value+' px';
+ }
+ function place(){
+  if(pop.hidden)return;
+  const {compact,margin,top,minW,maxW,minH,maxH}=limits();
+  const width=large?maxW:clamp(saved.width??(compact?maxW:1056),minW,maxW);
+  const height=large?maxH:clamp(saved.height??(compact?maxH:700),minH,maxH);
+  const tools=compact?null:document.querySelector('.dk[data-act=tools]')?.getBoundingClientRect();
+  const right=tools&&tools.left>innerWidth/2;
+  const x=tools?(right?tools.right-width:tools.left):margin;
+  const left=clamp(x,margin,innerWidth-width-margin);
+  Object.assign(pop.style,{left:left+'px',right:'auto',top:top+'px',width:width+'px',height:height+'px'});
+  pop.classList.toggle('bsRight',!!right);expand.ariaPressed=String(large);
+  divide();
+ }
+ function setPart(px){
+  const p=parts();
+  saved[p.name]=clamp(px,p.min,p.max)/Math.max(1,p.span);divide();
+ }
+ function finish(cancel=false){
+  if(!drag)return;
+  if(cancel){saved=drag.saved;large=drag.large}
+  drag=null;delete pop.dataset.sizing;labels();
+  if(!cancel)save();
+  if(!pop.hidden){place();redraw();overview.sample.changed()}
+ }
+ function handle(node,kind){
+  node.addEventListener('pointerdown',e=>{
+   if(e.button!==0||drag)return;
+   e.preventDefault();e.stopPropagation();
+   node.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,w:pop.offsetWidth,h:pop.offsetHeight,
+    part:parts(),right:pop.classList.contains('bsRight'),saved:{...saved},large};
+   pop.dataset.sizing=kind;
+  });
+  node.addEventListener('pointermove',e=>{
+   const d=drag;if(!d||d.id!==e.pointerId)return;
+   const dx=e.clientX-d.x,dy=e.clientY-d.y;
+   if(kind==='split'){setPart(d.part.value-(d.part.compact?dy:dx));return}
+   const lim=limits();
+   large=false;
+   saved.width=clamp(d.w+(kind==='bottom'?0:d.right?-dx:dx),lim.minW,lim.maxW);
+   saved.height=clamp(d.h+(kind==='width'?0:dy),lim.minH,lim.maxH);
+   place();
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])node.addEventListener(type,e=>{
+   if(drag?.id===e.pointerId)finish(type==='pointercancel');
+  });
+  node.addEventListener('dblclick',e=>{
+   e.preventDefault();
+   if(kind==='split')delete saved[parts().name];
+   else{saved={};large=false;labels()}
+   place();save();
+  });
+ }
+ for(const kind of ['width','bottom','corner']){
+  const edge=elx('div','bsEdge');edge.dataset.edge=kind;pop.append(edge);handle(edge,kind);
+ }
+ handle(split,'split');
+ split.addEventListener('keydown',e=>{
+  const p=parts(),step=e.shiftKey?48:12;
+  const k=p.compact?['ArrowUp','ArrowDown']:['ArrowLeft','ArrowRight'];
+  if(![...k,'Home','End','Enter'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.key==='Enter'){delete saved[p.name];divide()}
+  else setPart(e.key==='Home'?p.min:e.key==='End'?p.max:p.value+(e.key===k[0]?step:-step));
+  save();
+ });
+ expand.onclick=()=>{large=!large;labels();place()};
+ labels();document.addEventListener('pan-language',labels);
+ window.addEventListener('resize',()=>{finish(true);place()});
+ return {place,finish};
+})();
+
+ const place=brushLayout.place;
+ window.__bs={open(){body.querySelectorAll('fieldset.shut').forEach(f=>f.classList.remove('shut'));go(cur);place();requestAnimationFrame(()=>{fit();drawPop();});},place,go,get page(){return cur;},clear,redraw,thumbnail,forget,resetList,trialPad,close(){brushLayout.finish();studio.endEditor();closePad()},get blank(){return !strokes.length;}};
+
  go(cur);
  /* un clic nella vista, fuori dalla finestra, la chiude (e non dipinge) */
  canvas.addEventListener('pointerdown',e=>{if(pop.hidden||e.button!==0)return;e.stopImmediatePropagation();e.preventDefault();togglePop(false);},true);
@@ -7602,6 +7751,7 @@ const GUIDE=[
  ['Il selettore degli assi orienta la pendenza. Il Fresnel segue la vista a inizio tratto. Per bordi, incavi e occlusione premi **Calcola mappe**. Poi **Usa sul pennello**. Il cerchio vuoto indica una prova, quello pieno un effetto attivo. Per disattivare usa Azzera e applica.','Choose the slope axis. Fresnel follows the view at stroke start. For edges, cavities and occlusion choose **Bake maps**, then **Use on brush**. An outline marks a preview and a filled dot marks an active effect. To disable, clear and apply.'],
  ['**Livello → Maschera procedurale** conserva i parametri e fissa il Fresnel alla vista. Puoi riaprire, modificare o togliere la maschera. Per i ritocchi aggiungi una maschera normale. Le due coperture si moltiplicano.','**Layer → Procedural mask** stores parameters and freezes the Fresnel view. Edit or remove it later. Add a regular mask to paint corrections. The masks multiply.']);
  topic('studioBrush','Libreria e opzioni del pennello','Library and brush options','brush studio punte ricerca preferiti grana continua proteggi retro palette luci ombre elasticità ABR',null,
+ ['Trascina l’**angolo inferiore** contrassegnato per ridimensionare la finestra o il **divisore** per allargare la prova. Il quadrato in alto a destra ingrandisce la finestra e la riporta alla misura precedente. PAN ricorda le dimensioni sul dispositivo. Doppio clic sul divisore per ripristinare la proporzione, sull’angolo per ripristinare tutto.','Drag the marked **bottom corner** to resize the window or the **divider** to enlarge the preview. The square at the top right maximizes the window or restores its previous size. PAN remembers dimensions on this device. Double-click the divider to reset the split or the corner to reset both.'],
  ['In ogni scheda del pennello puoi scegliere **Prova 2D** o **Prova 3D**. I due riquadri conservano tratti separati. Cambia una regolazione o scegli un altro pennello per ricalcolare i tratti già disegnati. In [[influence|Superficie]] trovi anche la vista **Maschera**. Per la prova 3D apri un modello e seleziona il pennello.','Choose **Try in 2D** or **Try in 3D** on any brush page. Each pad keeps its own strokes. Adjust a setting or select another brush to replay existing strokes. [[influence|Surface]] also provides a **Mask** view. Open a model and select the brush tool for 3D testing.'],
  ['**Pittura → Opzioni del pennello → Libreria**. Usa la stella per i preferiti. Filtra per categoria, recenti o nome. Esporta ZIP raccoglie i risultati, le punte e i dati disponibili. Con una selezione attiva puoi ricavare una punta dalle zone scure del livello nelle UV.','**Paint → Brush options → Library**. Star favorites and filter by group, recents or name. Export ZIP collects matching brushes, tips and available data. Create a tip from dark areas of a selection in UV space.'],
  ['In **Forma** scegli la punta alternata o crea una punta da selezione. In **Grana** aggiungi la grana extra. Trovi Elasticità in **Tratto**, Tinta con pressione in **Colore** e la curva in **Penna**. In [[influence|Superficie]] controlli dove si deposita la pittura.','Choose an alternate tip or make a tip from a selection in **Shape**. Add extra grain in **Grain**. Find elasticity in **Stroke**, pressure hue in **Colour** and the curve in **Pen**. [[influence|Surface]] controls where paint lands.'],
@@ -7835,7 +7985,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Prova 2D e 3D in tutte le schede del pennello. Regola il pennello e rivedi i tratti già disegnati sul modello.','Try in 2D or 3D on any brush page. Adjust your brush and see previous test strokes update on the model.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Finestra del pennello e anteprima ridimensionabili. Trascina il divisore per dare più spazio alla prova 2D o 3D. PAN ricorda le dimensioni.','Resize the brush window and drag the divider to make room for the 2D or 3D preview. PAN remembers the layout.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
