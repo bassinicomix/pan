@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="105">
+<meta name="lab-version" content="106">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -7792,7 +7792,7 @@ const GUIDE=[
  topic('studioBrush','Libreria e opzioni del pennello','Library and brush options','brush studio punte ricerca preferiti grana continua proteggi retro palette luci ombre elasticità ABR',null,
  ['La larghezza iniziale segue i pannelli laterali. Trascina l’**angolo inferiore** contrassegnato per ridimensionare la finestra o il **divisore** per allargare la prova. Il quadrato in alto a destra ingrandisce la finestra e la riporta alla misura precedente. PAN ricorda le dimensioni sul dispositivo. Doppio clic sul divisore per ripristinare la proporzione, sull’angolo per ripristinare tutto.','The default width follows the side panels. Drag the marked **bottom corner** to resize the window or the **divider** to enlarge the preview. The square at the top right maximizes the window or restores its previous size. PAN remembers dimensions on this device. Double-click the divider to reset the split or the corner to reset both.'],
  ['In ogni scheda del pennello puoi scegliere **Prova 2D** o **Prova 3D**. I due riquadri conservano tratti separati. Cambia una regolazione o scegli un altro pennello per ricalcolare i tratti già disegnati. In [[influence|Superficie]] trovi anche la vista **Maschera**. Per la prova 3D apri un modello e seleziona il pennello.','Choose **Try in 2D** or **Try in 3D** on any brush page. Each pad keeps its own strokes. Adjust a setting or select another brush to replay existing strokes. [[influence|Surface]] also provides a **Mask** view. Open a model and select the brush tool for 3D testing.'],
- ['In **Prova 3D** scegli il **Supporto**. Usa **Modello corrente** per provare sulla tua geometria, **Sfera** per le curve, **Cubo smussato** per i bordi o **Piano** per la grana. Ogni supporto conserva i suoi tratti, la rotazione e lo zoom finché la finestra resta aperta. **Pulisci** agisce solo sulla prova visibile. Le primitive simulano i bordi e non hanno cavità.','In **Try in 3D**, choose a **Surface**. Use **Current model** for your geometry, **Sphere** for curves, **Beveled cube** for edges or **Plane** for grain. Each keeps its own strokes, rotation and zoom while the window stays open. **Clear** affects only the visible test. Primitives simulate edges and have no cavities.'],
+ ['In **Prova 3D** scegli il **Supporto**. Usa **Modello corrente** per provare sulla tua geometria, **Sfera** per le curve, **Cubo smussato** per i bordi o **Piano** per la grana. Ogni supporto conserva i suoi tratti, la rotazione e lo zoom finché la finestra resta aperta. **Pulisci** agisce solo sulla prova visibile. Con **Rilievi e incavi** traccia una linea sul centro della piastra. In **Superficie** confronta Bordi, Incavi e Occlusione sullo stesso tratto. La piastra ha mappe proprie, pronte anche prima di calcolare quelle del progetto.','In **Try in 3D**, choose a **Surface**. Use **Current model** for your geometry, **Sphere** for curves, **Beveled cube** for edges or **Plane** for grain. Each keeps its own strokes, rotation and zoom while the window stays open. **Clear** affects only the visible test. On **Relief plate**, paint across the centre. In **Surface**, compare Edges, Cavities and Occlusion on the same stroke. The plate has its own maps even before the project maps are baked.'],
  ['**Pittura → Opzioni del pennello → Libreria**. Usa la stella per i preferiti. Filtra per categoria, recenti o nome. Esporta ZIP raccoglie i risultati, le punte e i dati disponibili. Con una selezione attiva puoi ricavare una punta dalle zone scure del livello nelle UV.','**Paint → Brush options → Library**. Star favorites and filter by group, recents or name. Export ZIP collects matching brushes, tips and available data. Create a tip from dark areas of a selection in UV space.'],
  ['In **Forma** scegli la punta alternata o crea una punta da selezione. In **Grana** aggiungi la grana extra. Trovi Elasticità in **Tratto**, Tinta con pressione in **Colore** e la curva in **Penna**. In [[influence|Superficie]] controlli dove si deposita la pittura.','Choose an alternate tip or make a tip from a selection in **Shape**. Add extra grain in **Grain**. Find elasticity in **Stroke**, pressure hue in **Colour** and the curve in **Pen**. [[influence|Surface]] controls where paint lands.'],
  ['In **Informazioni** confronta Prima e Ora. **Ripristina sezione** riguarda solo la scheda aperta. **Annulla modifiche** ripristina il pennello com’era quando lo hai aperto o scelto.','Compare Before and Now under **Information**. **Reset section** resets the open page. **Revert changes** restores the brush as it was when opened or selected.'],
@@ -8025,7 +8025,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Prova il pennello sul modello corrente, su una sfera, un cubo smussato o un piano. Ogni supporto conserva i suoi tratti e la sua vista.','Test your brush on the current model, a sphere, a beveled cube or a plane. Each keeps its own strokes and view.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Nuovo supporto Rilievi e incavi nella Prova 3D. Ora gli effetti aggiunti manualmente in Superficie mostrano subito i controlli.','New Relief plate in Try in 3D. Manually added Surface effects now show their controls immediately.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -9891,12 +9891,63 @@ $('#layerList').addEventListener('contextmenu',e=>{const r=e.target.closest('.la
 $('#viewReset').addEventListener('click',()=>{if(S)return;Object.assign(cam,{tx:0,ty:0,tz:0,dist:3.6});depthDirty=dirty=true;});
 $('#optProj').addEventListener('change',e=>{if(S||uvMode){e.target.value=cam.ortho?'1':'0';return;}cam.ortho=e.target.value==='1';depthDirty=dirty=true;});
 
+// Piastra a profilo continuo. La stessa altezza determina geometria e normali.
+function reliefPlate(){
+ const height=(x,y)=>{
+  const radius=Math.hypot(x,y);
+  const band=(d,width)=>Math.abs(d)<width ? .5+.5*Math.cos(Math.PI*d/width):0;
+  // Cupola, scavo largo, cordone e sottile incisione esterna.
+  return .19*band(radius,.32)-.105*band(radius-.42,.125)
+   +.095*band(radius-.61,.095)-.041*band(radius-.79,.055);
+ };
+ return gridMesh(144,144,(u,v)=>{
+  const x=2*u-1,y=1-2*v,h=.003;
+  const dx=height(x-h,y)-height(x+h,y),dy=height(x,y-h)-height(x,y+h);
+  const len=Math.hypot(dx,dy,2*h);
+  return {p:[x,y,height(x,y)],n:[dx/len,dy/len,2*h/len],uv:[u,1-v]};
+ });
+}
+
+// Una sola passata sulla geometria di prova. RGB contiene bordi, incavi e occlusione.
+function reliefMaps(position,normal){
+ if(!P.relief)P.relief=prog(VS_FULL,HEAD+`
+  uniform sampler2D uPos,uNormal;uniform float uSize;
+  out vec4 o;
+  void main(){
+   vec2 uv=gl_FragCoord.xy/uSize;
+   vec3 p=texture(uPos,uv).xyz,n=texture(uNormal,uv).xyz;
+   float bend=0.,shadow=0.;
+   for(int i=0;i<12;i++){
+    float a=float(i)*.523598776;
+    vec2 d=vec2(cos(a),sin(a));
+    bend+=dot(texture(uNormal,uv+d*.021).xy-n.xy,d);
+    // Orizzonte locale lungo ciascuna direzione, rispetto al piano tangente.
+    float horizon=0.;
+    for(int j=0;j<6;j++){
+     vec2 q=uv+d*(.009*exp2(float(j)));
+     if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.))))break;
+     vec3 ray=texture(uPos,q).xyz-p;
+     horizon=max(horizon,dot(n,normalize(ray)));
+    }
+    shadow+=horizon;
+   }
+   o=vec4(clamp(vec3(bend,-bend,shadow*.22),0.,1.),1.);
+  }`);
+ const size=384,tex=mkTex(size,size,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);
+ const fb=mkFbo([tex]),q=P.relief;
+ gl.viewport(0,0,size,size);gl.useProgram(q.p);gl.uniform1f(q.u.uSize,size);
+ bind(0,position,q.u.uPos);bind(1,normal,q.u.uNormal);full();
+ gl.deleteFramebuffer(fb);
+ return tex;
+}
+
 // Geometrie di prova. Nessun caricamento nella scena e nessuna UV del documento.
 function brushPrimitive(kind){
- const size=768,cube=kind==='cube',plane=kind==='plane';
- const bounds={c:[0,0,0],r:cube?1.52:plane?1.04:.95};
+ const size=768,cube=kind==='cube',relief=kind==='relief',plane=kind==='plane';
+ const bounds={c:[0,0,0],r:cube?1.52:plane||relief?1.04:.95};
  const parts=[];
  if(plane)parts.push(genPlane());
+ else if(relief)parts.push(reliefPlate());
  else if(!cube)parts.push(genSphere(false));
  else{
   // Sei isole UV separate. Le normali seguono il raccordo circolare tra le facce.
@@ -9926,11 +9977,13 @@ function brushPrimitive(kind){
  gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
  gl.useProgram(P.uv.p);gl.uniform2f(P.uv.u.uOff,0,0);gl.drawArrays(gl.TRIANGLES,0,n);
  gl.bindVertexArray(null);gl.deleteFramebuffer(fb);
+ const maps=relief?reliefMaps(position,normal):null;
  const color=mkTex(size,size,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);
  const influence={tex:color,fbo:mkFbo([color])};
  gl.bindFramebuffer(F,null);gl.viewport(0,0,W,H);
- return {kind,size,bounds,vao,n,state,position,normal,geometry,influence,
+ return {kind,size,bounds,vao,n,state,position,normal,geometry,influence,maps,
   dispose(){
+   if(maps)gl.deleteTexture(maps);
    gl.deleteVertexArray(vao);gl.deleteBuffer(vbo);gl.deleteFramebuffer(influence.fbo);
    for(const t of [state,position,normal,geometry,color])gl.deleteTexture(t);
   }};
@@ -9965,7 +10018,10 @@ const studio=(()=>{
    v[0]=texture(uEdge,(vec2(ip)+.5)/vec2(textureSize(uPosition,0))).r;
    v[1]=texture(uCavity,(vec2(ip)+.5)/vec2(textureSize(uPosition,0))).r;
    v[2]=1.-texture(uAO,(vec2(ip)+.5)/vec2(textureSize(uPosition,0))).r;
-   if(uPrimitive!=0){
+   if(uPrimitive==4){
+    vec3 plate=texture(uEdge,(vec2(ip)+.5)/vec2(textureSize(uPosition,0))).rgb;
+    v[0]=plate.r;v[1]=plate.g;v[2]=plate.b;
+   }else if(uPrimitive!=0){
     // Le primitive sono convesse. Calcola i bordi sul raccordo o sul perimetro.
     vec3 a=abs(p.xyz);
     float second=max(min(a.x,a.y),min(max(a.x,a.y),a.z));
@@ -9986,8 +10042,8 @@ const studio=(()=>{
   const {p,u}=program;
   const size=primitive?.size||R;
   gl.bindFramebuffer(F,dest.fbo);gl.viewport(0,0,size,size);gl.useProgram(p);
-  gl.uniform1i(u.uPrimitive,primitive?{sphere:1,cube:2,plane:3}[primitive.kind]:0);
-  bind(0,bakeMap.edge?.tex||whiteT,u.uEdge);bind(1,bakeMap.cavity?.tex||whiteT,u.uCavity);
+  gl.uniform1i(u.uPrimitive,primitive?{sphere:1,cube:2,plane:3,relief:4}[primitive.kind]:0);
+  bind(0,primitive?.maps||bakeMap.edge?.tex||whiteT,u.uEdge);bind(1,bakeMap.cavity?.tex||whiteT,u.uCavity);
   bind(2,bakeMap.ao?.tex||whiteT,u.uAO);bind(3,primitive?.normal||nrmT[bIdx],u.uNormal);bind(4,primitive?.position||posT[bIdx],u.uPosition);
   gl.uniform3fv(u.uParam,r.rows.flat().map(n=>n/100));gl.uniform3fv(u.uAxis,axes[r.axis]);
   const {yaw,pitch}=overview.sample.angle;
@@ -10054,7 +10110,7 @@ const studio=(()=>{
   const slot=el(left,'div','','effectEditor'),extra=row(left);
   const add=select(extra,[['',tr('+ Aggiungi effetto','+ Add effect')],...names.map((s,i)=>[i,s])],'',v=>{
    if(v==='')return;
-   current=+v;r.rows[current]=[75,100,100];draw();
+   current=+v;included.add(current);r.rows[current]=[75,100,100];draw();
   });
   add.ariaLabel=tr('Aggiungi effetto','Add effect');
   const neutral=btn(extra,tr('Azzera','Clear'),()=>reset(0),'quiet');
@@ -10235,7 +10291,7 @@ const studio=(()=>{
   side.prepend(tabs);
   const picker=el(panel,'label','','trialShape');
   el(picker,'span',tr('Supporto','Surface'));
-  const shapes=select(picker,[['document',tr('Modello corrente','Current model')],['sphere',tr('Sfera','Sphere')],['cube',tr('Cubo smussato','Beveled cube')],['plane',tr('Piano','Plane')]],shape,value=>{
+  const shapes=select(picker,[['document',tr('Modello corrente','Current model')],['sphere',tr('Sfera','Sphere')],['cube',tr('Cubo smussato','Beveled cube')],['plane',tr('Piano','Plane')],['relief',tr('Rilievi e incavi','Relief plate')]],shape,value=>{
    if(value===shape)return;
    detach();shape=value;mode='';show(section);
   });

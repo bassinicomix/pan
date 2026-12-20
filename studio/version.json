@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 105,
+ "version": 106,
  "file": "index.html",
- "sha256": "242e9dc68d8087b32fc3ff2c3b6f002efd6fd808e4fffb70fa968a36854c3b09",
- "note": "Prova 3D del pennello sul modello corrente, su una sfera, un cubo smussato o un piano. Ogni supporto conserva tratti temporanei, rotazione e zoom."
+ "sha256": "e25238048e5654f8c57b908f36158c21afd55b0b025254c7232947f2111bc3d1",
+ "note": "Nuovo supporto Rilievi e incavi nella Prova 3D. Ora gli effetti aggiunti manualmente in Superficie mostrano subito i controlli."
 }
