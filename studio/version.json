@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 98,
+ "version": 99,
  "file": "index.html",
- "sha256": "c18266b475b8cec3e32ceaf599adac48b2ab51f486fb984b5f2c84b70098b864",
- "note": "Pennelli sensibili alla superficie, maschere procedurali, palette, varianti colore e copie di recupero. Apri Pittura → Brush Studio o consulta F1."
+ "sha256": "2c559ad12720c6616e1ea87817d8247bc769ac5006e47e9f4cda1d99a9b6879a",
+ "note": "Influenza della superficie e maschere con anteprima 3D. Mappe semplificate. Menu radiale opzionale in Modifica → Impostazioni."
 }

@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="98">
+<meta name="lab-version" content="99">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -83,6 +83,8 @@ button{cursor:pointer}
 <symbol id="i-merge" viewBox="0 0 16 16"><path d="M8 2v8M5 7l3 3 3-3M3 13h10"/></symbol>
 <symbol id="i-adjust" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></symbol>
 <symbol id="i-mask" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" rx="1"/><circle cx="8" cy="8" r="2.5"/></symbol>
+<symbol id="i-dropper" viewBox="0 0 16 16"><path d="M9 5l3-3a1.5 1.5 0 0 1 2 2l-3 3M7 4l5 5M8 5l-5 5-1 4 4-1 5-5"/></symbol>
+<symbol id="i-exchange" viewBox="0 0 16 16"><path d="M2 5h12l-3-3m3 9H2l3 3"/></symbol>
 <symbol id="i-undo" viewBox="0 0 16 16"><path d="M6 4L3 7l3 3M3 7h6.5a3.5 3.5 0 0 1 0 7H7"/></symbol>
 <symbol id="i-redo" viewBox="0 0 16 16"><path d="M10 4l3 3-3 3M13 7H6.5a3.5 3.5 0 0 0 0 7H9"/></symbol>
 <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
@@ -1679,53 +1681,67 @@ body:not(.noanim) .gdspot{animation:gdPulse 1.1s ease-in-out 3}
 #padPair .panQR{width:246px;max-width:100%;margin:0 auto;border-radius:8px;image-rendering:pixelated}
 #padPair .panAddress{width:100%;user-select:text;font:12px monospace}
 
-.mapPane,.mapBusy{color:var(--text);background:#252528;border:1px solid #444449;border-radius:14px;box-shadow:0 12px 40px #0006;font-size:13px}
-.mapPane{position:fixed;right:12px;top:68px;width:272px;max-height:calc(100vh - 82px);overflow:auto;z-index:32;padding:13px;scrollbar-width:thin}
+.mapPane,.mapBusy{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 6px 28px #0004;font-size:13px}
+.mapPane{position:fixed;right:12px;top:68px;width:min(310px,96vw);max-height:calc(100vh - 82px);overflow:auto;z-index:32;padding:0 14px 14px;scrollbar-width:thin}
 .mapPane header,.mapLine,.mapSave{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.mapPane header{cursor:move;font-weight:650;font-size:15px;touch-action:none}
-.mapPane .btn,#mapBtn,.mapBusy .btn{font-size:12px;min-width:0;padding:6px 8px}
-.mapPane .btn{min-height:30px}
-#mapClose{font-size:19px;line-height:15px;background:transparent}
-.mapPane select,.mapSave input{background:#19191c;color:inherit;border:1px solid #48484c;border-radius:6px;padding:6px;font:inherit;min-width:0}
+.mapPane header{cursor:move;font-weight:600;font-size:14px;touch-action:none;padding:7px 10px 7px 14px;border-bottom:1px solid var(--line);margin:0 -14px 12px}
+.mapPane .btn{min-width:0;padding-inline:7px;font-size:12.5px}
+.mapPane select,.mapSave input{background:var(--raise);color:var(--text);border:1px solid var(--line);border-radius:var(--rc);padding:6px 8px;font:inherit;min-width:0}
 .mapBody>select,.mapSave input,#mapGenerate,#mapPreview,#mapReturn{width:100%}
-.mapTabs,.mapGrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:9px 0}
-.mapLine{flex-wrap:wrap;font-size:12px;margin:10px 0;gap:3px}
-.mapLine output{font-variant-numeric:tabular-nums;color:#ff994f}
-.mapLine input[type=range]{width:100%;margin:0;height:14px}
+.mapGrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:9px 0}
+.mapLine{display:grid;grid-template-columns:105px 1fr 36px;font-size:12px;margin:10px 0}
+.mapLine:has(select),.mapLine:has([type=checkbox]){display:flex}
+.mapLine output{grid-column:3;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mapLine input[type=range]{grid-column:2;grid-row:1;width:100%;margin:0;height:18px}
 .mapLine input,.mapBusy progress{accent-color:var(--accent)}
-.mapPane .btn[aria-pressed=true],#mapBtn[aria-pressed=true],#mapGenerate,#mapPaint{background:var(--accent);color:#171717}
+.mapPane .btn.primary{margin:0}
 .mapPane .btn:disabled{opacity:.42}
-.mapHint{font-size:12px;color:#c4c3c6;line-height:1.35;margin:8px 0}
-.mapFooter{border-top:1px solid #454548}
-.mapSave{margin:12px 0}
+.mapHint{font-size:12.5px;color:var(--muted);line-height:1.45;margin:11px 0}
+.mapFooter,.mapPane details{border-top:1px solid var(--line);padding-top:6px;margin:8px 0}
+.mapSave{margin:8px 0}
 .mapBusy{margin:auto;padding:20px;width:300px}
 .mapBusy progress{width:100%;display:block;margin:14px 0}
 .mapBusy::backdrop{background:#10101277}
 @media(max-width:1400px){.bar .doc{display:none}}
-
 #mapBtn.maskOn{box-shadow:inset 0 -2px var(--accent)}
 
-.stDialog{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:0;width:min(734px,96vw);max-height:92vh;box-shadow:0 25px 85px #0008;font:13px/1.45 inherit;margin:auto}
-.stDialog[open]{display:flex;flex-direction:column}
-.stDialog::backdrop{background:#09090d85}
-.stDialog>div.stRow,.stDialog nav,.stDialog footer{flex:none;padding:12px 18px;margin:0;background:var(--ink);border-bottom:1px solid var(--line)}
-.stDialog>div strong{letter-spacing:.08em}
-.stDialog nav,.stRow,.strip,.film98{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.stDialog nav{padding:9px 14px;gap:3px}
-.stDialog section{overflow:auto;min-height:180px;padding:12px 22px 18px}
-.stDialog footer{color:var(--muted);font-size:12px}
-.stDialog h3{margin:10px 0;font-size:16px}
-.stDialog p{color:var(--muted);font-size:13px;line-height:1.55}
+dialog.stDialog{--w:706px;display:none;margin:auto;padding:0;color:var(--text);border-radius:var(--r);max-height:92vh;font-size:13px;box-shadow:0 12px 40px #0005}
+dialog.stDialog[open]{display:flex}
+.stDialog::backdrop{background:#09090d75}
+.stDialog header.stRow{margin:0;flex-wrap:nowrap}
+.stDialog header h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stDialog header .ib,#mapClose{font-size:19px;color:var(--muted)}
+.stDialog section{overflow:auto;min-height:0;padding:14px 18px 18px}
+.stDialog footer{color:var(--muted);font-size:12px;line-height:1.45;flex-wrap:wrap}
+.stDialog footer:empty{display:none}
+.stDialog h3{margin:10px 0;font-size:14px;font-weight:600}
+.stDialog p{color:var(--muted);font-size:12.5px;line-height:1.5;margin:0 0 14px}
+.stRow,.strip,.film98,.presetRow,.effectItem{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .stRow{margin:9px 0;font-size:13px}
 .stRow>span,.stRow>strong,.stRow>small,.stRow>input[type=text]{flex:1;min-width:80px;overflow-wrap:anywhere}
-.stDialog :is(button,input[type=text],select){font:inherit;font-size:13px;padding:7px 10px;background:var(--raise);color:var(--text);border-radius:7px;border:1px solid transparent;min-width:0;max-width:210px}
-.stDialog nav button{background:transparent;color:var(--muted)}
-.stDialog button:hover{border-color:var(--accent)}
-.stDialog button.active{color:var(--accent);background:var(--raise)}
-.stDialog button.accent{background:var(--accent);color:#171717;font-weight:600}
+.stDialog :is(input[type=text],select){min-width:0;max-width:210px;border-radius:var(--rc);font-size:12.5px}
+.stDialog button.active,.stDialog .btn[aria-pressed=true],.mapGrid .btn[aria-pressed=true],.mapPane #mapPreview[aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .stDialog button:disabled{opacity:.42}
-.stGrid{display:grid;grid-template-columns:100px repeat(3,minmax(95px,1fr));align-items:center;gap:9px 14px;background:var(--ink);padding:16px;border-radius:10px;margin:14px 0;font-size:13px;overflow:auto}
-.stGrid b{color:var(--muted);font-size:12px}
+.influenceLayout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:start}
+.influenceLayout>div{min-width:0}
+.influenceLayout .overviewBox{height:clamp(210px,37vh,320px);background:var(--ink)}
+.influenceLayout .sampleCaption{margin:9px 0 0;text-align:center;font-size:12px}
+.presetRow{gap:4px}
+.presetRow button{flex:1;padding-inline:6px}
+.stDialog p.effectHelp{margin:9px 0 12px}
+.effectItem{gap:2px;margin:3px 0}
+.effectItem .btn{flex:1;justify-content:space-between;font-size:13px;background:transparent}
+.effectItem span{font-size:12px;font-variant-numeric:tabular-nums}
+.effectItem .ib{font-size:17px;color:var(--muted)}
+.effectEditor:not(:empty){border-block:1px solid var(--line);margin:9px 0 12px;padding:3px 0 10px}
+.effectEditor .stRow{font-size:12.5px}
+.stDialog .quiet{background:none;color:var(--muted);margin-left:auto;font-size:12px}
+.stDialog summary,.mapPane summary{cursor:pointer;color:var(--muted);font-size:12.5px;padding:6px 0}
+.stDialog summary:hover,.mapPane summary:hover{color:var(--text)}
+.needBake{text-align:center;border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.needBake p{margin-bottom:8px}
+.stDialog .stRange{gap:12px}
+@media(max-width:720px){.influenceLayout{grid-template-columns:1fr}.influenceLayout>div+div{grid-row:1}.influenceLayout .overviewBox{min-height:125px;height:20vh}}
 .stRange{display:flex;align-items:center;gap:7px;min-width:0;flex:1;font-size:13px;margin:6px 0}
 .stRange input{min-width:40px;flex:1;width:60px;accent-color:var(--accent)}
 .stRange output{width:30px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
@@ -1752,6 +1768,20 @@ body.noui.peek98.peekOpen :is(.left,.right){display:flex}
 .stDialog [hidden]{display:none!important}
 body[style*="--uiFactor"] :is(.dk .dkp,.stDialog section,.mlist,.bsnav,.bspage){zoom:var(--uiFactor)}
 body.noui.peek98.peekOpen .right.dkroot{display:block}
+.stDialog .quiet{border:0;border-radius:var(--rc);padding:6px 9px}
+.stDialog .quiet:hover{background:var(--raise);color:var(--text)}
+.radialMenu{position:fixed;z-index:75;width:0;height:0;pointer-events:none}
+.radialOpen :is(#ring,#ringDot){visibility:hidden}
+.radialCenter,.radialItem{position:absolute;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 6px 15px #0006;display:flex;align-items:center;justify-content:center}
+.radialCenter{width:42px;height:42px;font-size:21px;border-radius:50%;color:var(--accent)}
+.radialItem{width:88px;height:55px;gap:4px;flex-direction:column;font-size:11.5px;text-align:center;line-height:1.1}
+.radialItem:nth-child(odd){width:82px}
+.radialItem.chosen{color:var(--ink);background:var(--accent)}
+.radialItem.unavailable{opacity:.55}
+.radialSettings summary{cursor:pointer;color:var(--muted)}
+.radialSettings label{display:flex;gap:10px;align-items:center;margin-top:5px}
+.radialSettings select{flex:1}
+#setDlg [hidden],.radialMenu[hidden]{display:none!important}
 
 .dkh .dockClose{width:21px;height:23px;margin-left:2px;flex:none;color:var(--muted);opacity:.69}
 .dockClose .ic{width:13px;height:13px}
@@ -3324,7 +3354,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null){
  const flatUV=uvMode&&!mini,displayMode=mini?.mode||viewMode;
  const normalStyle=mini?.mode?(displayMode===10?'map':'paint'):NB?.view;
  const q=P.scene;gl.useProgram(q.p);bind(0,comp[cIdx],q.u.uLayer);bind(1,sel.tex,q.u.uSel);gl.uniform1i(q.u.uHasSel,hasSel&&!mini&&!toTex&&!selHide?1:0);
- const vm0=toTex?2:cmOn?(flatUV?2:1):nbOn?(normalStyle==='map'||flatUV?3:1):displayMode===1&&flatUV?2:displayMode,vm=vm0===4||vm0===10?1:vm0,bm=vm>4?bakeMap[MAP_KEYS[vm-5]]:null,nmT=nbOn?(cmOn&&CM.tx&&!CM.tx.n?null:NB.tex):nmapT;bind(2,nmT||whiteT,q.u.uNm);bind(3,bm?bm.tex:whiteT,q.u.uMap);gl.uniform1i(q.u.uView,vm>4&&!bm?2:vm);gl.uniform1i(q.u.uHasNm,nmT?1:0);
+ const vm0=toTex?2:cmOn?(flatUV?2:1):nbOn?(normalStyle==='map'||flatUV?3:1):displayMode===1&&flatUV?2:displayMode,vm=vm0===4||vm0===10?1:vm0,bm=mini?.sampleMap|| (vm>4?bakeMap[MAP_KEYS[vm-5]]:null),nmT=nbOn?(cmOn&&CM.tx&&!CM.tx.n?null:NB.tex):nmapT;bind(2,nmT||whiteT,q.u.uNm);bind(3,bm?bm.tex:whiteT,q.u.uMap);gl.uniform1i(q.u.uView,vm>4&&!bm?2:vm);gl.uniform1i(q.u.uHasNm,nmT?1:0);
  {const cm=(cmOn||axV)&&CM.a?CM:null;gl.uniform1i(q.u.uCm,cm?(axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
  {const o=scene.other,on=!!(o&&o.tex);bind(4,on?o.tex:whiteT,q.u.uOther);gl.uniform1i(q.u.uOtherOn,on?(uvPos(o.set)>uvPos(scene.uvPaint)?2:1):0);gl.uniform1i(q.u.uOtherPm,on&&o.snap?1:0);gl.uniform1f(q.u.uRep,on?o.rep:1);gl.uniform3fv(q.u.uBase,BASE_COL);}
@@ -4699,11 +4729,12 @@ const overview=(()=>{
   if(!uvSource)return;
   gl.deleteBuffer(uvSource.positions);gl.deleteVertexArray(uvSource.vao);gl.deleteTexture(uvSource.state);uvSource=null;
  }
- function create(index){
+ function create(index,internal=false){
+ let sampleMap=null;
  const suffix=index?String(index+1):'';
  const panel=elx('div','overview'),box=elx('div','overviewBox'),cv=elx('canvas'),bar=elx('div','overviewBar');
  const ctx=cv.getContext('2d',{alpha:false}),key='pan-overview'+suffix;
- cv.id='overviewCanvas'+suffix;box.append(cv);panel.append(box,bar);
+ cv.id=internal?'effectPreview':'overviewCanvas'+suffix;box.append(cv);panel.append(box,bar);
  const button=id=>{const b=elx('button','btn');b.type='button';b.id=id+suffix;bar.append(b);return b;};
  const follow=button('overviewFollow'),lock=button('overviewLock'),copy=button('overviewCopy');
  const display=elx('select');display.id='overviewMode'+suffix;
@@ -4726,7 +4757,7 @@ const overview=(()=>{
  let target=null,fence=null,epoch=0;
  try{
   const v=JSON.parse(localStorage.getItem(key));
-  if(v&&Number.isFinite(v.yaw)&&Number.isFinite(v.pitch)){yaw=v.yaw;pitch=v.pitch;fixed=!!v.fixed;
+  if(!internal&&v&&Number.isFinite(v.yaw)&&Number.isFinite(v.pitch)){yaw=v.yaw;pitch=v.pitch;fixed=!!v.fixed;
    if(Number.isInteger(v.mode)&&modes[v.mode])mode=v.mode;}
  }catch(_){}
  const source=()=>uvMode&&cam3d?cam3d:camNow();
@@ -4740,12 +4771,12 @@ const overview=(()=>{
   lock.textContent=it?'Fissa':'Fixed';copy.textContent=it?'Copia angolo':'Copy angle';
   copy.title=it?'Fissa la rotazione della vista principale':'Lock the current main view angle';
   cv.title=it?'Trascina per ruotare e fissare. Doppio clic per seguire. Clic destro per viste e divisioni.':'Drag to rotate and lock. Double-click to follow. Right-click for views and splits.';
-  cv.setAttribute('aria-label',cv.title);
+  if(internal)cv.title=it?'Trascina per ruotare':'Drag to rotate';cv.setAttribute('aria-label',cv.title);
   follow.setAttribute('aria-pressed',String(!fixed));lock.setAttribute('aria-pressed',String(fixed));
  }
  function changed(){if(visible)requested=true;}
  function save(){
-  labels();changed();
+  labels();changed();if(internal)return;
   try{localStorage.setItem(key,JSON.stringify({fixed,yaw,pitch,mode:mode>=5&&mode<=9?0:mode}));}catch(_){}
  }
  function capture(){({yaw,pitch}=source());fixed=true;}
@@ -4843,7 +4874,7 @@ const overview=(()=>{
    if(!target)allocate(w,h);
    const t=target;t.epoch=epoch;t.mesh=mesh;
    // Usa gli stessi dati del documento senza attivare i pannelli o cambiare la vista di lavoro.
-   const view=mode||viewMode,needsNormals=view===3||view===4||view===10;
+   const view=internal?2:mode||viewMode,needsNormals=view===3||view===4||view===10;
    if(needsNormals&&!NB.show){
     if(NB.stale&&(!S||NB.liveD))composeH(true);
     nbTick();
@@ -4852,7 +4883,7 @@ const overview=(()=>{
    updateVP(camera,w/h);gl.bindFramebuffer(F,t.fb);gl.viewport(0,0,w,h);
    gl.clearColor(STAGE[0],STAGE[1],STAGE[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
    const nb=!!(needsNormals&&NB.tex);
-   drawModel(false,nb,nb&&view===4,'',null,{...geometry(),mode});
+   drawModel(false,nb,nb&&view===4,'',null,{...geometry(),mode:internal?(sampleMap?9:2):mode,sampleMap});
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,t.buffer);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
    fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();last=now;requested=false;return true;
   }finally{
@@ -4861,21 +4892,22 @@ const overview=(()=>{
   }
  }
  function orient(y,p=0){yaw=y;pitch=p;fixed=true;epoch++;save();}
- return {id:'overview'+suffix,panel,bar,display,changed,tick,orient,get visible(){return visible;},
+ return {box,sample(m){sampleMap=m;epoch++;requested=true},resetSample(){sampleMap=null;fixed=false;epoch++;requested=true},id:'overview'+suffix,panel,bar,display,changed,tick,orient,get visible(){return visible;},
   get angle(){return fixed?{yaw,pitch}:source();}};
  }
+ const sample=create(4,true);
  const views=Array.from({length:4},(_,i)=>create(i));
  function tick(now){
-  if(uvSource&&(uvSource.mesh!==mesh||!uvMode||!views.some(v=>v.visible)))dropUV();
+  if(uvSource&&(uvSource.mesh!==mesh||!uvMode||(!sample.visible&&!views.some(v=>v.visible))))dropUV();
   // Una nuova lettura per fotogramma, servendo a turno tutte le finestre visibili.
-  let sent=false;
+  let sent=sample.tick(now,true);
   const start=turn;
   for(let i=0;i<views.length;i++){
    const k=(start+i)%views.length;
    if(views[k].tick(now,!sent)){sent=true;turn=(k+1)%views.length;}
   }
  }
- return {views,changed:()=>views.forEach(v=>v.changed()),tick};
+ return {sample,views,changed:()=>views.forEach(v=>v.changed()),tick};
 })();
 
 /* ---------- v56: anteprima dei progetti, immagine di riferimento, reimportazione ---------- */
@@ -5200,8 +5232,9 @@ function selHideSet(v){selHide=!!v&&hasSel;const mi=document.getElementById('miS
   wintab:'PAN legge pressione e inclinazione direttamente dal driver, come i programmi di pittura classici. Nel programma della tavoletta spegni Windows Ink per PAN: posizione e tasti della penna arrivano come quelli del mouse.'};
  function openSettings(){if($('#setDlg'))return;let timer=0;
   dlg('Impostazioni',api=>{const b=api.body;{const lb=elx('label','chk'),cb=elx('input');cb.type='checkbox';cb.id='setDesync';let on=true;try{on=localStorage.getItem('pan-bassa-latenza')!=='0';}catch(err){}cb.checked=on;cb.addEventListener('change',()=>{try{localStorage.setItem('pan-bassa-latenza',cb.checked?'1':'0');}catch(err){}say('Vale dal prossimo avvio di PAN.',5000);});lb.append(cb,elx('span','','Superficie a bassa latenza (meno ritardo della penna)'));b.appendChild(elx('p','dlab','Grafica'));b.appendChild(lb);{const l2=elx('label','chk'),c2=elx('input'),keepN=()=>{try{localStorage.setItem('pan-movimenti',JSON.stringify({soft:NAVS.soft,rot:NAVS.rot}));}catch(err){}};c2.type='checkbox';c2.id='setSoft';c2.checked=NAVS.soft;c2.addEventListener('change',()=>{NAVS.soft=c2.checked;if(!NAVS.soft)camSnap();keepN();});l2.append(c2,elx('span','','Movimenti morbidi della vista'));
-   const rr=elx('div','row'),rl=elx('label','','Velocità di rotazione'),ri=elx('input'),ro=elx('output','num',Math.round(NAVS.rot*100)+'%');ri.type='range';ri.id='setRot';ri.min=.4;ri.max=1.6;ri.step=.05;ri.value=NAVS.rot;rl.htmlFor='setRot';ro.htmlFor='setRot';ri.addEventListener('input',()=>{NAVS.rot=+ri.value;ro.textContent=Math.round(NAVS.rot*100)+'%';keepN();});rr.append(rl,ri,ro);{const g0=b.children[b.children.length-2];b.insertBefore(elx('p','dlab','Vista'),g0);b.insertBefore(l2,g0);b.insertBefore(rr,g0);}}b.appendChild(elx('p','hint','Se a tutto schermo la vista ogni tanto va a scatti, prova a spegnerla e riapri PAN.'));}{const kr=elx('div','frow'),kb=elx('button','btn','Cambia scorciatoie e movimenti…');kb.type='button';kb.id='setKeys';kb.addEventListener('click',()=>{api.close(null);window.__keys.open();});kr.append(elx('span','flab','Tasti e movimenti'),kb);b.appendChild(elx('p','dlab','Scorciatoie'));b.appendChild(kr);}b.appendChild(elx('p','dlab','Penna e tavoletta'));
+   const rr=elx('div','row'),rl=elx('label','','Velocità di rotazione'),ri=elx('input'),ro=elx('output','num',Math.round(NAVS.rot*100)+'%');ri.type='range';ri.id='setRot';ri.min=.4;ri.max=1.6;ri.step=.05;ri.value=NAVS.rot;rl.htmlFor='setRot';ro.htmlFor='setRot';ri.addEventListener('input',()=>{NAVS.rot=+ri.value;ro.textContent=Math.round(NAVS.rot*100)+'%';keepN();});rr.append(rl,ri,ro);{const g0=b.children[b.children.length-2];b.insertBefore(elx('p','dlab','Vista'),g0);b.insertBefore(l2,g0);b.insertBefore(rr,g0);}}b.appendChild(elx('p','hint','Se a tutto schermo la vista ogni tanto va a scatti, prova a spegnerla e riapri PAN.'));}{const kr=elx('div','frow'),kb=elx('button','btn','Cambia scorciatoie e movimenti…');kb.type='button';kb.id='setKeys';kb.addEventListener('click',()=>{api.close(null);window.__keys.open();});kr.append(elx('span','flab','Tasti e movimenti'),kb);b.appendChild(elx('p','dlab','Scorciatoie'));b.appendChild(kr);}
    const row=(label,col)=>{const q=elx('div','frow');q.append(elx('span','flab',label),col);b.appendChild(q);return q;};
+   radial.settings(row);b.appendChild(elx('p','dlab','Penna e tavoletta'));
    if(A?.mac)row('Lettura della penna',elx('span','hint','macOS'));
    else {
    /* modo di lettura */
@@ -7290,7 +7323,7 @@ const GUIDE=[
  const studio={id:'studio',t:{it:'PAN Studio',en:'PAN Studio'},topics:[]};
  function topic(id,it,en,k,show,...rows){studio.topics.push({id,t:{it,en},k,show,b:body(rows)});}
  topic('tour','Inizia con la spada','Start with the sword','novità studio bruma default',null,
- ['- **Novità** · [[influence]] · [[studioBrush]] · [[versions]]','- **New** · [[influence]] · [[studioBrush]] · [[versions]]'],
+ ['- **Novità** · [[influence]] · [[studioBrush]] · [[versions]] · [[wheel]]','- **New** · [[influence]] · [[studioBrush]] · [[versions]] · [[wheel]]'],
  ['La **Spada di Bruma** è pronta per le prove. Ha normali smussate e tre livelli dipinti. Prova sul livello vuoto in alto e salva il tuo lavoro in un nuovo [[save|file .pan]].','The **Sword of Mist** has smooth normals and three painted layers. Try the empty top layer and save your work in a new [[save|.pan file]].'],
  ['- **Dipingere** · [[feel|Punta e colore]] · [[grain|Grana]] · [[repair]]','- **Paint** · [[feel]] · [[grain]] · [[repair]]'],
  ['- **Scegliere una zona** · [[surface|Facce]] · [[fill|Secchiello]] · [[sym]]','- **Choose a region** · [[surface]] · [[fill]] · [[sym]]'],
@@ -7329,7 +7362,7 @@ const GUIDE=[
  topic('wear','Occlusione, bordi e usura','Occlusion, edges and wear','bake mappe curvatura AO incavi maschera curvature cavity',{sel:'#mapBtn'},
  ['In 3D apri **Mappe → Calcolo**. Parti da Prova e calcola le quattro mappe. Raggio AO cambia la distanza delle ombre di contatto. Intensità ne regola il peso.','In 3D open **Maps → Bake**. Start with Draft and bake all four maps. AO radius changes contact shadow reach. Strength adjusts its weight.'],
  ['**Larghezza bordi** imposta il raggio principale della curvatura. **Raggio fine** ne usa una percentuale. Prova 25% per cogliere smussi piccoli e 100% per una singola scala. Ricalcola e confronta **Bordi** e **Incavi**.','**Edge width** sets the main curvature radius. **Fine radius** uses a fraction of it. Try 25% for small bevels or 100% for one scale. Rebake and compare **Edges** and **Cavities**.'],
- ['**Combina → Bordi consumati → Anteprima maschera**. Regola soglia e irregolarità. **Usa come maschera** sostituisce la maschera del livello. Seleziona la sua miniatura e rifinisci in bianco e nero. **Dipingi** limita il pennello, **Libera pennello** toglie il limite.','Use **Combine → Worn edges → Preview mask**. Adjust threshold and noise. **Use as mask** replaces the layer mask. Select its thumbnail to refine it in black and white. **Paint** restricts the brush and **Free brush** removes the limit.']);
+ ['**Filtro globale** limita tutti i pennelli. Scegli un preset, apri **Zone incluse ed escluse** o **Soglia e finitura**, poi mostra la maschera e scegli **Attiva filtro**. Per tornare alla pittura libera scegli **Disattiva filtro**. **Copia in maschera** trasferisce una copia fissa nella maschera manuale del livello. Per un solo pennello o una maschera modificabile vedi [[influence]].','**Global filter** affects all brushes. Choose a preset, expand **Included and excluded areas** or **Threshold and finish**, preview and choose **Enable filter**. **Disable filter** removes the restriction. **Copy to mask** writes a static copy into the painted layer mask. For one brush or an editable mask see [[influence]].']);
  topic('heightPaint','Rilievo delle pennellate','Stroke relief','normal map spessore impasto creste luce pigmento',{pre:'v3',sel:'#nbPop'},
  ['Passa a **Normali**. Per ricavare rilievo dal colore regola **Pennellate** e **Limita creste** in Rilievo. A zero disattivi entrambi i contributi.','Switch to **Normals**. For colour-derived relief use **Brush strokes** and **Limit peaks** in Relief. Set both to zero to disable these contributions.'],
  ['Per dipingere solo lo spessore usa **Livelli → + → Normal** nella vista Normali. Porta Mescola colore a zero, poi alza **Mescolanza → Spessore Normal**. La copertura della punta modella il rilievo. A zero torni a dipingerlo con i valori del colore.','For separate relief use **Layers → + → Normal** in Normals view. Set Colour mix to zero and raise **Mixing → Normal thickness**. Tip coverage shapes relief. At zero you can paint with colour values again.'],
@@ -7348,7 +7381,8 @@ const GUIDE=[
  ['Da PAN Studio 0.23.0, **Aiuto → Aggiornamenti** permette di attivare o disattivare la ricerca automatica e controllare subito. La verifica automatica avviene all’avvio e ogni sei ore.','From PAN Studio 0.23.0, **Help → Updates** lets you toggle automatic checks or check manually. Automatic checks run at launch and every six hours.'],
  ['Salva e riapri PAN per usare la pagina aggiornata. Le modifiche all’eseguibile richiedono il pacchetto completo.','Save and reopen PAN to use the updated page. Executable changes require a full package.']);
  topic('influence','Influenza della superficie','Surface influence','usura bordi incavi fresnel altezza pendenza maschera rumore',null,
- ['**Pittura → Influenza della superficie**. Scegli Usura, Muschio, Polvere o Controluce. Regola il peso di ciascuna mappa. Lo zero la esclude e i valori negativi la invertono. Contrasto e Curva regolano la risposta.','**Paint → Surface influence**. Try Wear, Moss, Dust or Rim. Zero disables a channel and negative values invert it. Adjust contrast and response curve separately.'],
+ ['**Pittura → Influenza della superficie** agisce sui nuovi tratti del pennello selezionato. Prova Usura, Muschio, Polvere o Controluce. In bianco vedi dove arriva il colore. Trascina il modello per ruotare l’anteprima.','**Paint → Surface influence** affects new strokes of the selected brush. Try Wear, Moss, Dust or Rim. White shows where paint lands. Drag the model to rotate the preview.'],
+ ['Clicca un effetto per regolare Intensità o Inverti. Espandi Contrasto e curva per rifinirlo. Con × lo togli e con Aggiungi effetto ne combini altri. Se è attivo anche il [[wear|filtro globale]], i due limiti si sommano alla selezione.','Click one effect for strength or inversion. Expand Contrast and curve to refine it. Use × to remove it or Add effect to combine more. A [[wear|global filter]] and any selection further restrict the brush.'],
  ['Il selettore degli assi orienta la pendenza. Il Fresnel segue la vista a inizio tratto. Per bordi, incavi e occlusione premi **Calcola mappe**. Poi **Usa sul pennello**. Per disattivare usa Azzera e applica.','Choose the slope axis. Fresnel follows the view at stroke start. For edges, cavities and occlusion choose **Bake maps**, then **Use on brush**. To disable, clear and apply.'],
  ['**Livello → Maschera procedurale** conserva i parametri e fissa il Fresnel alla vista. Puoi riaprire, modificare o togliere la maschera. Per i ritocchi aggiungi una maschera normale. Le due coperture si moltiplicano.','**Layer → Procedural mask** stores parameters and freezes the Fresnel view. Edit or remove it later. Add a regular mask to paint corrections. The masks multiply.']);
  topic('studioBrush','Brush Studio e palette','Brush Studio and palette','punte ricerca preferiti grana continua proteggi retro palette luci ombre elasticità ABR',null,
@@ -7356,6 +7390,9 @@ const GUIDE=[
  ['Scegli una punta alternata casuale e una grana extra. Regola la tinta con la pressione, tre punti della curva e la stabilizzazione elastica. Prima mostra il pennello all’apertura. Ripristina sezione agisce sui controlli della pagina aperta in Opzioni.','Pick a random alternate tip and extra grain. Set pressure hue, three curve points and elastic smoothing. Before shows the initial brush. Reset section affects the open options page.'],
  ['**Compensa pendenza** usa il piano tangente del pennello 3D. **Proteggi retro** esclude i triangoli rivolti altrove. Con Grana → Fissa sulla superficie, **Grana 3D continua** proietta il motivo dalle tre direzioni per attraversare le cuciture UV.','**Slope correction** uses the tangent plane for 3D brushes. **Rear guard** excludes back faces. With surface-locked grain, **Seamless 3D grain** uses triplanar projection across UV seams.'],
  ['**Pittura → Luci, ombre e palette** genera una scala dal colore attivo. Scegli un’immagine locale per estrarre fino a 16 colori. Clicca un campione per usarlo.','**Paint → Light, shadow and palette** creates a ramp from the current color. Load a local image for up to 16 colors. Click a swatch to paint.']);
+ topic('wheel','Menu radiale','Radial menu','accesso rapido q f2 f3 penna scorciatoie tasto quick shortcuts', {menu:'#miSettings'},
+ ['In **Modifica → Impostazioni → Scorciatoie** attiva **Abilita menu radiale**. All’avvio è spento finché non lo scegli. Puoi cambiare il tasto e personalizzare gli otto comandi.','In **Edit → Settings → Shortcuts** enable the radial menu. It is off by default. Change its key and customize all eight actions.'],
+ ['Sulla tela tieni premuto **Q**, spostati verso un comando e rilascia il tasto. Torna al centro o premi **Esc** per annullare. Il contagocce preleva il colore dal punto di partenza. Per usare il pulsante della penna assegnagli quel tasto nel driver.','Hold **Q** over the canvas, point at an action and release the key. Return to the center or press **Esc** to cancel. The eyedropper samples the starting point. For a stylus button, assign this key in its driver.']);
  topic('versions','Varianti, disposizione e recupero','Variants, workspace and recovery','cronologia istantanee salvataggi memoria RAM layout varianti',null,
  ['**Livello → Varianti colore**. Crea una variante e aggiungi un livello esclusivo. Le modifiche ai livelli comuni valgono ovunque. Scegli la variante prima di esportare. Riapri i progetti con varianti o maschere procedurali in PAN Studio 98 o successivo.','**Layer → Color variants**. Create a variant and an exclusive layer. Shared layers update everywhere. Select a variant before exporting. Use Studio 98 or later for projects with variants or procedural masks.'],
  ['**Vista → Spazio di lavoro** salva una disposizione con nome, regola la dimensione dei pannelli o attiva la modalità compatta. Premi Tab e avvicinati ai bordi se hai attivato il richiamo.','**View → Workspace** saves named layouts, adjusts control size and enables compact mode. With edge reveal on, press Tab and move to an edge.'],
@@ -7580,7 +7617,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Pennelli sensibili alla superficie, maschere procedurali, palette, varianti colore e copie di recupero. Apri Pittura → Brush Studio o consulta F1.','Surface-aware brushes, procedural masks, palettes, color variants and snapshots. Open Paint → Brush Studio or see F1.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Influenza della superficie e maschere con anteprima 3D. Mappe semplificate. Menu radiale opzionale in Modifica → Impostazioni.','Surface influence and masks with a 3D preview. Simplified Maps. Optional radial menu in Edit → Settings.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -9516,7 +9553,7 @@ const studio=(()=>{
   afterHistory();
  }
  const el=(p,t,s='',c='')=>{const n=elx(t,c,s);p.append(n);return n};
- const btn=(p,s,fn,c='')=>{const b=el(p,'button',s,c);b.type='button';b.onclick=async()=>{if(b.disabled)return;try{b.disabled=true;await fn()}catch(err){console.error(err);note.textContent=String(err.message)}finally{b.disabled=false}};return b};
+ const btn=(p,s,fn,c='')=>{const b=el(p,'button',s,c==='ib'||c==='quiet'?c:'btn '+(c==='accent'?'primary':c));b.type='button';b.onclick=async()=>{if(b.disabled)return;try{b.disabled=true;await fn()}catch(err){console.error(err);note.textContent=String(err.message)}finally{b.disabled=false}};return b};
  const row=(p=body)=>el(p,'div','','stRow'),hint=(s,p=body)=>el(p,'p',s),title=s=>el(body,'h3',s);
  function input(p,placeholder){const n=el(p,'input');n.type='text';n.maxLength=42;n.placeholder=placeholder;return n}
  function slider(p,s,a,b,v,fn,step=1){
@@ -9524,54 +9561,113 @@ const studio=(()=>{
   Object.assign(i,{type:'range',max:b,min:a,step,value:v});i.ariaLabel=s;i.oninput=()=>{o.textContent=i.value;fn(+i.value)};return i;
  }
  function select(p,items,v,fn){const n=el(p,'select');for(const [k,s] of items)n.add(new Option(s,k));n.value=v;n.onchange=()=>fn(n.value);return n}
- const dialog=el(document.body,'dialog','','stDialog'),header=row(dialog),nav=el(dialog,'nav'),body=el(dialog,'section'),note=el(dialog,'footer');
+ const dialog=el(document.body,'dialog','','stDialog dlg'),header=el(dialog,'header','','stRow'),heading=el(header,'h2'),body=el(dialog,'section'),note=el(dialog,'footer');
+ dialog.setAttribute('aria-labelledby','studioTitle');heading.id='studioTitle';
  const pagesForLanguage=()=>[tr('Superficie','Surface'),tr('Maschera','Mask'),tr('Colori','Colors'),tr('Pennelli','Brushes'),tr('Varianti','Variants'),tr('Spazio','Workspace'),tr('Cronologia','History')];
  let pages=pagesForLanguage();
- let page=0,token=0;
+ let token=0;
+ const menuNames=()=>[tr('Influenza della superficie','Surface influence'),tr('Maschera procedurale','Procedural mask'),tr('Luci, ombre e palette','Light, shadow and palette'),'Brush Studio',tr('Varianti colore','Color variants'),tr('Spazio di lavoro','Workspace'),tr('Cronologia e recupero','History and recovery')];
  function show(i){
   if(S||mode)return;
   closeMenus();if(!dialog.open){original=structuredClone(paintB);dialog.showModal()}
-  body.oninput=null;page=i;token++;nav.replaceChildren();body.replaceChildren();body.scrollTop=0;note.textContent='';
-  pages.forEach((s,j)=>btn(nav,s,()=>show(j),i===j?'active':''));
+  token++;body.replaceChildren();body.scrollTop=0;note.textContent='';
+  dialog.dataset.page=i;
+  heading.textContent=menuNames()[i]+(i<2&&!noModel?'  ·  '+(i?layers[active].name:paintB.name):'');
+  if(!$('#mapPane').hidden)$('#mapClose').click();
   if(noModel&&![2,3,5,6].includes(i))return hint(tr('Apri un modello','Open a model'));
   [()=>surface(false),()=>surface(true),colors,library,variants,workspace,historyPage][i]();
  }
  function surface(mask){
   const l=layers[active],b=paintB;
   const r=structuredClone((mask?l.proc?.recipe:b.influence)||defaults());
-  title((mask?tr('Maschera procedurale','Procedural mask'):tr('Influenza della superficie','Surface influence'))+'  ·  '+(mask?l.name:b.name));
-  hint(mask?tr('La maschera manuale resta separata. Il Fresnel usa la vista al momento del calcolo.','Manual masks stay separate. Fresnel uses the current view when generated.'):tr('La punta segue il modello. Valori negativi invertono la mappa. Zero la esclude.','The tip follows the mesh. Negative values invert the map. Zero disables it.'));
-  const preset=row(),grid=el(body,'div','','stGrid');
-  function controls(){
-   grid.replaceChildren();
-   [tr('Mappa ±','Map ±'),tr('Intensità','Strength'),tr('Contrasto','Contrast'),tr('Curva','Curve')].forEach(t=>el(grid,'b',t));
-   r.rows.forEach((a,i)=>{el(grid,'span',names[i]);a.forEach((v,j)=>slider(grid,'',j?10:-100,j?300:100,v,n=>{a[j]=n;sync()},1).ariaLabel=names[i]+' '+grid.children[j+1].textContent)});
-  }
-  const action=row();
-  select(action,axes.map((a,i)=>[i,['↑ Y','↓ Y','→ X','← X','+ Z','− Z'][i]]),r.axis,x=>{r.axis=+x;sync()});
-  slider(action,tr('Rumore','Noise'),2,450,r.scale,v=>{r.scale=v;sync()});
-  const apply=btn(action,mask?tr('Applica al livello','Apply to layer'):tr('Usa sul pennello','Use on brush'),()=>{
+  const locked=mask&&effLock(l);
+  hint(mask?tr('Regola la visibilità dell’intero livello. I ritocchi sulla maschera manuale restano separati.','Control visibility of the entire layer. Painted mask edits stay separate.'):tr('Scegli dove lasciare il colore nei prossimi tratti. Le pennellate già fatte restano intatte.','Choose where the next strokes deposit color. Existing paint stays intact.'));
+  const layout=el(body,'div','','influenceLayout'),left=el(layout,'div'),right=el(layout,'div');
+  const presets=el(left,'div','','presetRow');
+  const description=el(left,'p','','effectHelp'),effects=el(left,'div','','effectList');
+  const slot=el(left,'div','','effectEditor'),extra=row(left);
+  const add=select(extra,[['',tr('+ Aggiungi effetto','+ Add effect')],...names.map((s,i)=>[i,s])],'',v=>{
+   if(v==='')return;
+   current=+v;r.rows[current]=[75,100,100];draw();
+  });
+  add.ariaLabel=tr('Aggiungi effetto','Add effect');
+  const neutral=btn(extra,tr('Azzera','Clear'),()=>reset(0),'quiet');
+  const model=overview.sample;
+  right.append(model.box);
+  const caption=el(right,'p','','sampleCaption');
+  const pending=el(right,'div','','needBake');
+  const why=el(pending,'p',tr('Servono le mappe del modello. Il calcolo è condiviso con Mappe.','Bake the model once. The result is shared with Maps.'));
+  const bake=btn(pending,tr('Calcola mappe','Bake maps'),async()=>{
+   dialog.dataset.busy='1';header.inert=body.inert=note.inert=true;
+   try{
+    const job=mapJob('ao',false,0,null,true,true);let step;
+    do{await new Promise(requestAnimationFrame);step=job.next();if(!step.done)why.textContent=Math.round(step.value*100)+'%'}while(!step.done);
+   }finally{delete dialog.dataset.busy;header.inert=body.inert=note.inert=false}
+   sync();
+  },'btn primary');
+  const status=el(note,'span','','dstart');
+  if(mask&&l.proc)btn(note,tr('Rimuovi','Remove'),()=>{change(l,'proc',null,pages[1]);dialog.close()}).disabled=locked;
+  btn(note,tr('Annulla','Cancel'),()=>dialog.close());
+  const apply=btn(note,mask?tr('Applica al livello','Apply to layer'):tr('Usa sul pennello','Use on brush'),()=>{
    if(mask){const m=newMask();m.recipe=r;render(r,m);change(l,'proc',m,pages[1])}
    else{b.influence=r;saveMine();autosaveSoon();selectBrush(brushes.indexOf(b))}
    dialog.close();
-  },'accent');
-  if(mask&&l.proc)btn(action,tr('Rimuovi','Remove'),()=>{change(l,'proc',null,pages[1]);dialog.close()}).disabled=effLock(l);
-  const bake=btn(action,tr('Calcola mappe','Bake maps'),async()=>{
-   dialog.dataset.busy='1';nav.inert=header.inert=body.inert=true;try{const job=mapJob('ao',false,0,null,true,true);let step;
-   do{await new Promise(requestAnimationFrame);step=job.next();if(!step.done)note.textContent=Math.round(step.value*100)+'%'}while(!step.done);}finally{delete dialog.dataset.busy;nav.inert=header.inert=body.inert=false}sync();
-  });
-  function sync(){
-   const missing=needMaps(r)&&!bakeMap.ao;
-   bake.hidden=!missing;apply.disabled=!!(missing||mask&&effLock(l));
-   note.textContent=mask&&effLock(l)?tr('Livello bloccato','Layer locked'):missing?tr('Calcola le mappe per usare questi canali.','Bake maps to use these channels.'):tr('Le influenze si moltiplicano tra loro.','Influences multiply together.');
+  },'btn primary');
+  const weights=[[],[95,0,-25,0,0,0,24],[0,55,65,-40,0,0,50],[0,0,-20,35,90,0,20],[0,0,0,0,0,100]];
+  const help=tr(['Scegli un effetto o parti da una combinazione pronta.','Evidenzia gli spigoli esposti e spezza il tratto.','Concentra il colore negli incavi bassi e in ombra.','Privilegia le superfici alte rivolte verso l’alto.','Segui il profilo del modello visto dalla tela.'],['Choose an effect or start from a preset.','Highlight exposed edges with uneven wear.','Target low, shaded cavities.','Favor high, upward-facing surfaces.','Follow the silhouette from the canvas view.']);
+  const explanations=tr(['Spigoli in rilievo','Solchi e giunzioni','Zone riparate dalla luce','Parti più alte del modello','Facce rivolte lungo l’asse scelto','Superfici viste di taglio dalla tela','Piccole interruzioni nel colore'],['Raised edges','Grooves and joints','Sheltered areas','Higher areas','Faces pointing along the selected axis','Grazing angles from the main view','Breaks in the paint']);
+  const shortcuts=[tr('Usura','Wear'),tr('Muschio','Moss'),tr('Polvere','Dust'),tr('Controluce','Rim')].map((s,i)=>btn(presets,s,()=>reset(i+1)));
+  let current=r.rows.findIndex(a=>a[0]),frame=0;
+  let included=new Set(r.rows.flatMap((a,i)=>a[0]?[i]:[]));
+  function reset(i){
+   Object.assign(r,defaults());included=new Set();
+   weights[i].forEach((w,k)=>{if(w){included.add(k);r.rows[k][0]=w}});
+   current=[...included].sort((a,b)=>Math.abs(r.rows[b][0])-Math.abs(r.rows[a][0]))[0]??-1;draw();
   }
-  [tr('Azzera','Clear'),tr('Usura','Wear'),tr('Muschio','Moss'),tr('Polvere','Dust'),tr('Controluce','Rim')].forEach((s,i)=>btn(preset,s,()=>{
-   const w=[[],[95,0,-25,0,0,0,24],[0,55,65,-40,0,0,50],[0,0,-20,35,90,0,20],[0,0,0,0,0,100]][i];
-   r.rows=defaults().rows.map((a,j)=>[w[j]||0,100,100]);controls();sync();
-  }));
-  controls();sync();
+  function sync(){
+   const missing=needMaps(r)&&!bakeMap.ao,count=r.rows.filter(a=>a[0]).length;
+   const preset=weights.findIndex(w=>r.rows.every((a,k)=>a[0]===(w[k]||0)&&a[1]===100&&a[2]===100)&&!r.axis&&r.scale===80);
+   shortcuts.forEach((b,i)=>b.ariaPressed=String(i+1===preset));
+   description.textContent=help[preset]||tr('Gli effetti attivi restringono insieme la zona bianca.','Active effects narrow the white area together.');
+   pending.hidden=!missing;apply.disabled=!!(missing||locked||mask&&!count);
+   neutral.hidden=!included.size;
+   status.textContent=locked?tr('Livello bloccato','Layer locked'):!count?mask?tr('Scegli un effetto','Choose an effect'):tr('Pennello libero','Unrestricted brush'):!mask&&COND.mode?tr('È attivo anche il filtro globale','Global filter also active'): '';
+   caption.textContent=!count||missing?tr('Modello originale','Original model'):mask?tr('Bianco = livello visibile. Trascina per ruotare.','White = visible layer. Drag to rotate.'):tr('Bianco = il pennello lascia colore. Trascina per ruotare.','White = brush deposits color. Drag to rotate.');
+   cancelAnimationFrame(frame);
+   frame=requestAnimationFrame(()=>{
+    if(!dialog.open||!right.isConnected)return;
+    if(missing||!count){model.sample(null);return}
+    const m=mapSurface('influence');m.key=null;render(r,m);model.sample(m);
+   });
+  }
+  function draw(){
+   effects.replaceChildren();slot.replaceChildren();add.value='';
+   for(const option of add.options)if(option.value!=='')option.disabled=included.has(+option.value);
+   add.hidden=included.size===names.length;
+   for(const i of included){
+    const a=r.rows[i],item=el(effects,'div','','effectItem');
+    const edit=btn(item,names[i],()=>{current=i;draw()});
+    const value=el(edit,'span');edit.ariaPressed=String(current===i);
+    const update=()=>{value.textContent=(a[0]<0?tr('Inverso · ','Inverted · '):'')+Math.abs(a[0])+'%'};
+    update();
+    btn(item,'×',()=>{r.rows[i]=[0,100,100];included.delete(i);if(current===i)current=included.values().next().value??-1;draw()},'ib').ariaLabel=tr('Togli ','Remove ')+names[i];
+    if(i!==current)continue;
+    const label=row(slot);el(label,'span',explanations[i]);
+    let sign=a[0]<0?-1:1;
+    const invert=btn(label,tr('Inverti','Invert'),()=>{sign*=-1;a[0]*=-1;invert.ariaPressed=String(sign<0);update();sync()});
+    invert.ariaPressed=String(sign<0);
+    slider(slot,tr('Intensità','Strength'),0,100,Math.abs(a[0]),v=>{a[0]=sign*v;update();sync()});
+    if(i===4){const axis=row(slot);el(axis,'span',tr('Direzione','Direction'));select(axis,axes.map((_,j)=>[j,['↑ Y','↓ Y','→ X','← X','+ Z','− Z'][j]]),r.axis,x=>{r.axis=+x;sync()})}
+    if(i===6)slider(slot,tr('Frequenza','Frequency'),2,450,r.scale,v=>{r.scale=v;sync()});
+    const details=el(slot,'details');el(details,'summary',tr('Contrasto e curva','Contrast and curve'));
+    slider(details,tr('Contrasto','Contrast'),10,300,a[1],v=>{a[1]=v;sync()});
+    slider(details,tr('Curva','Curve'),10,300,a[2],v=>{a[2]=v;sync()});
+   }
+   sync();
+  }
+  dialog.addEventListener('close',()=>{cancelAnimationFrame(frame);model.resetSample()},{once:true});
+  model.resetSample();draw();
  }
-
  // Palette per frequenza con fusione dei colori vicini, senza pixel trasparenti.
  async function extract(file){
   const im=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(1,192/Math.max(im.width,im.height));
@@ -9654,7 +9750,7 @@ const studio=(()=>{
  }
  function library(){
   const b=paintB;
-  title('Brush Studio  ·  '+b.name);
+  title(b.name);
   const a=row(),s=input(a,tr('Cerca per nome','Search by name'));s.value=search;
   const list=el(body,'div','','stList');
   function refresh(){
@@ -9677,9 +9773,11 @@ const studio=(()=>{
   const opts=Object.keys(tips).map(k=>[k,tipLabel(k)]);
   select(controls,[['',tr('Punta alternata','Alternate tip')],...opts],b.altTip||'',v=>{b.altTip=v;update()});
   select(controls,[['',tr('Grana extra','Extra grain')],...opts],b.extraGrain||'',v=>{b.extraGrain=v;update()});
-  slider(body,tr('Tinta con pressione','Hue by pressure'),-180,180,b.pressHue||0,v=>{b.pressHue=v;update()});
-  slider(body,tr('Elasticità','Elasticity'),0,90,Math.round((b.spring||0)*100),v=>{b.spring=v/100;update()});
-  const curve=row();el(curve,'span',tr('Pressione','Pressure'));
+  const dynamics=el(body,'details');
+  el(dynamics,'summary',tr('Pressione, tinta ed elasticità','Pressure, hue and elasticity'));
+  slider(dynamics,tr('Tinta con pressione','Hue by pressure'),-180,180,b.pressHue||0,v=>{b.pressHue=v;update()});
+  slider(dynamics,tr('Elasticità','Elasticity'),0,90,Math.round((b.spring||0)*100),v=>{b.spring=v/100;update()});
+  const curve=row(dynamics);el(curve,'span',tr('Pressione','Pressure'));
   for(let i=0;i<3;i++)slider(curve,(i+1)*25+'%',0,100,(b.curve||[25,50,75])[i],v=>{b.curve=[...(b.curve||[25,50,75])];b.curve[i]=v;update()});
   const advanced=row();
   for(const [k,s] of [['tangent',tr('Compensa pendenza','Slope correction')],['guard',tr('Proteggi retro','Rear guard')],['worldGrain',tr('Grana 3D continua','Seamless 3D grain')]]){
@@ -9693,7 +9791,8 @@ const studio=(()=>{
 
   }
   const actions=row();
-  btn(actions,tr('Ripristina sezione','Reset section'),()=>{
+  const section=document.querySelector('.bspage:not([hidden]) .bstitle')?.textContent;
+  btn(actions,tr('Ripristina ','Reset ')+(section||tr('sezione','section')),()=>{
    const base=PRESETS.find(x=>x.id===b.id)||abrLib.brushes.find(x=>x.id===b.id)||original;
    const page=document.querySelector('.bspage:not([hidden])');
    for(const n of page?.querySelectorAll('[id^=p_]')||[]){const k=n.id.slice(2);if(k in DEF||k in base)b[k]=base[k]??DEF[k]}
@@ -9706,7 +9805,7 @@ const studio=(()=>{
 
  function variants(){
   const l=layers[active],all=scene.variants||[],cur=scene.variant||'',common=tr('Comuni','Shared');
-  title(tr('Varianti colore','Color variants'));
+
   const r=row();
   function activate(v){
    scene.variant=v;CS.ok=false;below.s=null;
@@ -9825,21 +9924,24 @@ const studio=(()=>{
  }
  function init(){
   ready=true;applyUI();
-  el(header,'strong','PAN  /  Studio');btn(header,'×',()=>dialog.close());
+  btn(header,'×',()=>dialog.close(),'ib').ariaLabel=tr('Chiudi','Close');
   dialog.oncancel=e=>{if(dialog.dataset.busy)e.preventDefault()};
   window.addEventListener('keydown',e=>{if(dialog.open)e.stopImmediatePropagation()},true);
   const anchors=['#filmMenu','[data-click="#bifOpen"]','#filmMenu','#filmMenu','[data-click="#bifOpen"]','#miPanels','#miOpen'];
-  const menuNames=()=>[tr('Influenza della superficie','Surface influence'),tr('Maschera procedurale','Procedural mask'),tr('Luci, ombre e palette','Light, shadow and palette'),'Brush Studio',tr('Varianti colore','Color variants'),tr('Spazio di lavoro','Workspace'),tr('Cronologia e recupero','History and recovery')];
+
   pages.forEach((s,i)=>{
    const b=elx('button','mi',menuNames()[i]+'…');
    b.id='studio'+i;b.onclick=()=>show(i);$(anchors[i]).before(b);
   });
   const surf=btn($('.bsnav'),pages[0],()=>show(0));
+  const maskEntry=elx('button','mi',menuNames()[1]+'…');
+  maskEntry.type='button';maskEntry.onclick=()=>show(1);
+  $('#ctx [data-click="#mAdd"]').before(maskEntry);
   document.addEventListener('pan-language',()=>{
-   names=namesForLanguage();pages=pagesForLanguage();surf.textContent=pages[0];
+   names=namesForLanguage();pages=pagesForLanguage();surf.textContent=pages[0];maskEntry.textContent=menuNames()[1]+'…';
    menuNames().forEach((label,i)=>$('#studio'+i).textContent=label+'…');
   });
-  btn($('.bsnav'),'Studio',()=>show(3));
+  btn($('.bsnav'),'Brush Studio',()=>show(3));
   let timer;
   document.addEventListener('pointermove',e=>{
    if(!ui.peek||!document.body.classList.contains('noui')||S||e.buttons)return;
@@ -9854,6 +9956,100 @@ const studio=(()=>{
   const a=[0,...b.curve,100],i=Math.min(3,Math.floor(n*4));return (a[i]+(a[i+1]-a[i])*(n*4-i))/100;
  }
  return {get budget(){return ui.budget},init,prepare,project,capture,preview(){return (!B.influence||!needMaps(B.influence)||bakeMap.ao)&&prepare()&&enabled},recent,record,backup,pressure};
+})();
+
+// La scorciatoia agisce solo sulla tela e non può prendere il controllo di un tratto.
+const radial=(()=>{
+ const tr=(it,en)=>LANG==='it'?it:en;
+ const key='pan-radial-v1',defaults=['brush','eraser','smudge','heal','bucket','lasso','undo','pick'];
+ const actions=()=>({...Object.fromEntries(Object.keys(TOOLS).filter(k=>$('#tool_'+k)).map(k=>[k,T(TOOLS[k])])),undo:tr('Annulla','Undo'),redo:tr('Ripeti','Redo'),pick:tr('Contagocce','Eyedropper'),swap:tr('Scambia colori','Swap colors')});
+ let pref={on:false,code:'KeyQ',items:defaults.slice()};
+ try{
+  const v=JSON.parse(localStorage.getItem(key)),allowed=actions();
+  if(v&&Array.isArray(v.items)&&v.items.length===8&&v.items.every(id=>Object.hasOwn(allowed,id))&&['KeyQ','F2','F3'].includes(v.code))pref={on:v.on===true,code:v.code,items:v.items};
+ }catch{}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(pref))}catch{say(tr('Preferenza non salvata','Preference not saved'))}};
+ const conflict=()=>kMap.has(':'+pref.code);
+ const wheel=elx('div','radialMenu');wheel.hidden=true;wheel.id='radialMenu';document.body.append(wheel);
+ const center=elx('div','radialCenter');wheel.append(center);
+ const slots=defaults.map((_,i)=>{
+  const a=i*Math.PI/4,item=elx('div','radialItem');
+  item.style.left=134*Math.sin(a)+'px';item.style.top=-103*Math.cos(a)+'px';wheel.append(item);return item;
+ });
+ let point=null,origin=null,selected=-1;
+ function move(e){
+  if(!origin){point=e.target===canvas?{clientX:e.clientX,clientY:e.clientY}:null;return}
+  const dx=e.clientX-origin.clientX,dy=e.clientY-origin.clientY;
+  point={clientX:e.clientX,clientY:e.clientY};
+  const i=Math.hypot(dx,dy)<26?-1:(8+Math.round(Math.atan2(dx,-dy)*4/Math.PI))%8;
+  if(i===selected)return;
+  selected=i;slots.forEach((s,j)=>s.classList.toggle('chosen',i===j));
+  center.textContent=i<0?'×':'↑';center.style.transform='translate(-50%,-50%) rotate('+Math.max(0,i)*45+'deg)';
+ }
+ function end(commit=false){
+  if(!origin)return;
+  const start=origin,action=pref.items[selected];
+  origin=null;selected=-1;wheel.hidden=true;document.body.classList.remove('radialOpen');
+  if(!commit||!action||S||mode||noModel)return;
+  if(action==='undo')undo();
+  else if(action==='redo')redo();
+  else if(action==='swap')swapColors();
+  else if(action==='pick'){const m=pos(start);pick(m);pickEnd();pushRecent()}
+  else $('#tool_'+action)?.click();
+  dirty=true;
+ }
+ function down(e){
+  if(!pref.on)return;
+  if(origin){
+   if(e.key==='Escape'||e.metaKey||e.ctrlKey)end();
+   e.preventDefault();e.stopImmediatePropagation();return;
+  }
+  if(e.code!==pref.code||kMods(e)||e.repeat||kRec||conflict()||S||mode||noModel||!point||document.querySelector('.dlgw,dialog[open],.mlist:not([hidden]):not(.subl)')||e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
+  if(document.elementFromPoint(point.clientX,point.clientY)!==canvas)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  origin=point;center.textContent='×';center.style.transform='translate(-50%,-50%)';
+  const labels=actions();
+  slots.forEach((item,i)=>{
+   const id=pref.items[i],ic=$('#tool_'+id+' svg')||$('#'+id+' svg');
+   item.replaceChildren();item.append(ic?ic.cloneNode(true):icon(id==='pick'?'i-dropper':'i-exchange'));
+   item.append(elx('span','',labels[id]));item.classList.remove('chosen');
+   item.classList.toggle('unavailable',(id==='undo'&&!undoS.length)||(id==='redo'&&!redoS.length));
+  });
+  wheel.style.left=clamp(point.clientX,184,innerWidth-184)+'px';
+  wheel.style.top=clamp(point.clientY,140,innerHeight-140)+'px';
+  wheel.hidden=false;document.body.classList.add('radialOpen');
+ }
+ // La gestione dei tasti rimane quella di PAN finché il menu non viene abilitato.
+ window.addEventListener('keydown',down,true);
+ window.addEventListener('keyup',e=>{if(origin&&e.code===pref.code){e.preventDefault();e.stopImmediatePropagation();end(true)}},true);
+ window.addEventListener('pointermove',e=>{if(!pref.on)return;move(e);if(origin)e.stopImmediatePropagation()},true);
+ window.addEventListener('pointerdown',e=>{if(origin){e.preventDefault();e.stopImmediatePropagation();end()}},true);
+ for(const type of ['blur','pointercancel','resize'])window.addEventListener(type,()=>{end();point=null});
+ function settings(row){
+  const block=elx('div','fcol setcol'),label=elx('label','chk'),check=elx('input');
+  check.type='checkbox';check.id='enableRadial';check.checked=pref.on;
+  label.append(check,document.createTextNode(tr('Abilita menu radiale','Enable radial menu')));
+  const config=elx('div','fcol setcol'),hint=elx('p','hint'),code=elx('select');
+  code.id='radialKey';code.ariaLabel=tr('Tasto da tenere premuto','Hold key');
+  for(const name of ['KeyQ','F2','F3'])code.add(new Option(name.replace('Key',''),name));
+  code.value=pref.code;
+  const details=elx('details','radialSettings');details.append(elx('summary','',tr('Personalizza gli 8 comandi','Customize 8 commands')));
+  const labels=actions();
+  slots.forEach((_,i)=>{
+   const l=elx('label','','↑↗→↘↓↙←↖'[i]),s=elx('select');
+   for(const [id,title] of Object.entries(labels))s.add(new Option(title,id));
+   s.value=pref.items[i];s.onchange=()=>{pref.items[i]=s.value;save()};
+   l.append(s);details.append(l);
+  });
+  const sync=()=>{
+   config.hidden=!pref.on;
+   hint.textContent=conflict()?tr('Tasto già assegnato. Scegline un altro.','Key already assigned. Choose another.'):tr('Tieni premuto sulla tela, punta e rilascia. Al centro o con Esc annulli.','Hold over the canvas, point and release. Return to center or press Esc to cancel.');
+  };
+  check.onchange=()=>{pref.on=check.checked;save();sync()};
+  code.onchange=()=>{pref.code=code.value;save();sync()};
+  config.append(code,hint,details);block.append(label,config);row(tr('Accesso rapido','Quick access'),block);sync();
+ }
+ return {settings};
 })();
 
 /* ---------- avvio ---------- */
@@ -10094,7 +10290,7 @@ renderMix=function(){
   panel.hidden=!on;btn.setAttribute('aria-pressed',String(on));
   if(on){$('#propClose').click();sync();}
  }
- button('mapClose','×',()=>toggle(false),head).ariaLabel=tr('Chiudi','Close');
+ const close=button('mapClose','×',()=>toggle(false),head);close.className='ib';close.ariaLabel=tr('Chiudi','Close');
  btn.onclick=()=>{
   if(panel.hidden&&uvMode)setUvMode(false);
   toggle(panel.hidden);
@@ -10108,14 +10304,21 @@ renderMix=function(){
    panel.style.top=clamp(m.clientY-y,0,innerHeight-r.height)+'px';
   }};
  };
- const tabs=row('div','mapTabs'),body=row('div','mapBody'),mix=row('div','mapBody');
+ const tabs=row('div','mapTabs seg'),body=row('div','mapBody'),mix=row('div','mapBody');
  const switchTab=smart=>{
   body.hidden=smart;mix.hidden=!smart;
   tabs.children[0].ariaPressed=String(!smart);tabs.children[1].ariaPressed=String(smart);
  };
  button('mapBakeTab',tr('Calcolo','Bake'),()=>switchTab(false),tabs);
- button('mapMixTab',tr('Combina','Combine'),()=>switchTab(true),tabs);
+ button('mapMixTab',tr('Filtro globale','Global filter'),()=>switchTab(true),tabs);
+ for(const b of tabs.children)b.className='';
  switchTab(false);
+ row('p','mapHint',tr('Calcola le mappe una volta per usarle sui pennelli e sui livelli.','Bake once to use these maps on brushes and layers.'),body);
+ const fold=(parent,label,items)=>{
+  const d=row('details','','',parent);row('summary','',label,d);
+  for(const item of items)d.append(item);
+  return d;
+ };
  const line=(parent,label)=>row('label','mapLine',label,parent);
  const quality=row('select','','',line(body,tr('Qualità','Quality')));
  quality.id='mapQuality';
@@ -10131,7 +10334,7 @@ renderMix=function(){
   out.textContent=format(v);
   return value=>{r.value=value;out.textContent=format(+r.value);};
  }
- slider(body,tr('Raggio fine (% del principale)','Fine radius (% of main)'),'mapFine',.1,1,.01,mapOptions.fine,v=>{mapOptions.fine=v;mark();},v=>Math.round(v*100)+'%');
+ slider(body,tr('Raggio fine','Fine radius'),'mapFine',.1,1,.01,mapOptions.fine,v=>{mapOptions.fine=v;mark();},v=>Math.round(v*100)+'%');
  slider(body,tr('Raggio AO','AO radius'),'mapRadius',.02,2,.01,mapOptions.reach,v=>{mapOptions.reach=v;mark();},v=>Math.round(v*50)+'%');
  slider(body,tr('Intensità AO','AO strength'),'mapPower',.25,3,.01,mapOptions.strength,v=>{mapOptions.strength=v;mark();},v=>v.toFixed(2));
  slider(body,tr('Larghezza bordi','Edge width'),'mapWidth',2,30,1,+$('#genRad').value,v=>{
@@ -10140,16 +10343,20 @@ renderMix=function(){
  slider(body,tr('Levigatura','Smoothing'),'mapSoft',0,3,1,1,v=>{mapOptions.soft=v;mark();});
  const use=row('input','','',line(body,tr('Includi normal map','Use normal maps')));
  use.type='checkbox';use.checked=true;use.onchange=()=>{mapOptions.normals=use.checked;mark();};
- const go=button('mapGenerate','',()=>generate(5),body);
+ const lineFor=id=>$('#'+id).closest('label');
+ fold(body,tr('Ombre di contatto','Contact shadows'),['mapRadius','mapPower'].map(lineFor));
+ fold(body,tr('Bordi e dettagli','Edges and detail'),[lineFor('mapWidth'),lineFor('mapFine'),lineFor('mapSoft'),use.closest('label')]);
+ const go=button('mapGenerate','',()=>generate(5),body);go.classList.add('primary');
  const results=row('div','mapGrid','',body);
  const views=names.slice(0,4).map((name,i)=>button('mapView'+i,name,()=>setViewMode(i+5),results));
  const storeKey='maps.presets.v1';
  let custom=[];
  try{custom=JSON.parse(localStorage.getItem(storeKey)||'[]').filter(x=>typeof x[0]==='string'&&x[1]?.length===7&&x[1].every(Number.isFinite));}catch{}
+ row('p','mapHint',tr('Limita i tratti di tutti i pennelli con la stessa maschera. Per un solo pennello usa Pittura → Influenza della superficie.','Restrict all brushes with one mask. For one brush use Paint → Surface influence.'),mix);
  const presets=row('select','','',mix);presets.id='mapPresets';
  function populate(){presets.replaceChildren();[...mapPresets,...custom].forEach(([n],i)=>presets.add(new Option(n,i)));}
  populate();
- row('p','mapHint',tr('A sinistra escludi, al centro ignori, a destra includi.','Left excludes, center ignores, right includes.'),mix);
+
  let raf=0;
  const setMix=[names[3],names[2],tr('Verso l’alto','Upward'),names[0],tr('Soglia','Threshold'),tr('Morbidezza','Softness'),tr('Irregolarità','Noise')].map((label,i)=>
   slider(mix,label,'mix'+i,i<4?-100:0,i===4?99:100,1,mixValues[i],v=>{
@@ -10165,14 +10372,18 @@ renderMix=function(){
   custom.push([n,mixValues.slice()]);localStorage.setItem(storeKey,JSON.stringify(custom));
   populate();presets.selectedIndex=presets.length-1;name.value='';
  },saveLine);
- const preview=button('mapPreview',tr('Anteprima maschera','Preview mask'),()=>bakeMap.mix?setViewMode(9):generate(9),mix);
+ const channels=fold(mix,tr('Zone incluse ed escluse','Included and excluded areas'),[0,1,2,3].map(i=>lineFor('mix'+i)));
+ row('p','mapHint',tr('Valori negativi per escludere, positivi per includere.','Negative values exclude, positive ones include.'),channels);
+ fold(mix,tr('Soglia e finitura','Threshold and finish'),[4,5,6].map(i=>lineFor('mix'+i)));
+ fold(mix,tr('Salva come preset','Save preset'),[saveLine]).id='mapSavePreset';
+ const preview=button('mapPreview',tr('Anteprima maschera','Preview mask'),()=>bakeMap.mix&&!pending?setViewMode(9):generate(9),mix);
  const actions=row('div','mapGrid','',mix);
  function paint(mode){
   const s=$('#condSel');s.value=mode;s.dispatchEvent(new Event('change'));
   btn.classList.toggle('maskOn',mode===5);setViewMode(1);toggle(false);say(mode?tr('Pennello · maschera combinata','Brush · combined mask'):tr('Pennello libero','Free brush'));
  }
- button('mapPaint',tr('Dipingi','Paint'),()=>paint(5),actions);
- button('mapReset',tr('Libera pennello','Free brush'),()=>paint(0),actions);
+ button('mapPaint',tr('Attiva filtro','Enable filter'),()=>paint(5),actions);
+ button('mapReset',tr('Disattiva filtro','Disable filter'),()=>paint(0),actions);
  const foot=row('div','mapFooter');
  const current=row('div','mapHint','',foot);
  const output=row('div','mapGrid','',foot);
@@ -10181,6 +10392,7 @@ renderMix=function(){
   fixTarget();const la=layers[active];let dst;
   if(mask){
    if(effLock(la)){say('Livello bloccato');return;}
+   if(la.mask&&!confirm(tr('Sostituire la maschera dipinta di “','Replace the painted mask on “')+la.name+'”?'))return;
    pushOp(la.mask?swapOp(la.mask,la):maskOp(la,newMask(1)));dst=la.mask;
   }else{
    pushOp(structOp(()=>{dst=newLayer(GEN[key][0]);dst.gid=la.gid;dst.mode=key==='ao'?1:GEN[key][1];layers.splice(++active,0,dst);}));
@@ -10191,18 +10403,24 @@ renderMix=function(){
   picked.clear();compose();renderLayers();setViewMode(1);toggle(false);
  }
  button('mapLayer',tr('+ Livello','+ Layer'),()=>apply(false),output);
- button('mapMask',tr('Usa come maschera','Use as mask'),()=>apply(true),output);
+ button('mapMask',tr('Copia in maschera','Copy to mask'),()=>apply(true),output);
  button('mapReturn',tr('Torna al modello','Back to model'),()=>setViewMode(1),foot);
  function sync(){
   const ready=!!bakeMap.mix;
+  go.classList.toggle('primary',!ready||pending);
   const disabled=!ready||!mesh||noModel;
   if(btn.classList.contains('maskOn')!==(COND.mode===5))btn.classList.toggle('maskOn',COND.mode===5);
   go.textContent=!ready?tr('Calcola le 4 mappe','Bake 4 maps'):pending?tr('Ricalcola modifiche','Apply changes'):tr('Ricalcola','Rebake');
   views.forEach((b,i)=>{b.disabled=!ready;b.ariaPressed=String(viewMode===5+i);});
   preview.ariaPressed=String(viewMode===9);
-  $('#mapPaint').disabled=disabled;
+  results.hidden=!ready;
+  $('#mapPaint').disabled=disabled||pending||COND.mode===5;
+  $('#mapReset').disabled=COND.mode!==5;
+  $('#mapPaint').ariaPressed=String(COND.mode===5);
+  $('#mapPaint').textContent=COND.mode===5?tr('Filtro attivo','Filter on'):tr('Attiva filtro','Enable filter');
+  preview.textContent=ready&&!pending?tr('Anteprima maschera','Preview mask'):tr('Calcola e mostra','Bake and preview');
   foot.hidden=viewMode<5;
-  current.textContent=names[viewMode-5]||'';
+  current.textContent=foot.hidden?'':(names[viewMode-5]+tr(' · Copia il risultato',' · Copy result'));
  }
  setInterval(()=>{btn.classList.toggle('maskOn',COND.mode===5);if(!panel.hidden){if(uvMode)toggle(false);else sync();}},250);
  async function generate(n){
