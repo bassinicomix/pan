@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 94,
+ "version": 95,
  "file": "index.html",
- "sha256": "5f438f7463b6212bc1727b2b67830440dd7f9dc13525984df32e3e20ee5b854d",
- "note": "Vista → Anteprima. Vedi il modello intero mentre dipingi. Segui la rotazione o trascina sul modellino per fissare un angolo indipendente."
+ "sha256": "430c625ab377bcbee2d1175cf15e45fe639e9c15cc5697e3ef9a24e1a783083d",
+ "note": "Anteprima indipendente. Dipingi in Colore e scegli Illuminato nel menu accanto al titolo Anteprima. Come tela ripristina la sincronizzazione."
 }
