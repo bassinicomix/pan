@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 104,
+ "version": 105,
  "file": "index.html",
- "sha256": "c31a397be2008f6a286a3319bf21d4830cad56db0c152899f2799cb2c328d47b",
- "note": "Opzioni del pennello si adatta ai pannelli di destra. Prova 3D mostra il modello in grigio neutro e mantiene a colori i tratti di prova."
+ "sha256": "242e9dc68d8087b32fc3ff2c3b6f002efd6fd808e4fffb70fa968a36854c3b09",
+ "note": "Prova 3D del pennello sul modello corrente, su una sfera, un cubo smussato o un piano. Ogni supporto conserva tratti temporanei, rotazione e zoom."
 }
