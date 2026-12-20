@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 106,
+ "version": 107,
  "file": "index.html",
- "sha256": "e25238048e5654f8c57b908f36158c21afd55b0b025254c7232947f2111bc3d1",
- "note": "Nuovo supporto Rilievi e incavi nella Prova 3D. Ora gli effetti aggiunti manualmente in Superficie mostrano subito i controlli."
+ "sha256": "86ec36d1dcb262eb6f8ab0595698356d342f86f7491d9a9f56dc3a73619e88cf",
+ "note": "Nascondi o elimina Fondo per dipingere su trasparenza. Le zone vuote e le opacità parziali restano trasparenti nella vista 3D e nelle texture esportate."
 }
