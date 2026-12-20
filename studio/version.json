@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 93,
+ "version": 94,
  "file": "index.html",
- "sha256": "bbddeab9cfbf040f3867f7b6f36f750cf455f13fd9848737e93b315d8a03ebb1",
- "note": "Punta sulla superficie, dimensione e mescolanza facoltative, selezioni geometriche, simmetria radiale e rilievo. Guida aggiornata in italiano e inglese con F1."
+ "sha256": "5f438f7463b6212bc1727b2b67830440dd7f9dc13525984df32e3e20ee5b854d",
+ "note": "Vista → Anteprima. Vedi il modello intero mentre dipingi. Segui la rotazione o trascina sul modellino per fissare un angolo indipendente."
 }
