@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 107,
+ "version": 108,
  "file": "index.html",
- "sha256": "86ec36d1dcb262eb6f8ab0595698356d342f86f7491d9a9f56dc3a73619e88cf",
- "note": "Nascondi o elimina Fondo per dipingere su trasparenza. Le zone vuote e le opacità parziali restano trasparenti nella vista 3D e nelle texture esportate."
+ "sha256": "6e154d75ac1afa68f7967ad49e85303b155ebe4790d09b36fd02e25ef75ec9c0",
+ "note": "Trasparenze sovrapposte in 3D e nelle anteprime. PAN ordina fino a otto superfici per pixel, anche quando i piani si incrociano."
 }

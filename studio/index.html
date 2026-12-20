@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="107">
+<meta name="lab-version" content="108">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2249,7 +2249,9 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(uP,ip,0);vec4 n=te
  oP=p;oN=n;oG=g;}`;
 const VS_SCENE=MESH_IN+'uniform mat4 uVP;uniform vec3 uEye,uFwd;out vec2 vUv;out vec2 vId;out float vW;out vec3 vN;out vec3 vP;out vec2 vUv2;void main(){vUv=aUv;vUv2=aUv2;vId=aId;vN=aNrm;vP=aPos;gl_Position=uVP*vec4(aPos,1.);vW=dot(aPos-uEye,uFwd);}';
 const GL_VIS='uniform sampler2D uState;in vec2 vId;bool hid(){return texelFetch(uState,ivec2(int(vId.x+.5),0),0).r<.5||texelFetch(uState,ivec2(int(vId.y+.5),1),0).r<.5;}\n';
-const FS_SCENE=HEAD+GL_VIS+`uniform sampler2D uLayer,uSel,uNm,uMap,uOther;uniform int uHasSel,uView,uHasNm,uOtherOn,uOtherPm;uniform float uRep;uniform vec3 uL,uBase,uEyeF,uLc,uLc2;uniform vec4 uLk;uniform sampler2D uBl,uAx;uniform int uCm;uniform vec4 uCmA,uCmE,uAxOn,uCmT;uniform vec3 uCmR,uCmG,uCmB;uniform vec3 uL2,uP2,uRim;uniform vec2 uP2k;uniform highp sampler2DShadow uShd;uniform mat4 uLVP;uniform vec4 uShP;in vec2 vUv;in vec2 vUv2;in vec3 vN;in vec3 vP;out vec4 o;
+const FS_SCENE=HEAD+GL_VIS+`uniform int uPeel;
+uniform highp sampler2D uPriorZ,uPriorColor;
+uniform sampler2D uLayer,uSel,uNm,uMap,uOther;uniform int uHasSel,uView,uHasNm,uOtherOn,uOtherPm;uniform float uRep;uniform vec3 uL,uBase,uEyeF,uLc,uLc2;uniform vec4 uLk;uniform sampler2D uBl,uAx;uniform int uCm;uniform vec4 uCmA,uCmE,uAxOn,uCmT;uniform vec3 uCmR,uCmG,uCmB;uniform vec3 uL2,uP2,uRim;uniform vec2 uP2k;uniform highp sampler2DShadow uShd;uniform mat4 uLVP;uniform vec4 uShP;in vec2 vUv;in vec2 vUv2;in vec3 vN;in vec3 vP;out vec4 o;
 float shadowF(vec3 Ng,vec3 Ln){if(uShP.x<.5)return 1.;float nl=dot(Ng,Ln);if(nl<=0.)return 1.;vec4 q=uLVP*vec4(vP+Ng*uShP.z,1.);vec3 s=q.xyz*.5+.5;if(any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.))))return 1.;float a=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)a+=texture(uShd,vec3(s.xy+vec2(float(i),float(j))*uShP.y*1.5,s.z-.0008));return mix(1.,a/9.,smoothstep(0.,.15,nl));}
 float cmV(vec3 p,float L){return clamp(p.x+(p.y-p.x)*pow(max(L,0.),p.z),0.,1.);}
 /* come cmLit, per il controluce: rw.x sposta il confine della zona illuminata, rw.y lo rende più netto */
@@ -2272,7 +2274,16 @@ void main(){if(hid())discard;vec4 cc=texture(uLayer,vUv);if(uOtherOn>0){vec4 ot=
   if(uLc2.x+uLc2.y+uLc2.z>0.){float r=clamp((dot(N,L2)+uRim.x)/(1.+max(uRim.x,0.)),0.,1.);r=mix(pow(r,1.3),smoothstep(0.,.1,r),uRim.y);c+=alb*Lc2*r*1.15;if(uLk.x>0.)c+=Lc2*pow(max(dot(N,normalize(Vv+L2)),0.),42.)*uLk.x*smoothstep(0.,.25,r);}}}
  else if(uView==3)c=t.a>.5?t.rgb:vec3(.5,.5,1.);else if(uView>=4)c=texture(uMap,vUv).rgb;
  if(uCm>1)c=uCm==2?vec3(mm.x):uCm==3?vec3(mm.y):uCm==4?vec3(mm.z):uCm==5?vec3(mm.w):mm.yzw;
- if(uHasSel==1){float sv=texture(uSel,vUv).r;c=mix(c*.58+vec3(.05),c,sv);c=mix(c,vec3(1.,.42,.1),clamp(fwidth(sv)*4.,0.,1.));}if(coverage<=0.)discard;o=vec4(c,coverage);}`;
+ if(uHasSel==1){float sv=texture(uSel,vUv).r;c=mix(c*.58+vec3(.05),c,sv);c=mix(c,vec3(1.,.42,.1),clamp(fwidth(sv)*4.,0.,1.));}if(coverage<=0.)discard;
+ if(uPeel==0){o=vec4(c,coverage);return;}
+ vec4 front=vec4(0.);
+ if(uPeel==2){
+  ivec2 pixel=ivec2(gl_FragCoord.xy);
+  if(gl_FragCoord.z<=texelFetch(uPriorZ,pixel,0).r)discard;
+  front=texelFetch(uPriorColor,pixel,0);
+  if(front.a>=1.)discard;
+ }
+ o=front+(1.-front.a)*vec4(c*coverage,coverage);}`;
 const FS_PICK=HEAD+GL_VIS+'uniform int uRepeat;in vec2 vUv;out vec4 o;void main(){if(hid())discard;ivec2 q=ivec2((uRepeat==1?fract(vUv):clamp(vUv,0.,1.))*65535.+.5);o=vec4(float(q.x>>8),float(q.x&255),float(q.y>>8),float(q.y&255))/255.;}';
 const FS_GRAD=HEAD+'uniform vec2 uGA,uGB;uniform vec3 uCol,uCol2;uniform float uOp;uniform int uType,uFill;layout(location=0)out vec4 o0;layout(location=1)out vec4 o1;void main(){vec2 d=uGB-uGA,p=gl_FragCoord.xy-uGA;float t=clamp(uType==0?dot(p,d)/max(dot(d,d),1e-3):length(p)/max(length(d),1e-3),0.,1.);float a=uFill==1?uOp:uOp*(1.-t);o0=vec4(uFill==1?mix(uCol,uCol2,t):uCol,a);o1=vec4(a,0.,0.,1.);}';
 const FS_SELOP=HEAD+'uniform sampler2D uL,uStroke;uniform int uOp;out vec4 o;void main(){ivec2 ip=ivec2(gl_FragCoord.xy);float p=texelFetch(uL,ip,0).r,s=texelFetch(uStroke,ip,0).a,v=uOp==0?s:uOp==1?max(p,s):uOp==2?p*(1.-s):1.-p;o=vec4(v,v,v,1.);}';
@@ -2636,7 +2647,7 @@ function newLayer(name,kind=0){const l={id:++layerSeq,name,kind,tex:null,fbo:nul
  reg.add(l);return l;}
 function freeSurf(m){gl.deleteTexture(m.tex);gl.deleteFramebuffer(m.fbo);}
 function freeLayer(l){if(l.tex)freeSurf(l);if(l.lut)gl.deleteTexture(l.lut);}
-function dropLayers(){if(scene.uvs)scene.uvs.forEach(u=>{u.doc=null;});if(scene.other&&scene.other.snap){gl.deleteTexture(scene.other.tex);scene.other=null;}groups=[];clearHistory();reg.forEach(freeLayer);regM.forEach(freeSurf);reg.clear();regM.clear();layers=[];target='content';}
+function dropLayers(){transparency.reset();if(scene.uvs)scene.uvs.forEach(u=>{u.doc=null;});if(scene.other&&scene.other.snap){gl.deleteTexture(scene.other.tex);scene.other=null;}groups=[];clearHistory();reg.forEach(freeLayer);regM.forEach(freeSurf);reg.clear();regM.clear();layers=[];target='content';}
 function allocTex(res){dropLayers();dropBakes();drop3();R=res;[...posT,...nrmT,...geoT,...comp,strokeUV,scratch&&scratch.tex].forEach(t=>t&&gl.deleteTexture(t));[...bfbo,...cfbo,ufbo,scratch&&scratch.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));
  posT=[];nrmT=[];geoT=[];bfbo=[];comp=[];cfbo=[];
  for(let i=0;i<2;i++){posT[i]=mkTex(R,R,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);nrmT[i]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);geoT[i]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);bfbo[i]=mkFbo([posT[i],nrmT[i],geoT[i]]);
@@ -2707,7 +2718,7 @@ function bakeUV(){geoStamp=(geoStamp|0)+1;compWrap();if(!posT[1]){posT[1]=mkTex(
  gl.useProgram(P.uv.p);gl.uniform2f(P.uv.u.uOff,0,0);gl.bindVertexArray(mesh.vao);gl.drawArrays(gl.TRIANGLES,0,mesh.n);bIdx=0;
  gl.useProgram(P.dil.p);if(!tilMode())for(let i=0;i<8;i++){gl.bindFramebuffer(F,bfbo[1-bIdx]);bind(0,posT[bIdx],P.dil.u.uP);bind(1,nrmT[bIdx],P.dil.u.uN);bind(2,geoT[bIdx],P.dil.u.uG);full();bIdx=1-bIdx;}
  const o=1-bIdx;gl.bindFramebuffer(F,null);gl.deleteFramebuffer(bfbo[o]);[posT,nrmT,geoT].forEach(a=>{gl.deleteTexture(a[o]);a[o]=null;});bfbo[o]=null;}
-function fillBase(l){if(mesh?.src.swordBase)return mesh.src.swordBase(l);gl.viewport(0,0,R,R);gl.bindFramebuffer(F,l.fbo);gl.useProgram(P.base.p);bind(0,posT[bIdx],P.base.u.uP);bind(1,nrmT[bIdx],P.base.u.uN);
+function fillBase(l){transparency.mark(l);if(mesh?.src.swordBase)return mesh.src.swordBase(l);gl.viewport(0,0,R,R);gl.bindFramebuffer(F,l.fbo);gl.useProgram(P.base.p);bind(0,posT[bIdx],P.base.u.uP);bind(1,nrmT[bIdx],P.base.u.uN);
  gl.uniform3fv(P.base.u.uCol,BASE_COL);gl.uniform1f(P.base.u.uShade,0);full();}
 function resetLayers(){dropLayers();const base=newLayer(T('Fondo'));layers=[base];target='content';fillBase(base);
  if(mesh?.src.swordBase)addToyPaint();
@@ -2852,11 +2863,11 @@ function compose(){if(!S&&!CMT)below.s=null;if(S&&ax&&CM&&CM.on&&layers[active]&
  if(useB&&!drawn&&layers.slice(below.k).some(l=>!l.nrm&&effVis(l))){below.s=null;compose();return;}
  
  {const t=TR;TR=TRc;try{mipT(comp[cIdx]);}finally{TR=t;}}TD.st[TRc?'ctiled':'cfull']++;TRc=null;CS.ok=useB;CS.k=active;CS.L=layers;CS.R=R;compL=layers;compR=R;composeH();dirty=true;thumbsSoon();}
-function swapL(l){const t={tex:l.tex,fbo:l.fbo};l.tex=scratch.tex;l.fbo=scratch.fbo;scratch=t;}
+function swapL(l){transparency.invalidate(l);const t={tex:l.tex,fbo:l.fbo};l.tex=scratch.tex;l.fbo=scratch.fbo;scratch=t;}
 function snap(l){const t=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);gl.bindFramebuffer(F,l.fbo);gl.bindTexture(T2,t);gl.copyTexSubImage2D(T2,0,0,0,0,0,R,R);return t;}
-function put(l,t){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,tmpFbo);gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T2,t,0);
+function put(l,t){transparency.invalidate(l);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,tmpFbo);gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T2,t,0);
  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,l.fbo);gl.blitFramebuffer(0,0,R,R,0,0,R,R,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(F,null);}
-function swapOp(surf,l=surf){const op={refs:[l],srefs:surf===l?[]:[surf],t:snap(surf),flip(){const cur=snap(surf);put(surf,op.t);gl.deleteTexture(op.t);op.t=cur;},undo(){op.flip();},redo(){op.flip();},free(){gl.deleteTexture(op.t);}};return op;}
+function swapOp(surf,l=surf){transparency.invalidate(surf);const op={refs:[l],srefs:surf===l?[]:[surf],t:snap(surf),flip(){const cur=snap(surf);put(surf,op.t);gl.deleteTexture(op.t);op.t=cur;},undo(){op.flip();},redo(){op.flip();},free(){gl.deleteTexture(op.t);}};return op;}
 function maskOp(l,next){const prev=l.mask;l.mask=next;return{refs:[l],srefs:[prev,next].filter(Boolean),undo(){l.mask=prev;},redo(){l.mask=next;},free(){}};}
 function structOp(fn){const sn=()=>({list:layers.slice(),a:active,g:layers.map(l=>l.gid)}),put=q=>{layers=q.list.slice();layers.forEach((l,i)=>{l.gid=q.g[i];});active=q.a;},b=sn();fn();nrmPart();const a=sn();
  return{refs:[...new Set(b.list.concat(a.list))],srefs:[],undo(){put(b);},redo(){put(a);},free(){}};}
@@ -3497,7 +3508,90 @@ function drawBrushSample(geom,ink){
  gl.uniform3fv(q.u.uLight,camX.map((x,i)=>-.48*x+.64*camY[i]-.6*fwd[i]));
  drawMesh(q,geom.vao,geom.state,geom.n);gl.disable(gl.DEPTH_TEST);
 }
-function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null){
+// Le superfici si possono incrociare anche dentro un singolo triangolo.
+// Ogni passata trova il prossimo frammento visibile per pixel, dal vicino al lontano.
+const transparency=(()=>{
+ const solid=new WeakMap(),limit=8;
+ let main,preview,resolve;
+ const unrestricted=a=>a[0]===0&&a[1]===0&&a[2]===1&&a[3]===1;
+ function needed(){
+  // La garanzia vale solo finché la texture piena non viene modificata.
+  return !layers.some((l,i)=>solid.has(l)&&solid.get(l)===l.tex&&l.opacity===1&&effVis(l)
+   &&!l.nrm&&!l.ax&&!l.kind&&!l.clip&&!l.proc&&!(l.mask&&l.maskOn)
+   &&unrestricted(l.bt)&&unrestricted(l.bu)&&!(S&&i===active&&erase));
+ }
+ // Durante la riapertura i byte sono già disponibili, senza letture dalla GPU.
+ function checkBase(l,data){
+  for(let i=3;i<data.length;i+=4)if(data[i]!==255)return;
+  solid.set(l,l.tex);
+ }
+ function release(pair){
+  if(!pair)return;
+  for(const t of pair){
+   gl.deleteFramebuffer(t.fb);gl.deleteTexture(t.depth);gl.deleteTexture(t.color);
+  }
+ }
+ function buffers(w,h,mini){
+  let pair=mini?preview:main;
+  if(pair&&pair[0].w>=w&&pair[0].h>=h)return pair;
+  // Riquadri di anteprima di dimensioni diverse condividono lo stesso spazio.
+  if(mini&&pair){w=Math.max(w,pair[0].w);h=Math.max(h,pair[0].h)}
+  release(pair);
+  pair=Array.from({length:2},()=>{
+   const color=mkTex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
+   const depth=mkTex(w,h,gl.DEPTH_COMPONENT32F,gl.DEPTH_COMPONENT,gl.FLOAT,gl.NEAREST);
+   return {w,h,color,depth,fb:mkFbo([color],depth)};
+  });
+  if(mini)preview=pair;else main=pair;
+  return pair;
+ }
+ function draw(q,mini,toTex,target){
+  const w=mini?.w||W,h=mini?.h||H;
+  if(!resolve)resolve=prog(VS_FULL,HEAD+`
+   uniform sampler2D uResult;
+   out vec4 o;
+   void main(){
+    vec4 c=texelFetch(uResult,ivec2(gl_FragCoord.xy),0);
+    if(c.a<=0.)discard;
+    o=vec4(c.rgb/c.a,c.a);
+   }`);
+  // L'unità 11 è libera nel programma della scena.
+  gl.activeTexture(gl.TEXTURE11);
+  const pair=buffers(w,h,mini);
+  gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(0,0,0,0);
+  let prev=null;
+  for(let i=0;i<Math.min(limit,mesh.n/3);i++){
+   const dst=pair[i%2];
+   gl.bindFramebuffer(F,dst.fb);
+   if(prev){
+    // Quando il raggio non incontra più nulla conserva il colore accumulato.
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,prev.fb);
+    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+   }else gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   bind(9,prev?.depth||whiteT,q.u.uPriorZ);
+   bind(10,prev?.color||whiteT,q.u.uPriorColor);
+   gl.uniform1i(q.u.uPeel,prev?2:1);
+   drawMesh(q,mini?.vao,mini?.state);
+   prev=dst;
+  }
+  gl.uniform1i(q.u.uPeel,0);
+  gl.bindFramebuffer(F,target);
+  // Il reticolo usa la profondità della faccia più vicina.
+  if(!mini&&!toTex&&wire&&wireOn()){
+   gl.colorMask(false,false,false,false);drawMesh(q);gl.colorMask(true,true,true,true);
+  }
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(resolve.p);bind(0,prev.color,resolve.u.uResult);
+  if(!toTex){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+  full();gl.disable(gl.BLEND);
+ }
+ return {draw,needed,checkBase,mark:l=>solid.set(l,l.tex),invalidate:l=>solid.delete(l),
+  reset(){release(main);release(preview);main=preview=null}};
+})();
+
+function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  const flatUV=uvMode&&!mini,displayMode=mini?.mode||viewMode;
  const normalStyle=mini?.mode?(displayMode===10?'map':'paint'):NB?.view;
  const q=P.scene;gl.useProgram(q.p);bind(0,comp[cIdx],q.u.uLayer);bind(1,sel.tex,q.u.uSel);gl.uniform1i(q.u.uHasSel,hasSel&&!mini&&!toTex&&!selHide?1:0);
@@ -3506,12 +3600,16 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null){
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
  {const o=scene.other,on=!!(o&&o.tex);bind(4,on?o.tex:whiteT,q.u.uOther);gl.uniform1i(q.u.uOtherOn,on?(uvPos(o.set)>uvPos(scene.uvPaint)?2:1):0);gl.uniform1i(q.u.uOtherPm,on&&o.snap?1:0);gl.uniform1f(q.u.uRep,on?o.rep:1);gl.uniform3fv(q.u.uBase,BASE_COL);}
  {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const D=(NB.light.d2||1.6)*bb.r;gl.uniform3f(q.u.uP2,bb.c[0]+L2[0]*D,bb.c[1]+L2[1]*D,bb.c[2]+L2[2]*D);gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);gl.uniform3fv(q.u.uEyeF,eye);if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,1.2);{const k1=typeof l.k==='number'?l.k:1;gl.uniform3f(q.u.uLc,c1[0]*k1,c1[1]*k1,c1[2]*k1);}gl.uniform3f(q.u.uLc2,c2[0]*k2,c2[1]*k2,c2[2]*k2);gl.uniform3f(q.u.uRim,clamp(+l.rw||0,-.5,.5),clamp(+l.rs||0,0,1),clamp(+l.re||0,0,1));}else{gl.uniform3f(q.u.uRim,0,0,0);gl.uniform4f(q.u.uLk,0,0,.38,1.12);gl.uniform3f(q.u.uLc,1,1,1);gl.uniform3f(q.u.uLc2,0,0,0);}}
+ gl.uniform1i(q.u.uPeel,0);bind(9,whiteT,q.u.uPriorZ);bind(10,whiteT,q.u.uPriorColor);
+ if(!flatUV&&!axV&&(vm===1||vm===2)&&transparency.needed()){
+  transparency.draw(q,mini,toTex,target);return;
+ }
  // Campionamento e contagocce leggono il colore puro. Solo la vista lo fonde con lo sfondo.
  if(!toTex){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
  drawMesh(q,mini?.vao,mini?.state);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
 }
 function drawScene0(toTex,blm){if(NB&&NB.show&&!toTex&&!noModel)nbTick();const nbOn=!!(NB&&NB.show&&NB.tex&&!toTex),cmOn=!!(nbOn&&CM&&CM.on),axV=toTex&&CM&&CM.on&&ax&&layers[active]&&layers[active].ax&&mesh&&!noModel?layers[active].ax:'';if(cmOn||axV)cmTick();updateVP();if(nbOn)nbOppSync();shdDummy();const shM=nbOn&&!uvMode&&!noModel&&NB.light.sh?shadowPass(nbLight()):null;axesTick();gl.bindFramebuffer(F,toTex?scfbo:(blm&&BLM?BLM.ms:null));gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(STAGE[0],STAGE[1],STAGE[2],toTex?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!toTex)bgDraw();if(noModel){gl.disable(gl.DEPTH_TEST);return;}
- drawModel(toTex,nbOn,cmOn,axV,shM);
+ drawModel(toTex,nbOn,cmOn,axV,shM,null,toTex?scfbo:(blm&&BLM?BLM.ms:null));
  if(wire&&!toTex&&wireOn()){const w=P.line;if(!uvMode){gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);}gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.useProgram(w.p);bind(7,stateT,w.u.uState);gl.uniformMatrix4fv(w.u.uVP,false,VP);gl.uniform1f(w.u.uBias,uvMode?0:.0006);
   {const wc=wireCol();gl.uniform4f(w.u.uCol,wc[0],wc[1],wc[2],wc[3]);}gl.bindVertexArray(wire.vao);gl.drawArrays(gl.LINES,0,wire.n);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);}}
 function frame(){const f0=performance.now();if(typeof navStep==='function'&&NAVS)navStep(f0);const busy=dirty||!!S;posR=null;
@@ -5044,7 +5142,7 @@ const overview=(()=>{
    gl.clearColor(STAGE[0],STAGE[1],STAGE[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
    const nb=!!(needsNormals&&NB.tex);
    if(trial)drawBrushSample(geom,trialColor);
-   else drawModel(false,nb,nb&&view===4,'',null,{...geom,mode:internal?(sampleMap?9:2):mode,sampleMap});
+   else drawModel(false,nb,nb&&view===4,'',null,{...geom,w,h,mode:internal?(sampleMap?9:2):mode,sampleMap},t.fb);
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,t.buffer);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
    fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();last=now;requested=false;return true;
   }finally{
@@ -7198,7 +7296,7 @@ function floatPanel(pop,key,minW,maxW){const hd=pop.querySelector('header'),Mg=1
 
 /* ---------- v78. Annulla più lungo: di un tratto si ricordano solo le piastrelle della texture che ha toccato ---------- */
 const UT=64,FS_TILES=HEAD+'uniform sampler2D uT;uniform int uTs;out vec4 o;void main(){ivec2 b=ivec2(gl_FragCoord.xy)*uTs,sz=textureSize(uT,0);float m=0.;for(int j=0;j<uTs;j++)for(int i=0;i<uTs;i++){ivec2 ip=b+ivec2(i,j);if(ip.x<sz.x&&ip.y<sz.y)m=max(m,texelFetch(uT,ip,0).a);}o=vec4(m>0.?1.:0.);}';
-function tileOp(surf,l,prepare){const n=Math.ceil(R/UT);if(!P.tiles)P.tiles=prog(VS_FULL,FS_TILES);const tt=mkTex(n,n,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),tf=mkFbo([tt]),px=new Uint8Array(n*n*4);
+function tileOp(surf,l,prepare){transparency.invalidate(surf);const n=Math.ceil(R/UT);if(!P.tiles)P.tiles=prog(VS_FULL,FS_TILES);const tt=mkTex(n,n,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),tf=mkFbo([tt]),px=new Uint8Array(n*n*4);
  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.viewport(0,0,n,n);gl.bindFramebuffer(F,tf);gl.useProgram(P.tiles.p);bind(0,strokeUV,P.tiles.u.uT);gl.uniform1i(P.tiles.u.uTs,UT);full();gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);gl.deleteFramebuffer(tf);gl.deleteTexture(tt);
  const list=[];for(let i=0;i<n*n;i++)if(px[i*4]>0)list.push(i);if(prepare&&!prepare(list,n))return null;if(!list.length||list.length>n*n*.55)return swapOp(surf,l);
  const cols=Math.ceil(Math.sqrt(list.length)),rows=Math.ceil(list.length/cols),at=mkTex(cols*UT,rows*UT,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),geo=list.map((t,k)=>{const tx=(t%n)*UT,ty=((t/n)|0)*UT;return[tx,ty,Math.min(UT,R-tx),Math.min(UT,R-ty),(k%cols)*UT,((k/cols)|0)*UT];});
@@ -7838,6 +7936,7 @@ const GUIDE=[
  ['**Vista → Pannelli** riapre e riposiziona le schede. Salva la tua configurazione in **Vista → Disposizione dei pannelli**.','Use **View → Panels** to reopen and reposition tabs. Save your setup in **View → Panel layout**.']]);
  add('views','Per controllare il modello intero mentre lavori sui dettagli usa [[overview]].','To see the entire model while working on details use [[overview]].');
  add('layers','**Dipingere la trasparenza** · Spegni l’occhio di **Fondo** e dipingi su un livello colore visibile. Dove nessun livello visibile copre il modello, vedrai attraverso la superficie. La gomma scopre i livelli sotto. Usa **W** per vedere la griglia del modello vuoto. Il PNG conserva anche le mezze trasparenze.','**Painting transparency** · Hide **Background** and paint on a visible colour layer. Uncovered areas are transparent. Erasing reveals lower layers. Press **W** to see the wireframe on an empty model. PNG preserves partial opacity.');
+ add('layers','**Piani incrociati** · Nella vista 3D e nelle anteprime, PAN combina automaticamente le otto superfici visibili più vicine per pixel. Le parti completamente trasparenti non contano. Su piani coincidenti separa leggermente le superfici. Il pennello continua a colpire la geometria più vicina, anche se vuota.','**Intersecting planes** · In 3D and previews PAN automatically combines the nearest eight visible surfaces per pixel. Fully transparent areas do not count. Separate coincident planes slightly. The brush still hits the nearest geometry even if it is blank.');
  add('layers','! **Alt/Opzione + clic sull’occhio** isola un livello o gruppo. Ripeti sullo stesso occhio per ripristinare le visibilità.','! **Alt/Option-click the eye** to solo a layer or group. Repeat on the same eye to restore visibility.');
  add('sym','Nel menu Simmetria scegli **Radiale Y ×4, ×6 o ×8**. Il tratto viene proiettato a intervalli uguali attorno all’asse verticale del modello in 3D.','Choose **Radial Y ×4, ×6 or ×8**. Strokes project at equal intervals around the vertical model axis in 3D.');
  add('select','Con la Bacchetta puoi anche [[surface|selezionare per geometria]].','The wand also supports [[surface|geometry selection]].');
@@ -8041,7 +8140,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Nascondi o elimina Fondo per dipingere su trasparenza. Le zone vuote e le opacità parziali restano trasparenti nella vista 3D e nelle texture esportate.','Hide or remove Background to paint on transparency. Empty areas and partial opacity are preserved in the 3D view and exported textures.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Trasparenze sovrapposte in 3D e nelle anteprime. PAN ordina fino a otto superfici per pixel, anche quando i piani si incrociano.','Overlapping transparency in 3D and previews. PAN sorts up to eight surfaces per pixel, even on intersecting planes.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -9802,7 +9901,10 @@ async function loadProject(blob){if(S)return;const z=await zipRead(panUnwrap(awa
  const up=(sf,d)=>{if(d&&d.length===R*R*4){gl.bindTexture(T2,sf.tex);gl.texSubImage2D(T2,0,0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,d);}};
  const mkLayers=(ml,pre)=>ml.map((m,i)=>{const l=newLayer(m.name,m.kind);if(l.mask&&!m.mask)l.mask=null;if(!l.mask&&m.mask)l.mask=newMask(1);
   if(m.recipe&&z[pre+'proc'+i+'.rgba']){l.proc=newMask();l.proc.recipe=m.recipe;up(l.proc,z[pre+'proc'+i+'.rgba']);}Object.assign(l,{variant:m.variant,nrm:!!m.nrm,ax:m.ax||'',locked:!!m.locked,gid:m.gid||0,visible:m.visible,opacity:m.opacity,mode:m.mode,lock:m.lock,clip:m.clip,maskOn:m.maskOn,A:m.A,Bp:m.Bp,M:m.M||l.M,bt:m.bt||l.bt,bu:m.bu||l.bu,pts:m.pts,tone:m.tone||0,ch:m.ch||0});
-  if(l.tex)up(l,z[pre+'livello'+i+'.rgba']);if(l.mask)up(l.mask,z[pre+'maschera'+i+'.rgba']);if(l.pts)updateLut(l);return l;});
+  if(l.tex){
+   const data=z[pre+'livello'+i+'.rgba'];up(l,data);
+   if(i===0&&data?.length===R*R*4)transparency.checkBase(l,data);
+  }if(l.mask)up(l.mask,z[pre+'maschera'+i+'.rgba']);if(l.pts)updateLut(l);return l;});
  layers=mkLayers(meta.layers,'');(meta.docs||[]).forEach((d,di)=>{if(d&&scene.uvs[di])scene.uvs[di].doc={layers:mkLayers(d.layers,'d'+di+'_'),groups:(d.groups||[]).map(g=>({...g})),active:d.active|0};});
  groups=(meta.groups||[]).map(g=>({...g}));groupSeq=groups.reduce((a,g)=>Math.max(a,g.id),0);if(!layers.length){resetLayers();}active=clamp(meta.active|0,0,layers.length-1);target='content';Object.assign(cam,meta.cam);Object.assign(OPT,meta.opt||{});lookSet(meta.look||null);$('#optCull').checked=OPT.cull;$('#optOcc').checked=OPT.occ;$('#optSym').value=OPT.sym;
  if(meta.color2)hsv2=meta.color2;if(meta.color){hsv=meta.color;syncColor();}$('#optProj').value=cam.ortho?'1':'0';viewName();(meta.brushes||[]).forEach(b=>{const t=brushes.find(x=>x.id===b.id);if(t)Object.assign(t,{influence:null,guard:false,tangent:false,worldGrain:false,spring:0,curve:null,pressHue:0,extraGrain:'',altTip:''},b);});refreshParams();
