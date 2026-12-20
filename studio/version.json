@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 101,
+ "version": 102,
  "file": "index.html",
- "sha256": "b226485d483817e03c7b1d90e98540c8e5e1c88708632785727cf8e0a0aa869c",
- "note": "Prova 3D in Opzioni del pennello → Superficie. Dipingi sul modello e modifica gli effetti senza toccare i livelli."
+ "sha256": "cbccae11cbaeb4eed7e92fa8eaa56de0ed312d172e9fb1e2245b78297ba2d561",
+ "note": "Prova 2D e 3D in tutte le schede del pennello. Regola il pennello e rivedi i tratti già disegnati sul modello."
 }

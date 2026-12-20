@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="101">
+<meta name="lab-version" content="102">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1805,11 +1805,11 @@ body.noui.peek98.peekOpen .right.dkroot{display:block}
 #brushPop .brushExtra .stRange{display:grid;grid-template-columns:128px minmax(0,1fr) 50px;gap:8px}
 #brushPop .brushExtra .stRange input{width:100%;margin:0}
 #brushPop .brushExtra output{width:auto;text-align:center;padding:3px;background:var(--panel);border-radius:4px;font-size:12px}
-#brushPop .brushExtra [hidden],#brushPop[data-page=surface]:has(.brushModel) :is(.bspad,.bsfoot){display:none!important}
+#brushPop .brushExtra [hidden],#brushPop .bsside[data-preview]:not([data-preview=flat]) :is(.bspad,.bsfoot),#brushPop .bsside [hidden]{display:none!important}
 .brushModel{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto;text-align:center}
 .brushModel .overviewBox{flex:1;min-height:132px;background:var(--ink);border-radius:var(--rc)}
-.brushModel .needBake{margin:0;padding:0 6px 8px}
-.brushApply{display:grid;gap:5px;margin:0}
+.brushApply .needBake p{margin:4px 0}.brushApply .needBake{margin:0;padding:0 6px 8px}
+.brushApply{display:grid;gap:5px;margin:0;overflow:auto;flex-shrink:0;max-height:42%;text-align:center}
 .brushApply .dstart:empty{display:none}
 .brushApply .dstart{margin:auto}
 .brushResults{overflow:auto;max-height:min(380px,calc(100vh - 322px));min-height:94px;overscroll-behavior:contain}
@@ -1831,17 +1831,28 @@ body.noui.peek98.peekOpen .right.dkroot{display:block}
 .bsnav button[data-state]:not([data-state=""])::after{content:'';display:inline-block;width:6px;height:6px;margin:0 0 1px 8px;border-radius:50%;border:1px solid var(--accent)}
 .bsnav button[data-state=active]::after{background:var(--accent)}
 dialog.brushProgress{width:auto;padding:20px 30px;color:var(--text);font-variant-numeric:tabular-nums}
-.brushModel :is(.trialTabs,.trialTools){display:flex;gap:3px;flex:none}
-.brushModel .trialTabs{margin-bottom:8px;background:var(--ink);border-radius:var(--rc);padding:3px}
+.bsside :is(.trialTabs,.trialTools){display:flex;gap:3px;flex:none}
+.bsside .trialTabs{margin-bottom:0;background:var(--ink);border-radius:var(--rc);padding:3px}
 .brushModel .trialTools{margin-bottom:8px;flex-wrap:wrap}
 .brushModel .trialTools[hidden]{display:none}
-.brushModel :is(.trialTabs,.trialTools) .btn{flex:auto;font-size:12px;padding:4px 5px}
-.brushModel .trialTabs .btn{background:transparent;color:var(--muted);flex:1}
-.brushModel .btn[aria-pressed=true]{color:var(--accent);background:var(--raise)}
+.bsside :is(.trialTabs,.trialTools) .btn{flex:auto;font-size:12px;padding:4px 5px}
+.bsside .trialTabs .btn{background:transparent;color:var(--muted);flex:1}
+.bsside .trialTabs .btn[aria-pressed=true],.brushModel .btn[aria-pressed=true]{color:var(--accent);background:var(--raise)}
 .brushModel .overviewBox canvas.trialInk{cursor:crosshair}
 .brushModel .trialTools button:disabled{opacity:.42}
 @media(max-width:900px){.brushModel .overviewBox{grid-column:1;grid-row:1/6}}
 .trialRing{position:absolute;pointer-events:none;border:1px solid #fff;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009;border-radius:50%;transform:translate(-50%,-50%)}
+
+@media(max-width:900px){
+ .bsside:has(.brushApply){display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr)}
+ .bsside:has(.brushApply) .brushModel{display:flex;grid-row:2;grid-column:1}
+ .bsside:has(.brushApply) .brushModel .overviewBox{min-height:60px}
+ .bsside:has(.brushApply) .brushModel p{display:none}
+ .bsside:has(.brushApply) .brushApply{grid-column:2;grid-row:1/3;max-height:100%;align-self:center}
+ .bsside:has(.brushApply) .bspad{min-height:0;height:100%}
+ .bsside:has(.brushApply) .bsfoot{grid-column:2;grid-row:1;z-index:1}
+ .bsside[data-preview=flat] .bsfoot+.brushModel+.brushApply{grid-row:2}
+}
 
 .dkh .dockClose{width:21px;height:23px;margin-left:2px;flex:none;color:var(--muted);opacity:.69}
 .dockClose .ic{width:13px;height:13px}
@@ -4302,7 +4313,7 @@ function buildBrushes2(){window.__bs?.resetList();const root=$('#brushList');roo
   box.append(hd,list);root.appendChild(box);});}
 /* pannello delle opzioni: anteprima in alto, nome e gruppo, sezioni che si aprono e si chiudono */
 const popTop=elx('div','ptop'),nameIn=elx('input'),grpSel=elx('select'),tipBox=elx('div','tipgrid'),acts=elx('div','pacts');
-function drawPop(){if(!$('#brushPop').hidden)window.__bs?.redraw();}
+function drawPop(){if(!$('#brushPop').hidden){window.__bs?.redraw();overview.sample.invalidateTrial();}}
 function refreshRow(){const el=$('#brush_'+B.id);if(el){const c=el.querySelector('canvas');if(c)bprev(c,B);}}
 let popT=0;const popSoon=()=>{drawPop();cancelAnimationFrame(popT);popT=requestAnimationFrame(()=>{refreshRow();if(B.custom)saveMine();});};
 function tipGrid(){tipBox.textContent='';const mk=(key,label)=>{const b=elx('button','tipb'),c=elx('canvas');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',(B.tip||'')===key?'true':'false');c.width=c.height=88;thumb(c,{tip:key||null,hard:.8});b.appendChild(c);
@@ -5481,7 +5492,7 @@ function startPadStroke(record,g){
  const state=newS(record.camera?g.w/2+first.x*Math.min(g.w,g.h):first.x*g.w,record.camera?g.h/2+first.y*Math.min(g.w,g.h):first.y*g.h,first.p);
  let seed=record.seed;
  state.rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- state.ink=record;
+ state.ink=record;state.adaptive=fastPen&&!B.direct&&record.pen;
  g.passes.forEach(f=>clearFrame(f,false));
  if(B.mix>0&&B.blur){
   gl.bindTexture(T2,g.pages[0].tex);gl.generateMipmap(T2);
@@ -5566,7 +5577,7 @@ padCv.addEventListener('pointerdown',e=>{
  if(e.button!==0||pointer!==null)return;
  e.preventDefault();pointer=e.pointerId;
  try{padCv.setPointerCapture(pointer);}catch{}
- strokes.push({points:[],done:false,rgb:rgb.slice(),hsv:{...hsv},hsv2:{...hsv2},seed:(Math.random()*4294967296)>>>0});
+ strokes.push({points:[],done:false,pen:e.pointerType==='pen'||WT.kind==='pen',rgb:rgb.slice(),hsv:{...hsv},hsv2:{...hsv2},seed:(Math.random()*4294967296)>>>0});
  recordSamples(e);
 });
 padCv.addEventListener('pointermove',e=>{if(pointer===e.pointerId)recordSamples(e);});
@@ -5636,16 +5647,17 @@ function nextMini(){
 // Prova sulla mesh. Conserva soltanto i gesti e la vista di partenza.
 // Le due texture UV private non entrano mai nei livelli o nella cronologia.
 let trialProgram;
-function trialPad(model,records,changed){
+function trialPad(model,records,changed,zoom=1){
  const cv=model.cv;
- let g=null,completed=0,liveRun=null,current=null,ink=null,mask=null,rotate=false,zoom=1;
+ let g=null,completed=0,liveRun=null,current=null,ink=null,mask=null,rotate=false;
  const listeners=new AbortController(),options={signal:listeners.signal};
  const ring=elx('span','trialRing');ring.hidden=true;model.box.append(ring);
  cv.addEventListener('pointermove',e=>{
   ring.hidden=rotate||e.altKey||e.buttons===2;
   const r=cv.getBoundingClientRect();
   ring.style.left=(e.clientX-r.left)+'px';ring.style.top=(e.clientY-r.top)+'px';
-  ring.style.width=ring.style.height=Math.max(2,B.size)+'px';
+  const k=B.modelSize?meshScale(Math.min(r.width,r.height),meshBounds().r*1.075/Math.tan(FOV/2)/zoom):1;
+  ring.style.width=ring.style.height=Math.max(2,B.size*k)+'px';
  },options);
  cv.addEventListener('pointerleave',()=>ring.hidden=true,options);
  cv.addEventListener('contextmenu',e=>e.preventDefault(),options);
@@ -5653,6 +5665,9 @@ function trialPad(model,records,changed){
   e.preventDefault();if(current!==null)return;
   zoom=clamp(zoom*Math.exp(-e.deltaY*.002),1,5);model.changed();
  },{...options,passive:false});
+ function meshScale(span,distance){
+  return clamp((B.modelRef||3.6/840)*span/Math.max(.001,distance),.01,100);
+ }
  function undo(all){
   if(current!==null||!records.length)return;
   records.splice(all?0:-1);
@@ -5660,7 +5675,7 @@ function trialPad(model,records,changed){
   changed();
  }
  window.addEventListener('keydown',e=>{
-  if(!(e.ctrlKey||e.metaKey)||!['z','y'].includes(e.key.toLowerCase())||document.querySelector('dialog[open]'))return;
+  if(!(e.ctrlKey||e.metaKey)||!['z','y'].includes(e.key.toLowerCase())||document.querySelector('dialog[open]')||e.target.matches?.('input[type=text],textarea'))return;
   e.stopImmediatePropagation();e.preventDefault();
   if(!e.shiftKey&&e.key.toLowerCase()==='z')undo(false);
  },{...options,capture:true});
@@ -5712,7 +5727,7 @@ function trialPad(model,records,changed){
      drawModel(false,false,false,'',null,{...geom,mode:2,trialColor:base});
     }
     liveRun=startPadStroke(rec,g);
-    liveRun.state.scaleOnMesh=rec.scale;
+    liveRun.state.scaleOnMesh=B.modelSize?meshScale(Math.min(w,h)/dpr,rec.camera.dist):rec.scale;
    }
    drawPadStroke(liveRun,g,true);
    const i=liveRun.index;
@@ -5742,7 +5757,7 @@ function trialPad(model,records,changed){
   const b=meshBounds(),r=cv.getBoundingClientRect(),angle=model.angle;
   const camera={...angle,ortho:true,tx:b.c[0],ty:b.c[1],tz:b.c[2],dist:b.r*1.075/Math.tan(FOV/2)/zoom};
   current=e.pointerId;cv.setPointerCapture(current);
-  records.push({camera,points:[],scale:Math.min(dpr*1.35,800/Math.max(r.width,r.height))/dpr,
+  records.push({camera,points:[],pen:e.pointerType==='pen'||WT.kind==='pen',scale:Math.min(dpr*1.35,800/Math.max(r.width,r.height))/dpr,
    rgb:rgb.slice(),hsv:{...hsv},hsv2:{...hsv2},seed:(Math.random()*4294967296)>>>0,done:false});
   point(e);changed();return true;
  }
@@ -7582,11 +7597,12 @@ const GUIDE=[
  ['Salva e riapri PAN per usare la pagina aggiornata. Le modifiche all’eseguibile richiedono il pacchetto completo.','Save and reopen PAN to use the updated page. Executable changes require a full package.']);
  topic('influence','Influenza della superficie','Surface influence','usura bordi incavi fresnel altezza pendenza maschera rumore',null,
  ['**Pittura → Opzioni del pennello → Superficie** agisce sui nuovi tratti del pennello selezionato. Prova Usura, Muschio, Polvere o Controluce. In bianco vedi dove arriva il colore. Trascina il modello per ruotare l’anteprima.','**Paint → Brush options → Surface** affects new strokes of the selected brush. Try Wear, Moss, Dust or Rim. White shows where paint lands. Drag the model to rotate the preview.'],
- ['In **Prova 3D** dipingi direttamente sul modello temporaneo. Trascina con Alt o il tasto destro per ruotare, oppure attiva **Ruota**. La rotella cambia lo zoom. Cambia effetto per rivedere i tratti. **Annulla tratto** (Ctrl/⌘ Z) e **Pulisci** agiscono solo sulla prova. Chiudendo o cambiando pennello la prova si cancella. **Usa sul pennello** conserva solo le impostazioni.','In **Try in 3D**, paint on a temporary model. Alt-drag, right-drag or enable **Rotate** to turn it. Scroll to zoom. Change effects to replay strokes. **Undo stroke** (Ctrl/⌘ Z) and **Clear** only affect the test. Closing or switching brushes clears it. **Use on brush** keeps settings only.'],
+ ['In **Prova 3D** dipingi direttamente sul modello temporaneo. Trascina con Alt o il tasto destro per ruotare, oppure attiva **Ruota**. La rotella cambia lo zoom. Cambia effetto per rivedere i tratti. **Annulla tratto** (Ctrl/⌘ Z) e **Pulisci** agiscono solo sulla prova. La prova 3D si cancella alla chiusura dell’editor. **Usa sul pennello** conserva solo le impostazioni.','In **Try in 3D**, paint on a temporary model. Alt-drag, right-drag or enable **Rotate** to turn it. Scroll to zoom. Change effects to replay strokes. **Undo stroke** (Ctrl/⌘ Z) and **Clear** only affect the test. Closing the editor clears the 3D test. **Use on brush** keeps settings only.'],
  ['Clicca un effetto per regolare Intensità o Inverti. Espandi Contrasto e curva per rifinirlo. Con × lo togli e con Aggiungi effetto ne combini altri. Se è attivo anche il [[wear|filtro globale]], i due limiti si sommano alla selezione.','Click one effect for strength or inversion. Expand Contrast and curve to refine it. Use × to remove it or Add effect to combine more. A [[wear|global filter]] and any selection further restrict the brush.'],
  ['Il selettore degli assi orienta la pendenza. Il Fresnel segue la vista a inizio tratto. Per bordi, incavi e occlusione premi **Calcola mappe**. Poi **Usa sul pennello**. Il cerchio vuoto indica una prova, quello pieno un effetto attivo. Per disattivare usa Azzera e applica.','Choose the slope axis. Fresnel follows the view at stroke start. For edges, cavities and occlusion choose **Bake maps**, then **Use on brush**. An outline marks a preview and a filled dot marks an active effect. To disable, clear and apply.'],
  ['**Livello → Maschera procedurale** conserva i parametri e fissa il Fresnel alla vista. Puoi riaprire, modificare o togliere la maschera. Per i ritocchi aggiungi una maschera normale. Le due coperture si moltiplicano.','**Layer → Procedural mask** stores parameters and freezes the Fresnel view. Edit or remove it later. Add a regular mask to paint corrections. The masks multiply.']);
  topic('studioBrush','Libreria e opzioni del pennello','Library and brush options','brush studio punte ricerca preferiti grana continua proteggi retro palette luci ombre elasticità ABR',null,
+ ['In ogni scheda del pennello puoi scegliere **Prova 2D** o **Prova 3D**. I due riquadri conservano tratti separati. Cambia una regolazione o scegli un altro pennello per ricalcolare i tratti già disegnati. In [[influence|Superficie]] trovi anche la vista **Maschera**. Per la prova 3D apri un modello e seleziona il pennello.','Choose **Try in 2D** or **Try in 3D** on any brush page. Each pad keeps its own strokes. Adjust a setting or select another brush to replay existing strokes. [[influence|Surface]] also provides a **Mask** view. Open a model and select the brush tool for 3D testing.'],
  ['**Pittura → Opzioni del pennello → Libreria**. Usa la stella per i preferiti. Filtra per categoria, recenti o nome. Esporta ZIP raccoglie i risultati, le punte e i dati disponibili. Con una selezione attiva puoi ricavare una punta dalle zone scure del livello nelle UV.','**Paint → Brush options → Library**. Star favorites and filter by group, recents or name. Export ZIP collects matching brushes, tips and available data. Create a tip from dark areas of a selection in UV space.'],
  ['In **Forma** scegli la punta alternata o crea una punta da selezione. In **Grana** aggiungi la grana extra. Trovi Elasticità in **Tratto**, Tinta con pressione in **Colore** e la curva in **Penna**. In [[influence|Superficie]] controlli dove si deposita la pittura.','Choose an alternate tip or make a tip from a selection in **Shape**. Add extra grain in **Grain**. Find elasticity in **Stroke**, pressure hue in **Colour** and the curve in **Pen**. [[influence|Surface]] controls where paint lands.'],
  ['In **Informazioni** confronta Prima e Ora. **Ripristina sezione** riguarda solo la scheda aperta. **Annulla modifiche** ripristina il pennello com’era quando lo hai aperto o scelto.','Compare Before and Now under **Information**. **Reset section** resets the open page. **Revert changes** restores the brush as it was when opened or selected.'],
@@ -7819,7 +7835,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Prova 3D in Opzioni del pennello → Superficie. Dipingi sul modello e modifica gli effetti senza toccare i livelli.','Try in 3D under Brush options → Surface. Paint on the model and adjust effects without changing any layers.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Prova 2D e 3D in tutte le schede del pennello. Regola il pennello e rivedi i tratti già disegnati sul modello.','Try in 2D or 3D on any brush page. Adjust your brush and see previous test strokes update on the model.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -9779,13 +9795,13 @@ const studio=(()=>{
   if(noModel&&![2,5,6].includes(i))return hint(tr('Apri un modello','Open a model'));
   [null,()=>surface(true),colors,null,variants,workspace,historyPage][i]();
  }
- function surface(mask,root=body,footer=note,panel=null){
+ function surface(mask,root=body,footer=note){
   const l=layers[active],b=paintB;
   const r=structuredClone((mask?l.proc?.recipe:draft||b.influence)||defaults());
   const locked=mask&&effLock(l);
   if(mask)hint(tr('Regola la visibilità dell’intero livello. I ritocchi sulla maschera manuale restano separati.','Control visibility of the entire layer. Painted mask edits stay separate.'));
   else el(root,'h4',tr('Influenza della superficie','Surface influence'));
-  const layout=mask?el(root,'div','','influenceLayout'):root,left=el(layout,'div'),right=panel||el(layout,'div');
+  const layout=mask?el(root,'div','','influenceLayout'):root,left=el(layout,'div'),right=mask&&el(layout,'div');
   const presets=el(left,'div','','presetRow');
   const description=el(left,'p','','effectHelp'),effects=el(left,'div','','effectList');
   const slot=el(left,'div','','effectEditor'),extra=row(left);
@@ -9796,38 +9812,9 @@ const studio=(()=>{
   add.ariaLabel=tr('Aggiungi effetto','Add effect');
   const neutral=btn(extra,tr('Azzera','Clear'),()=>reset(0),'quiet');
   const model=overview.sample;
-  let pad=null,refreshTrial=()=>{},stopTrial=()=>{};
-  const tabs=panel&&el(panel,'div','','trialTabs');
-  right.append(model.box);
-  const caption=el(right,'p','','sampleCaption');
-  const pending=el(right,'div','','needBake');
-  if(panel){
-   const controls=el(panel,'div','','trialTools');
-   const tab=(label,fn)=>btn(tabs,label,fn);
-   const mapTab=tab(tr('Maschera','Mask'),()=>switchTrial(false));
-   const inkTab=tab(tr('Prova 3D','Try in 3D'),()=>switchTrial(true));
-   const orbit=btn(controls,tr('Ruota','Rotate'),()=>{pad.setRotate(pad.drawing);refreshTrial()});
-   const undo=btn(controls,tr('Annulla tratto','Undo stroke'),()=>pad.undo(false));
-   const clear=btn(controls,tr('Pulisci','Clear'),()=>pad.undo(true));
-   const beginTrial=()=>{pad=window.__bs.trialPad(model,tests3D,()=>refreshTrial());pad.setRotate(false)};
-   function switchTrial(on){
-    testing=on;
-    if(on&&!pad)beginTrial();
-    if(!on&&pad){pad.close();pad=null}
-    model.setTrial(pad);sync();
-   }
-   refreshTrial=()=>{
-    mapTab.ariaPressed=String(!testing);inkTab.ariaPressed=String(testing);
-    controls.hidden=!testing;
-    if(!pad)return;
-    orbit.ariaPressed=String(!pad.drawing);
-    clear.disabled=undo.disabled=!tests3D.length;
-    caption.textContent=pad.drawing?tr('Prova temporanea · Alt per ruotare, rotella per lo zoom.','Temporary strokes · Alt to rotate, wheel to zoom.'):tr('Trascina per ruotare. Disattiva Ruota per dipingere.','Drag to rotate. Turn Rotate off to paint.');
-   };
-   stopTrial=()=>{pad?.close();model.setTrial(null)};
-   panel.append(footer);
-   if(testing){beginTrial();model.setTrial(pad)}
-  }
+  if(mask)right.append(model.box);
+  const caption=mask&&el(right,'p','','sampleCaption');
+  const pending=el(mask?right:footer,'div','','needBake');
   const why=el(pending,'p',tr('Servono le mappe del modello. Il calcolo è condiviso con Mappe.','Bake the model once. The result is shared with Maps.'));
   btn(pending,tr('Calcola mappe','Bake maps'),async()=>{
    const progress=mask?why:el(document.body,'dialog','','dlg brushProgress');
@@ -9872,14 +9859,13 @@ const studio=(()=>{
    status.textContent=locked?tr('Livello bloccato','Layer locked'):!count?mask?tr('Scegli un effetto','Choose an effect'):tr('Pennello libero','Unrestricted brush'):!mask&&COND.mode?tr('È attivo anche il filtro globale','Global filter also active'): '';
    if(!mask&&surfaceChanged())status.textContent=tr('In prova · conferma per applicare','Preview · confirm to apply')+(COND.mode?tr(' · filtro globale attivo',' · global filter on'):'');
    else if(!mask&&count&&!COND.mode)status.textContent=tr('Effetto attivo','Effect active');
-   caption.textContent=!count||missing?tr('Modello originale','Original model'):mask?tr('Bianco = livello visibile. Trascina per ruotare.','White = visible layer. Drag to rotate.'):tr('Bianco = il pennello lascia colore. Trascina per ruotare.','White = brush deposits color. Drag to rotate.');
-   refreshTrial();
-   if(pad&&missing)caption.textContent=tr('Prova senza effetto finché non calcoli le mappe.','Preview without effects until maps are baked.');
+   if(!mask){preview.influence();return}
+   caption.textContent=!count||missing?tr('Modello originale','Original model'):tr('Bianco = livello visibile. Trascina per ruotare.','White = visible layer. Drag to rotate.');
    cancelAnimationFrame(frame);
    frame=requestAnimationFrame(()=>{
-    if(!right.isConnected||(mask?!dialog.open:$('#brushPop').hidden))return;
-    if(missing||!count){pad?.influence(null);model.sample(null);return}
-    const m=mapSurface('influence');m.key=null;render(r,m);pad?.influence(m);model.sample(m);
+    if(!right.isConnected||!dialog.open)return;
+    if(missing||!count){model.sample(null);return}
+    const m=mapSurface('influence');m.key=null;render(r,m);model.sample(m);
    });
   }
   function draw(){
@@ -9907,9 +9893,11 @@ const studio=(()=>{
    }
    sync();
   }
-  const stop=()=>{cancelAnimationFrame(frame);stopTrial();model.resetSample()};
-  if(mask)dialog.addEventListener('close',stop,{once:true});
-  model.resetSample();draw();return stop;
+  if(mask){
+   dialog.addEventListener('close',()=>{cancelAnimationFrame(frame);model.resetSample()},{once:true});
+   model.resetSample();
+  }
+  draw();
  }
  // Palette per frequenza con fusione dei colori vicini, senza pixel trasparenti.
  async function extract(file){
@@ -9991,7 +9979,79 @@ const studio=(()=>{
   files.push(['brushes.json',new TextEncoder().encode(JSON.stringify({version:1,brushes:list,patterns}))]);
   await downloads.save({filename:'PAN-Brushes.zip',data:await zipWrite(files)});
  }
- let tests3D=[],testing=false;
+ // Il riquadro appartiene all'editor. Cambiare categoria sostituisce solo i controlli centrali.
+ let preview=null;
+ function createPreview(side){
+  const model=overview.sample,records=[];
+  const tabs=el(side,'div','','trialTabs'),panel=el(side,'div','','brushModel');
+  side.prepend(tabs);
+  panel.append(model.box);
+  const caption=el(panel,'p','','sampleCaption'),controls=el(panel,'div','','trialTools');
+  let pad=null,choice=null,showMask=false,section='',frame=0,mode='',zoom=1,missing=false,lastEffect=null,lastMap=null;
+  const buttons={};
+  for(const [key,label] of [['flat',tr('Prova 2D','Try in 2D')],['model',tr('Prova 3D','Try in 3D')],['mask',tr('Maschera','Mask')]]){
+   buttons[key]=btn(tabs,label,()=>{
+    showMask=key==='mask';
+    if(!showMask)choice=key;
+    show(section);
+   });
+  }
+  const orbit=btn(controls,tr('Ruota','Rotate'),()=>{pad.setRotate(pad.drawing);refresh()});
+  const undo=btn(controls,tr('Annulla tratto','Undo stroke'),()=>pad.undo(false));
+  const clear=btn(controls,tr('Pulisci','Clear'),()=>pad.undo(true));
+  function refresh(){
+   if(!pad)return;
+   orbit.ariaPressed=String(!pad.drawing);
+   clear.disabled=undo.disabled=!records.length;
+   caption.textContent=missing?tr('Calcola le mappe in Superficie per vedere l’effetto.','Bake maps in Surface to see this effect.'):
+    pad.drawing?tr('Prova temporanea · Alt per ruotare, rotella per lo zoom.','Temporary strokes · Alt to rotate, wheel to zoom.'):tr('Trascina per ruotare. Disattiva Ruota per dipingere.','Drag to rotate. Turn Rotate off to paint.');
+  }
+  function influence(){
+   cancelAnimationFrame(frame);
+   if(mode==='flat')return;
+   const r=draft||B.influence,active=!!recipeKey(r);
+   missing=active&&needMaps(r)&&!bakeMap.ao;
+   if(pad)refresh();
+   else caption.textContent=active&&!missing?tr('Bianco = il pennello lascia colore. Trascina per ruotare.','White = brush deposits color. Drag to rotate.'):tr('Modello originale','Original model');
+   frame=requestAnimationFrame(()=>{
+    if(!panel.isConnected||panel.hidden)return;
+    const m=active&&!missing?mapSurface('influence'):null;
+    const key=m?JSON.stringify([r,geoStamp,bIdx,r.rows[5][0]?camBasis()[2]:0]):'';
+    if(m&&m.key!==key){render(r,m);m.key=key}
+    if(key!==lastEffect||m!==lastMap){
+     lastEffect=key;lastMap=m;pad?.influence(m);model.sample(m);
+    }
+   });
+  }
+  function detach(){
+   if(!pad)return;
+   zoom=pad.zoom;pad.close();pad=null;model.setTrial(null);
+  }
+  function show(id){
+   section=id;
+   const available=!noModel&&tool==='brush',surface=available&&id==='surface';
+   if(!surface)showMask=false;
+   const next=!available?'flat':surface&&(showMask||!choice)?'mask':choice||'flat';
+   tabs.hidden=!available;buttons.mask.hidden=!surface;
+   for(const [k,b] of Object.entries(buttons))b.ariaPressed=String(k===next);
+   if(next!==mode){
+    detach();lastEffect=null;mode=next;side.dataset.preview=mode;
+    panel.hidden=mode==='flat';controls.hidden=mode!=='model';
+    if(mode==='model'){
+     pad=window.__bs.trialPad(model,records,refresh,zoom);
+     pad.setRotate(false);model.setTrial(pad);
+    }
+    if(mode==='flat')window.__bs.redraw();
+   }
+   influence();
+  }
+  function close(){
+   cancelAnimationFrame(frame);detach();model.resetSample();
+   tabs.remove();panel.remove();delete side.dataset.preview;
+  }
+  return {show,influence,close};
+ }
+
  let originalGroup,editing=null,editingTool=null,dispose=null,draft=null;
  const recipeKey=r=>r?.rows.some(a=>a[0])?JSON.stringify(r):'';
  const surfaceChanged=()=>!!draft&&recipeKey(draft)!==recipeKey(B.influence);
@@ -10004,7 +10064,7 @@ const studio=(()=>{
   for(const cv of root.querySelectorAll('.brushSample'))window.__bs.forget(cv);
  }
  function endEditor(){
-  dispose?.();dispose=null;editing=original=draft=null;tests3D=[];testing=false;
+  dispose?.();preview?.close();preview=dispose=null;editing=original=draft=null;
  }
  function example(parent,b){
   const cv=el(parent,'canvas','','brushSample');
@@ -10043,8 +10103,9 @@ const studio=(()=>{
   const scroll=page.querySelector('.brushResults')?.scrollTop;
   dispose?.();
   const b=B;
-  if(editing!==b){tests3D=[];testing=false;original=structuredClone(b);originalGroup=mine.groupOf[b.id];editing=b;draft=null}
+  if(editing!==b){original=structuredClone(b);originalGroup=mine.groupOf[b.id];editing=b;draft=null}
   editingTool=tool;surfaceState();
+  preview??=createPreview(side);preview.show(id);
   const root=el(page,'div','','brushExtra'),actions=el($('#brushPop header'),'div','','brushActions');
   let clean;
   dispose=()=>{clean?.();releaseExamples(root);root.remove();actions.remove()};
@@ -10053,7 +10114,7 @@ const studio=(()=>{
   const keys=[];
   function toggle(p,k,s){
    keys.push(k);
-   const bt=btn(p,s,()=>{b[k]=!b[k];bt.ariaPressed=String(b[k]);update();if(id==='surface')overview.sample.invalidateTrial()});
+   const bt=btn(p,s,()=>{b[k]=!b[k];bt.ariaPressed=String(b[k]);update()});
    bt.ariaPressed=String(!!b[k]);
   }
   function tip(k,label){
@@ -10068,9 +10129,9 @@ const studio=(()=>{
    if(noModel||tool!=='brush')hint(noModel?tr('Apri un modello per vedere gli effetti.','Open a model to preview effects.'):tr('Passa al pennello per usare gli effetti.','Switch to the brush to use effects.'),root);
    else{
     keys.push('influence');
-    const panel=el(side,'div','','brushModel'),footer=el(panel,'div','','brushApply');
-    const stop=surface(false,root,footer,panel);
-    clean=()=>{stop();panel.remove()};
+    const footer=el(side,'div','','brushApply');
+    surface(false,root,footer);
+    clean=()=>footer.remove();
    }
   }
   if(id==='shape'){
