@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="100">
+<meta name="lab-version" content="101">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1831,6 +1831,17 @@ body.noui.peek98.peekOpen .right.dkroot{display:block}
 .bsnav button[data-state]:not([data-state=""])::after{content:'';display:inline-block;width:6px;height:6px;margin:0 0 1px 8px;border-radius:50%;border:1px solid var(--accent)}
 .bsnav button[data-state=active]::after{background:var(--accent)}
 dialog.brushProgress{width:auto;padding:20px 30px;color:var(--text);font-variant-numeric:tabular-nums}
+.brushModel :is(.trialTabs,.trialTools){display:flex;gap:3px;flex:none}
+.brushModel .trialTabs{margin-bottom:8px;background:var(--ink);border-radius:var(--rc);padding:3px}
+.brushModel .trialTools{margin-bottom:8px;flex-wrap:wrap}
+.brushModel .trialTools[hidden]{display:none}
+.brushModel :is(.trialTabs,.trialTools) .btn{flex:auto;font-size:12px;padding:4px 5px}
+.brushModel .trialTabs .btn{background:transparent;color:var(--muted);flex:1}
+.brushModel .btn[aria-pressed=true]{color:var(--accent);background:var(--raise)}
+.brushModel .overviewBox canvas.trialInk{cursor:crosshair}
+.brushModel .trialTools button:disabled{opacity:.42}
+@media(max-width:900px){.brushModel .overviewBox{grid-column:1;grid-row:1/6}}
+.trialRing{position:absolute;pointer-events:none;border:1px solid #fff;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009;border-radius:50%;transform:translate(-50%,-50%)}
 
 .dkh .dockClose{width:21px;height:23px;margin-left:2px;flex:none;color:var(--muted);opacity:.69}
 .dockClose .ic{width:13px;height:13px}
@@ -3345,9 +3356,15 @@ function flush(){
 
 function project(o){o=o||{};if(S&&!S.kind&&!o.raw&&!o.plain&&!o.s0&&is3()){if(!ufb3.length||u3R!==R)ensure3();projPass({s0:ut0[u3Idx],s1:ut1[u3Idx]},P.proj3);dirty=true;return;}const til=tilMode();if(til)clearUV();else projPass(o);
  gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);gl.blendFunc(gl.ONE,gl.ONE);projPass(o,P.projm);gl.disable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);dirty=true;}
-function projPass(o,q){q=q||P.proj;uvClean=false;gl.bindFramebuffer(F,ufbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);bind(0,posT[bIdx],q.u.uP);bind(1,geoT[bIdx],q.u.uG);bind(2,o.s0||st0[sIdx],q.u.uS0);bind(3,o.s1||st1[sIdx],q.u.uS1);bind(4,maskT,q.u.uDepth);bind(5,sel.tex,q.u.uSel);bind(6,nrmT[bIdx],q.u.uN2);bind(7,stateT,q.u.uState);
- gl.uniform1i(q.u.uRaw,o.raw?1:0);gl.uniform1i(q.u.uHasSel,hasSel&&!o.raw?1:0);gl.uniformMatrix4fv(q.u.uVP,false,VP);gl.uniform3fv(q.u.uCam,eye);gl.uniform1i(q.u.uMode,grainKind(B)!==1||B.dualPer!=='dab'?B.dualMode:0);grainBind(q,'model',o.raw||o.plain);gl.uniform1i(q.u.uSym,uvMode||o.all?0:OPT.sym);gl.uniform1i(q.u.uCull,!o.all&&!uvMode&&OPT.cull?1:0);gl.uniform1i(q.u.uOcc,!o.all&&!uvMode&&OPT.occ?1:0);if(q.u.uAll)gl.uniform1i(q.u.uAll,o.all?1:0);gl.uniform1f(q.u.uPx,(cam.ortho?cam.dist:1)*2*Math.tan(FOV/2)/H);gl.uniform1i(q.u.uOrtho,cam.ortho?1:0);gl.uniform3fv(q.u.uFwd,fwd);{const cm=o.raw||o.plain||(uvMode&&COND.mode<3)?0:COND.mode,bm=cm>=3?bakeMap[MAP_KEYS[cm-1]]:null;bind(8,bm?bm.tex:whiteT,q.u.uCondMap);gl.uniform1i(q.u.uCond,cm>2&&!bm?6:cm);gl.uniform1f(q.u.uCondA,1-COND.a);gl.uniform1f(q.u.uCondS,.35-.34*COND.s);}
+function projPass(o,q){q=q||P.proj;const trial=o.trial,view=trial?.camera||cam,flat=!trial&&uvMode;
+ if(!trial)uvClean=false;
+ gl.bindFramebuffer(F,trial?trial.fbo:ufbo);gl.viewport(0,0,trial?.size||R,trial?.size||R);gl.useProgram(q.p);bind(0,posT[bIdx],q.u.uP);bind(1,geoT[bIdx],q.u.uG);bind(2,o.s0||st0[sIdx],q.u.uS0);bind(3,o.s1||st1[sIdx],q.u.uS1);bind(4,trial?.depth||maskT,q.u.uDepth);bind(5,sel.tex,q.u.uSel);bind(6,nrmT[bIdx],q.u.uN2);bind(7,trial?.state||stateT,q.u.uState);
+ gl.uniform1i(q.u.uRaw,o.raw?1:0);gl.uniform1i(q.u.uHasSel,hasSel&&!o.raw?1:0);gl.uniformMatrix4fv(q.u.uVP,false,VP);gl.uniform3fv(q.u.uCam,eye);gl.uniform1i(q.u.uMode,grainKind(B)!==1||B.dualPer!=='dab'?B.dualMode:0);grainBind(q,'model',o.raw||o.plain);gl.uniform1i(q.u.uSym,flat||o.all?0:OPT.sym);gl.uniform1i(q.u.uCull,!o.all&&!flat&&OPT.cull?1:0);gl.uniform1i(q.u.uOcc,!o.all&&!flat&&OPT.occ?1:0);if(q.u.uAll)gl.uniform1i(q.u.uAll,o.all?1:0);gl.uniform1f(q.u.uPx,(view.ortho?view.dist:1)*2*Math.tan(FOV/2)/(trial?.height||H));gl.uniform1i(q.u.uOrtho,view.ortho?1:0);gl.uniform3fv(q.u.uFwd,fwd);{const cm=o.raw||o.plain||(flat&&COND.mode<3)?0:COND.mode,bm=cm>=3?bakeMap[MAP_KEYS[cm-1]]:null;bind(8,bm?bm.tex:whiteT,q.u.uCondMap);gl.uniform1i(q.u.uCond,cm>2&&!bm?6:cm);gl.uniform1f(q.u.uCondA,1-COND.a);gl.uniform1f(q.u.uCondS,.35-.34*COND.s);}
  studio.project(q,o);gl.uniform1f(q.u.uAmt,B.dualAmt);gl.uniform1f(q.u.uSoftP,(B.soft||0)*4.);patBind(q,o);
+ if(trial){
+  bind(13,trial.base,q.u.uBaseTrial);gl.uniform1f(q.u.uRatio,R/trial.size);
+  full();return;
+ }
  if(q===P.projm){if(TR){if(!TR.n){dirty=true;return;}const b=trBound();gl.activeTexture(gl.TEXTURE9);const tm=trMask();gl.bindTexture(T2,tm);gl.uniform1i(q.u.uTM,9);gl.uniform1i(q.u.uTK,R/TGN);gl.enable(gl.SCISSOR_TEST);gl.scissor(b[0],b[1],b[2],b[3]);}else{bind(9,whiteT,q.u.uTM);gl.uniform1i(q.u.uTK,0);}gl.bindVertexArray(mesh.vao);const n=tilMode()?Math.min(144,tileN[0]*tileN[1]):1;for(let k=0;k<n;k++){gl.uniform2f(q.u.uOff,k%tileN[0],(k/tileN[0])|0);gl.drawArrays(gl.TRIANGLES,0,mesh.n);}if(TR)gl.disable(gl.SCISSOR_TEST);}else fullT(q);dirty=true;}
 function clearUV(){gl.bindFramebuffer(F,ufbo);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);uvClean=true;}
 function commitStroke(prepare=null){const l=layers[active],onMask=target==='mask'&&l.mask,surf=onMask?l.mask:l,q=onMask?P.applym:P.apply;const op=tileOp(surf,l,S?.healAll!==undefined?healStroke:prepare);
@@ -3402,7 +3419,7 @@ function drawScene(toTex){const blm=!toTex&&bloomWanted();if(blm)bloomBegin();dr
 function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null){
  const flatUV=uvMode&&!mini,displayMode=mini?.mode||viewMode;
  const normalStyle=mini?.mode?(displayMode===10?'map':'paint'):NB?.view;
- const q=P.scene;gl.useProgram(q.p);bind(0,comp[cIdx],q.u.uLayer);bind(1,sel.tex,q.u.uSel);gl.uniform1i(q.u.uHasSel,hasSel&&!mini&&!toTex&&!selHide?1:0);
+ const q=P.scene;gl.useProgram(q.p);bind(0,mini?.trialColor||comp[cIdx],q.u.uLayer);bind(1,sel.tex,q.u.uSel);gl.uniform1i(q.u.uHasSel,hasSel&&!mini&&!toTex&&!selHide?1:0);
  const vm0=toTex?2:cmOn?(flatUV?2:1):nbOn?(normalStyle==='map'||flatUV?3:1):displayMode===1&&flatUV?2:displayMode,vm=vm0===4||vm0===10?1:vm0,bm=mini?.sampleMap|| (vm>4?bakeMap[MAP_KEYS[vm-5]]:null),nmT=nbOn?(cmOn&&CM.tx&&!CM.tx.n?null:NB.tex):nmapT;bind(2,nmT||whiteT,q.u.uNm);bind(3,bm?bm.tex:whiteT,q.u.uMap);gl.uniform1i(q.u.uView,vm>4&&!bm?2:vm);gl.uniform1i(q.u.uHasNm,nmT?1:0);
  {const cm=(cmOn||axV)&&CM.a?CM:null;gl.uniform1i(q.u.uCm,cm?(axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
@@ -4779,7 +4796,7 @@ const overview=(()=>{
   gl.deleteBuffer(uvSource.positions);gl.deleteVertexArray(uvSource.vao);gl.deleteTexture(uvSource.state);uvSource=null;
  }
  function create(index,internal=false){
- let sampleMap=null;
+ let sampleMap=null,trial=null;
  const suffix=index?String(index+1):'';
  const panel=elx('div','overview'),box=elx('div','overviewBox'),cv=elx('canvas'),bar=elx('div','overviewBar');
  const ctx=cv.getContext('2d',{alpha:false}),key='pan-overview'+suffix;
@@ -4832,22 +4849,25 @@ const overview=(()=>{
  follow.onclick=()=>{fixed=false;save();};
  lock.onclick=()=>{if(!fixed)capture();save();};
  copy.onclick=()=>{capture();save();};
- cv.ondblclick=follow.onclick;
+ cv.ondblclick=e=>{if(!trial?.drawing)follow.onclick(e)};
  cv.onpointerdown=e=>{
-  if(e.button!==0||drag||noModel)return;
+  if(drag||noModel)return;
+  if(trial?.start(e))return;
+  if(e.button!==0&&!(trial&&e.button===2))return;
   e.preventDefault();cv.setPointerCapture(e.pointerId);
   const a=fixed?{yaw,pitch}:source();
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:a.yaw,pitch:a.pitch};
  };
  cv.onpointermove=e=>{
-  if(drag?.id!==e.pointerId)return;
+  if(trial?.move(e)||drag?.id!==e.pointerId)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!drag.moved&&Math.hypot(dx,dy)<3)return;
   if(!drag.moved){drag.moved=true;fixed=true;labels();}
   const k=Math.PI/Math.max(100,Math.min(box.clientWidth,box.clientHeight));
   yaw=drag.yaw-dx*k;pitch=clamp(drag.pitch+dy*k,-1.569,1.569);changed();
  };
- cv.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;save();}};
+ cv.onpointerup=cv.onpointercancel=e=>trial?.end(e);
+ cv.onlostpointercapture=e=>{trial?.end(e);if(drag?.id===e.pointerId){drag=null;save();}};
  document.addEventListener('pan-language',labels);labels();
  // La lettura non blocca il pennello. Una sola immagine in transito, risoluzione limitata.
  function release(){
@@ -4916,7 +4936,7 @@ const overview=(()=>{
   const b=meshBounds();if(!b)return;
   const angle=fixed?{yaw,pitch}:source();
   const camera={yaw:angle.yaw,pitch:angle.pitch,ortho:true,tx:b.c[0],ty:b.c[1],tz:b.c[2],
-   dist:b.r*1.075/Math.tan(FOV/2)*Math.max(1,h/w)};
+   dist:b.r*1.075/Math.tan(FOV/2)*Math.max(1,h/w)/(trial?.zoom||1)};
   const previous=[VP,eye,fwd,camX,camY];
   try{
    if(target&&(target.w!==w||target.h!==h||target.mesh!==mesh))release();
@@ -4929,10 +4949,13 @@ const overview=(()=>{
     nbTick();
    }
    if(view===4&&!CM.on)cmTick();
+   const geom=geometry();
+   const trialColor=trial?.render(geom,w,h);
+   gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);
    updateVP(camera,w/h);gl.bindFramebuffer(F,t.fb);gl.viewport(0,0,w,h);
    gl.clearColor(STAGE[0],STAGE[1],STAGE[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
    const nb=!!(needsNormals&&NB.tex);
-   drawModel(false,nb,nb&&view===4,'',null,{...geometry(),mode:internal?(sampleMap?9:2):mode,sampleMap});
+   drawModel(false,nb,nb&&view===4,'',null,{...geom,mode:internal?(sampleMap&&!trial?9:2):mode,sampleMap,trialColor});
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,t.buffer);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
    fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();last=now;requested=false;return true;
   }finally{
@@ -4941,7 +4964,7 @@ const overview=(()=>{
   }
  }
  function orient(y,p=0){yaw=y;pitch=p;fixed=true;epoch++;save();}
- return {box,sample(m){sampleMap=m;epoch++;requested=true},resetSample(){sampleMap=null;fixed=false;epoch++;requested=true},id:'overview'+suffix,panel,bar,display,changed,tick,orient,get visible(){return visible;},
+ return {box,cv,invalidateTrial(){trial?.reset()},setTrial(v){trial=v;epoch++;requested=true},sample(m){sampleMap=m;epoch++;requested=true},resetSample(){sampleMap=null;fixed=false;epoch++;requested=true},id:'overview'+suffix,panel,bar,display,changed,tick,orient,get visible(){return visible;},
   get angle(){return fixed?{yaw,pitch}:source();}};
  }
  const sample=create(4,true);
@@ -5455,7 +5478,7 @@ function clearFrame(fbo,bg){
 }
 function startPadStroke(record,g){
  const first=record.points[0];
- const state=newS(first.x*g.w,first.y*g.h,first.p);
+ const state=newS(record.camera?g.w/2+first.x*Math.min(g.w,g.h):first.x*g.w,record.camera?g.h/2+first.y*Math.min(g.w,g.h):first.y*g.h,first.p);
  let seed=record.seed;
  state.rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  state.ink=record;
@@ -5466,7 +5489,7 @@ function startPadStroke(record,g){
  }
  return {state,record,used:0,index:0};
 }
-function drawPadStroke(run,g){
+function drawPadStroke(run,g,projected=false){
  const record=run.record;
  // Scambio solo sincrono del campionatore. Non si apre una transazione di pittura.
  const saved=S,deg=tiltDeg,angle=penTilt;
@@ -5474,7 +5497,7 @@ function drawPadStroke(run,g){
   S=run.state;
   for(;run.used<record.points.length;run.used++){
    const pt=record.points[run.used];tiltDeg=pt.tilt;penTilt=pt.angle;
-   addSample(pt.x*g.w,pt.y*g.h,pt.p,pt.time);
+   if(projected)addSample(g.w/2+pt.x*Math.min(g.w,g.h),g.h/2+pt.y*Math.min(g.w,g.h),pt.p,pt.time);else addSample(pt.x*g.w,pt.y*g.h,pt.p,pt.time);
   }
   if(record.done){
    const last=record.points.at(-1);tiltDeg=last.tilt;penTilt=last.angle;
@@ -5486,6 +5509,7 @@ function drawPadStroke(run,g){
   }
   a.length=b.length=0;
  }finally{S=saved;tiltDeg=deg;penTilt=angle;}
+ if(projected)return;
  const q=finishProgram;
  gl.bindFramebuffer(F,g.pages[1].fbo);gl.viewport(0,0,g.w,g.h);gl.useProgram(q.p);
  bind(0,g.color[run.index],q.u.uS0);bind(1,g.grain[run.index],q.u.uS1);bind(2,g.pages[0].tex,q.u.uPaper);
@@ -5609,11 +5633,136 @@ function nextMini(){
  }
 }
 
+// Prova sulla mesh. Conserva soltanto i gesti e la vista di partenza.
+// Le due texture UV private non entrano mai nei livelli o nella cronologia.
+let trialProgram;
+function trialPad(model,records,changed){
+ const cv=model.cv;
+ let g=null,completed=0,liveRun=null,current=null,ink=null,mask=null,rotate=false,zoom=1;
+ const listeners=new AbortController(),options={signal:listeners.signal};
+ const ring=elx('span','trialRing');ring.hidden=true;model.box.append(ring);
+ cv.addEventListener('pointermove',e=>{
+  ring.hidden=rotate||e.altKey||e.buttons===2;
+  const r=cv.getBoundingClientRect();
+  ring.style.left=(e.clientX-r.left)+'px';ring.style.top=(e.clientY-r.top)+'px';
+  ring.style.width=ring.style.height=Math.max(2,B.size)+'px';
+ },options);
+ cv.addEventListener('pointerleave',()=>ring.hidden=true,options);
+ cv.addEventListener('contextmenu',e=>e.preventDefault(),options);
+ cv.addEventListener('wheel',e=>{
+  e.preventDefault();if(current!==null)return;
+  zoom=clamp(zoom*Math.exp(-e.deltaY*.002),1,5);model.changed();
+ },{...options,passive:false});
+ function undo(all){
+  if(current!==null||!records.length)return;
+  records.splice(all?0:-1);
+  if(records.length)reset();else release();
+  changed();
+ }
+ window.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||!['z','y'].includes(e.key.toLowerCase())||document.querySelector('dialog[open]'))return;
+  e.stopImmediatePropagation();e.preventDefault();
+  if(!e.shiftKey&&e.key.toLowerCase()==='z')undo(false);
+ },{...options,capture:true});
+ function reset(){completed=0;liveRun=null;ink=null;model.changed()}
+ function release(){
+  if(g)disposeSurface(g);
+  g=null;reset();
+ }
+ function allocate(w,h){
+  if(!trialProgram){
+   // La proiezione normale campiona i dati del modello alla risoluzione originale.
+   const source=FS_PROJ.replace(HEAD,HEAD+'uniform float uRatio;').replace('void main(){ivec2 ip=ivec2(gl_FragCoord.xy);',
+    'uniform sampler2D uBaseTrial;void projectTest(){ivec2 ip=ivec2(gl_FragCoord.xy*uRatio);')
+    .replaceAll('tileValue(gl_FragCoord.xy)','tileValue(gl_FragCoord.xy*uRatio)');
+   trialProgram=prog(VS_FULL,source+`
+    void main(){
+     projectTest();
+     vec4 base=textureLod(uBaseTrial,gl_FragCoord.xy*uRatio/vec2(textureSize(uP,0)),0.);
+     o=vec4(mix(base.rgb,o.rgb,o.a),base.a+(1.-base.a)*o.a);
+    }`);
+  }
+  g=makeSurface(w,h);
+  const size=Math.min(R,1024);
+  const depth=mkTex(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,gl.NEAREST);
+  const distance=mkTex(w,h,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);
+  g.textures.push(depth,distance);
+  g.depth=distance;g.maskFbo=mkFbo([distance],depth);
+  g.sceneFbo=mkFbo([g.pages[0].tex],depth);g.buffers.push(g.maskFbo,g.sceneFbo);
+  g.size=size;g.layers=[0,1].map(()=>{
+   const tex=mkTex(size,size,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR),fbo=mkFbo([tex]);
+   g.textures.push(tex);g.buffers.push(fbo);return {tex,fbo};
+  });
+ }
+ function render(geom,w,h){
+  if(!records.length)return null;
+  if(g&&(g.w!==w||g.h!==h))release();
+  if(!g)allocate(w,h);
+  gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
+  while(completed<records.length){
+   const rec=records[completed],base=completed?g.layers[(completed-1)%2].tex:comp[cIdx];
+   const layer=g.layers[completed%2],camera={...rec.camera,dist:rec.camera.dist*Math.max(1,h/w)};
+   updateVP(camera,w/h);
+   if(!liveRun){
+    gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(F,g.maskFbo);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    drawMesh(P.mask,geom.vao,geom.state);gl.disable(gl.DEPTH_TEST);
+    if(B.mix>0){
+     gl.bindFramebuffer(F,g.sceneFbo);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+     drawModel(false,false,false,'',null,{...geom,mode:2,trialColor:base});
+    }
+    liveRun=startPadStroke(rec,g);
+    liveRun.state.scaleOnMesh=rec.scale;
+   }
+   drawPadStroke(liveRun,g,true);
+   const i=liveRun.index;
+   projPass({s0:g.color[i],s1:g.grain[i],trial:{camera,base,mask,state:geom.state,depth:g.depth,height:h,size:g.size,fbo:layer.fbo}},trialProgram);
+   ink=layer.tex;
+   if(!rec.done)break;
+   completed++;liveRun=null;
+  }
+  return ink;
+ }
+ function point(e){
+  const rect=cv.getBoundingClientRect(),line=records.at(-1),deg=tiltDeg,angle=penTilt;
+  const samples=e.getCoalescedEvents?.(),events=samples?.length?samples:[e];
+  try{
+   for(const [i,c] of events.entries()){
+    readTilt(c);
+    line.points.push({x:(c.clientX-rect.left-rect.width/2)/Math.min(rect.width,rect.height),y:(rect.height/2-c.clientY+rect.top)/Math.min(rect.width,rect.height),
+     p:press(c,i,events.length),time:c.timeStamp,tilt:tiltDeg,angle:penTilt});
+   }
+  }finally{tiltDeg=deg;penTilt=angle}
+  model.changed();
+ }
+ function start(e){
+  if(current!==null)return true;
+  if(rotate||e.altKey||e.button!==0)return false;
+  e.preventDefault();
+  const b=meshBounds(),r=cv.getBoundingClientRect(),angle=model.angle;
+  const camera={...angle,ortho:true,tx:b.c[0],ty:b.c[1],tz:b.c[2],dist:b.r*1.075/Math.tan(FOV/2)/zoom};
+  current=e.pointerId;cv.setPointerCapture(current);
+  records.push({camera,points:[],scale:Math.min(dpr*1.35,800/Math.max(r.width,r.height))/dpr,
+   rgb:rgb.slice(),hsv:{...hsv},hsv2:{...hsv2},seed:(Math.random()*4294967296)>>>0,done:false});
+  point(e);changed();return true;
+ }
+ function end(e){
+  if(current!==e.pointerId)return;
+  records.at(-1).done=true;current=null;model.changed();changed();
+ }
+ return {start,end,render,undo,reset,get zoom(){return zoom},get drawing(){return !rotate},
+  move(e){if(current!==e.pointerId)return false;point(e);return true},
+  setRotate(v){rotate=v;cv.classList.toggle('trialInk',!rotate)},
+  influence(m){mask=m?.tex;reset()},
+  close(){listeners.abort();ring.remove();if(current!==null)end({pointerId:current});cv.classList.remove('trialInk');release()}
+ };
+}
+
  /* dove si apre: accanto al pannello degli strumenti, dal lato dove c'è più spazio */
  const lpForOptions=()=>document.querySelector('.dk[data-act=tools]')?.getBoundingClientRect();
  function place(){if(window.innerWidth<=900){pop.style.left=pop.style.top=pop.style.right=pop.style.height='';return;}const L=leftCol(),lw=document.querySelector('.lpw'),W=window.innerWidth,H=window.innerHeight,w=pop.offsetWidth;
   let x=12,y=68,h=0;if(L&&lw){const q=lpForOptions();x=q&&q.left>W/2?q.right-w:q?q.left:L.r+12;y=68;h=Math.min(620,H-y-12);}x=clamp(x,12,Math.max(12,W-w-12));pop.style.left=x+'px';pop.style.right='auto';pop.style.top=y+'px';pop.style.height=clamp(Math.max(h,440),300,Math.max(300,H-y-12))+'px';}
- window.__bs={open(){body.querySelectorAll('fieldset.shut').forEach(f=>f.classList.remove('shut'));go(cur);place();requestAnimationFrame(()=>{fit();drawPop();});},place,go,get page(){return cur;},clear,redraw,thumbnail,forget,resetList,close(){studio.endEditor();closePad()},get blank(){return !strokes.length;}};
+ window.__bs={open(){body.querySelectorAll('fieldset.shut').forEach(f=>f.classList.remove('shut'));go(cur);place();requestAnimationFrame(()=>{fit();drawPop();});},place,go,get page(){return cur;},clear,redraw,thumbnail,forget,resetList,trialPad,close(){studio.endEditor();closePad()},get blank(){return !strokes.length;}};
  window.addEventListener('resize',()=>{if(!pop.hidden){place();fit();}});
  go(cur);
  /* un clic nella vista, fuori dalla finestra, la chiude (e non dipinge) */
@@ -7433,6 +7582,7 @@ const GUIDE=[
  ['Salva e riapri PAN per usare la pagina aggiornata. Le modifiche all’eseguibile richiedono il pacchetto completo.','Save and reopen PAN to use the updated page. Executable changes require a full package.']);
  topic('influence','Influenza della superficie','Surface influence','usura bordi incavi fresnel altezza pendenza maschera rumore',null,
  ['**Pittura → Opzioni del pennello → Superficie** agisce sui nuovi tratti del pennello selezionato. Prova Usura, Muschio, Polvere o Controluce. In bianco vedi dove arriva il colore. Trascina il modello per ruotare l’anteprima.','**Paint → Brush options → Surface** affects new strokes of the selected brush. Try Wear, Moss, Dust or Rim. White shows where paint lands. Drag the model to rotate the preview.'],
+ ['In **Prova 3D** dipingi direttamente sul modello temporaneo. Trascina con Alt o il tasto destro per ruotare, oppure attiva **Ruota**. La rotella cambia lo zoom. Cambia effetto per rivedere i tratti. **Annulla tratto** (Ctrl/⌘ Z) e **Pulisci** agiscono solo sulla prova. Chiudendo o cambiando pennello la prova si cancella. **Usa sul pennello** conserva solo le impostazioni.','In **Try in 3D**, paint on a temporary model. Alt-drag, right-drag or enable **Rotate** to turn it. Scroll to zoom. Change effects to replay strokes. **Undo stroke** (Ctrl/⌘ Z) and **Clear** only affect the test. Closing or switching brushes clears it. **Use on brush** keeps settings only.'],
  ['Clicca un effetto per regolare Intensità o Inverti. Espandi Contrasto e curva per rifinirlo. Con × lo togli e con Aggiungi effetto ne combini altri. Se è attivo anche il [[wear|filtro globale]], i due limiti si sommano alla selezione.','Click one effect for strength or inversion. Expand Contrast and curve to refine it. Use × to remove it or Add effect to combine more. A [[wear|global filter]] and any selection further restrict the brush.'],
  ['Il selettore degli assi orienta la pendenza. Il Fresnel segue la vista a inizio tratto. Per bordi, incavi e occlusione premi **Calcola mappe**. Poi **Usa sul pennello**. Il cerchio vuoto indica una prova, quello pieno un effetto attivo. Per disattivare usa Azzera e applica.','Choose the slope axis. Fresnel follows the view at stroke start. For edges, cavities and occlusion choose **Bake maps**, then **Use on brush**. An outline marks a preview and a filled dot marks an active effect. To disable, clear and apply.'],
  ['**Livello → Maschera procedurale** conserva i parametri e fissa il Fresnel alla vista. Puoi riaprire, modificare o togliere la maschera. Per i ritocchi aggiungi una maschera normale. Le due coperture si moltiplicano.','**Layer → Procedural mask** stores parameters and freezes the Fresnel view. Edit or remove it later. Add a regular mask to paint corrections. The masks multiply.']);
@@ -7669,7 +7819,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Opzioni del pennello riunisce Libreria, regolazioni e Superficie con anteprima 3D. Nuovi comandi per ripristinare una sezione e annullare le modifiche.','Brush options brings together the library, settings and a live 3D surface preview. Reset a section or revert changes.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Prova 3D in Opzioni del pennello → Superficie. Dipingi sul modello e modifica gli effetti senza toccare i livelli.','Try in 3D under Brush options → Surface. Paint on the model and adjust effects without changing any layers.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -9593,10 +9743,10 @@ const studio=(()=>{
   enabled=true;return true;
  }
  function project(q,o){
-  gl.uniform1i(q.u.uGuard,B.guard&&!uvMode&&!o.raw&&!o.plain&&tool==='brush'?1:0);
-  gl.uniform1f(q.u.uWorld,B.worldGrain&&!uvMode&&grainKind(B)===3?R/G/(meshBounds().r*2):0);
-  const on=!!(enabled&&S&&!S.kind&&tool==='brush'&&!o.plain&&!o.raw&&bakeMap.influence);
-  bind(12,on?bakeMap.influence.tex:whiteT,q.u.uInfluence);gl.uniform1i(q.u.uInfluenced,on?1:0);
+  gl.uniform1i(q.u.uGuard,B.guard&&(o.trial||!uvMode)&&!o.raw&&!o.plain&&tool==='brush'?1:0);
+  gl.uniform1f(q.u.uWorld,B.worldGrain&&(o.trial||!uvMode)&&grainKind(B)===3?R/G/(meshBounds().r*2):0);
+  const on=o.trial?!!o.trial.mask:!!(enabled&&S&&!S.kind&&tool==='brush'&&!o.plain&&!o.raw&&bakeMap.influence);
+  bind(12,o.trial?.mask||(on?bakeMap.influence.tex:whiteT),q.u.uInfluence);gl.uniform1i(q.u.uInfluenced,on?1:0);
  }
  function change(l,k,v,label){
   const old=l[k];l[k]=v;
@@ -9646,10 +9796,38 @@ const studio=(()=>{
   add.ariaLabel=tr('Aggiungi effetto','Add effect');
   const neutral=btn(extra,tr('Azzera','Clear'),()=>reset(0),'quiet');
   const model=overview.sample;
+  let pad=null,refreshTrial=()=>{},stopTrial=()=>{};
+  const tabs=panel&&el(panel,'div','','trialTabs');
   right.append(model.box);
   const caption=el(right,'p','','sampleCaption');
   const pending=el(right,'div','','needBake');
-  if(panel)panel.append(footer);
+  if(panel){
+   const controls=el(panel,'div','','trialTools');
+   const tab=(label,fn)=>btn(tabs,label,fn);
+   const mapTab=tab(tr('Maschera','Mask'),()=>switchTrial(false));
+   const inkTab=tab(tr('Prova 3D','Try in 3D'),()=>switchTrial(true));
+   const orbit=btn(controls,tr('Ruota','Rotate'),()=>{pad.setRotate(pad.drawing);refreshTrial()});
+   const undo=btn(controls,tr('Annulla tratto','Undo stroke'),()=>pad.undo(false));
+   const clear=btn(controls,tr('Pulisci','Clear'),()=>pad.undo(true));
+   const beginTrial=()=>{pad=window.__bs.trialPad(model,tests3D,()=>refreshTrial());pad.setRotate(false)};
+   function switchTrial(on){
+    testing=on;
+    if(on&&!pad)beginTrial();
+    if(!on&&pad){pad.close();pad=null}
+    model.setTrial(pad);sync();
+   }
+   refreshTrial=()=>{
+    mapTab.ariaPressed=String(!testing);inkTab.ariaPressed=String(testing);
+    controls.hidden=!testing;
+    if(!pad)return;
+    orbit.ariaPressed=String(!pad.drawing);
+    clear.disabled=undo.disabled=!tests3D.length;
+    caption.textContent=pad.drawing?tr('Prova temporanea · Alt per ruotare, rotella per lo zoom.','Temporary strokes · Alt to rotate, wheel to zoom.'):tr('Trascina per ruotare. Disattiva Ruota per dipingere.','Drag to rotate. Turn Rotate off to paint.');
+   };
+   stopTrial=()=>{pad?.close();model.setTrial(null)};
+   panel.append(footer);
+   if(testing){beginTrial();model.setTrial(pad)}
+  }
   const why=el(pending,'p',tr('Servono le mappe del modello. Il calcolo è condiviso con Mappe.','Bake the model once. The result is shared with Maps.'));
   btn(pending,tr('Calcola mappe','Bake maps'),async()=>{
    const progress=mask?why:el(document.body,'dialog','','dlg brushProgress');
@@ -9695,11 +9873,13 @@ const studio=(()=>{
    if(!mask&&surfaceChanged())status.textContent=tr('In prova · conferma per applicare','Preview · confirm to apply')+(COND.mode?tr(' · filtro globale attivo',' · global filter on'):'');
    else if(!mask&&count&&!COND.mode)status.textContent=tr('Effetto attivo','Effect active');
    caption.textContent=!count||missing?tr('Modello originale','Original model'):mask?tr('Bianco = livello visibile. Trascina per ruotare.','White = visible layer. Drag to rotate.'):tr('Bianco = il pennello lascia colore. Trascina per ruotare.','White = brush deposits color. Drag to rotate.');
+   refreshTrial();
+   if(pad&&missing)caption.textContent=tr('Prova senza effetto finché non calcoli le mappe.','Preview without effects until maps are baked.');
    cancelAnimationFrame(frame);
    frame=requestAnimationFrame(()=>{
     if(!right.isConnected||(mask?!dialog.open:$('#brushPop').hidden))return;
-    if(missing||!count){model.sample(null);return}
-    const m=mapSurface('influence');m.key=null;render(r,m);model.sample(m);
+    if(missing||!count){pad?.influence(null);model.sample(null);return}
+    const m=mapSurface('influence');m.key=null;render(r,m);pad?.influence(m);model.sample(m);
    });
   }
   function draw(){
@@ -9727,7 +9907,7 @@ const studio=(()=>{
    }
    sync();
   }
-  const stop=()=>{cancelAnimationFrame(frame);model.resetSample()};
+  const stop=()=>{cancelAnimationFrame(frame);stopTrial();model.resetSample()};
   if(mask)dialog.addEventListener('close',stop,{once:true});
   model.resetSample();draw();return stop;
  }
@@ -9811,6 +9991,7 @@ const studio=(()=>{
   files.push(['brushes.json',new TextEncoder().encode(JSON.stringify({version:1,brushes:list,patterns}))]);
   await downloads.save({filename:'PAN-Brushes.zip',data:await zipWrite(files)});
  }
+ let tests3D=[],testing=false;
  let originalGroup,editing=null,editingTool=null,dispose=null,draft=null;
  const recipeKey=r=>r?.rows.some(a=>a[0])?JSON.stringify(r):'';
  const surfaceChanged=()=>!!draft&&recipeKey(draft)!==recipeKey(B.influence);
@@ -9823,7 +10004,7 @@ const studio=(()=>{
   for(const cv of root.querySelectorAll('.brushSample'))window.__bs.forget(cv);
  }
  function endEditor(){
-  dispose?.();dispose=null;editing=original=draft=null;
+  dispose?.();dispose=null;editing=original=draft=null;tests3D=[];testing=false;
  }
  function example(parent,b){
   const cv=el(parent,'canvas','','brushSample');
@@ -9862,7 +10043,7 @@ const studio=(()=>{
   const scroll=page.querySelector('.brushResults')?.scrollTop;
   dispose?.();
   const b=B;
-  if(editing!==b){original=structuredClone(b);originalGroup=mine.groupOf[b.id];editing=b;draft=null}
+  if(editing!==b){tests3D=[];testing=false;original=structuredClone(b);originalGroup=mine.groupOf[b.id];editing=b;draft=null}
   editingTool=tool;surfaceState();
   const root=el(page,'div','','brushExtra'),actions=el($('#brushPop header'),'div','','brushActions');
   let clean;
@@ -9872,7 +10053,7 @@ const studio=(()=>{
   const keys=[];
   function toggle(p,k,s){
    keys.push(k);
-   const bt=btn(p,s,()=>{b[k]=!b[k];bt.ariaPressed=String(b[k]);update()});
+   const bt=btn(p,s,()=>{b[k]=!b[k];bt.ariaPressed=String(b[k]);update();if(id==='surface')overview.sample.invalidateTrial()});
    bt.ariaPressed=String(!!b[k]);
   }
   function tip(k,label){

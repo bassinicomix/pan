@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 100,
+ "version": 101,
  "file": "index.html",
- "sha256": "aba118c7edc59b696d4b9013e49fd944924b41ecccbedc25d322101254c56752",
- "note": "Opzioni del pennello riunisce Libreria, regolazioni e Superficie con anteprima 3D. Nuovi comandi per ripristinare una sezione e annullare le modifiche."
+ "sha256": "b226485d483817e03c7b1d90e98540c8e5e1c88708632785727cf8e0a0aa869c",
+ "note": "Prova 3D in Opzioni del pennello → Superficie. Dipingi sul modello e modifica gli effetti senza toccare i livelli."
 }
