@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="103">
+<meta name="lab-version" content="104">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1886,6 +1886,15 @@ dialog.brushProgress{width:auto;padding:20px 30px;color:var(--text);font-variant
 #brushPop[data-sizing] :is(#bsPad,#effectPreview){object-fit:contain}
 #brushPop header .bstitle h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #brushPop header.bshead{min-height:46px}
+/* Quando il margine dei pannelli è vicino, sposta le categorie sopra i controlli. */
+#brushPop.bsNarrow .bs{grid-template-columns:minmax(0,1fr) 10px var(--previewSize);grid-template-rows:auto minmax(0,1fr)}
+#brushPop.bsNarrow .bsnav{grid-column:1/-1;flex-flow:row wrap;border-right:0;border-bottom:1px solid var(--line);padding:4px 8px}
+#brushPop.bsNarrow .bsnav button{white-space:nowrap;margin-top:0;font-size:12px;padding:6px 9px}
+#brushPop.bsNarrow .bsnav button::before{display:none}
+#brushPop.bsNarrow .bspage .row,#brushPop.bsNarrow .brushExtra .stRange{grid-template-columns:106px minmax(0,1fr) 42px}
+#brushPop.bsNarrow .trialTabs button{padding-inline:2px;font-size:11px;white-space:nowrap}
+#brushPop.bsNarrow .brushModel .trialTools{gap:2px}
+#brushPop.bsNarrow .brushModel .trialTools button{font-size:11px;padding-inline:3px}
 
 .dkh .dockClose{width:21px;height:23px;margin-left:2px;flex:none;color:var(--muted);opacity:.69}
 .dockClose .ic{width:13px;height:13px}
@@ -3406,7 +3415,7 @@ function projPass(o,q){q=q||P.proj;const trial=o.trial,view=trial?.camera||cam,f
  gl.uniform1i(q.u.uRaw,o.raw?1:0);gl.uniform1i(q.u.uHasSel,hasSel&&!o.raw?1:0);gl.uniformMatrix4fv(q.u.uVP,false,VP);gl.uniform3fv(q.u.uCam,eye);gl.uniform1i(q.u.uMode,grainKind(B)!==1||B.dualPer!=='dab'?B.dualMode:0);grainBind(q,'model',o.raw||o.plain);gl.uniform1i(q.u.uSym,flat||o.all?0:OPT.sym);gl.uniform1i(q.u.uCull,!o.all&&!flat&&OPT.cull?1:0);gl.uniform1i(q.u.uOcc,!o.all&&!flat&&OPT.occ?1:0);if(q.u.uAll)gl.uniform1i(q.u.uAll,o.all?1:0);gl.uniform1f(q.u.uPx,(view.ortho?view.dist:1)*2*Math.tan(FOV/2)/(trial?.height||H));gl.uniform1i(q.u.uOrtho,view.ortho?1:0);gl.uniform3fv(q.u.uFwd,fwd);{const cm=o.raw||o.plain||(flat&&COND.mode<3)?0:COND.mode,bm=cm>=3?bakeMap[MAP_KEYS[cm-1]]:null;bind(8,bm?bm.tex:whiteT,q.u.uCondMap);gl.uniform1i(q.u.uCond,cm>2&&!bm?6:cm);gl.uniform1f(q.u.uCondA,1-COND.a);gl.uniform1f(q.u.uCondS,.35-.34*COND.s);}
  studio.project(q,o);gl.uniform1f(q.u.uAmt,B.dualAmt);gl.uniform1f(q.u.uSoftP,(B.soft||0)*4.);patBind(q,o);
  if(trial){
-  bind(13,trial.base,q.u.uBaseTrial);gl.uniform1f(q.u.uRatio,R/trial.size);
+  bind(13,trial.base||whiteT,q.u.uBaseTrial);gl.uniform1i(q.u.uFirstTrial,trial.base?0:1);gl.uniform1f(q.u.uRatio,R/trial.size);
   full();return;
  }
  if(q===P.projm){if(TR){if(!TR.n){dirty=true;return;}const b=trBound();gl.activeTexture(gl.TEXTURE9);const tm=trMask();gl.bindTexture(T2,tm);gl.uniform1i(q.u.uTM,9);gl.uniform1i(q.u.uTK,R/TGN);gl.enable(gl.SCISSOR_TEST);gl.scissor(b[0],b[1],b[2],b[3]);}else{bind(9,whiteT,q.u.uTM);gl.uniform1i(q.u.uTK,0);}gl.bindVertexArray(mesh.vao);const n=tilMode()?Math.min(144,tileN[0]*tileN[1]):1;for(let k=0;k<n;k++){gl.uniform2f(q.u.uOff,k%tileN[0],(k/tileN[0])|0);gl.drawArrays(gl.TRIANGLES,0,mesh.n);}if(TR)gl.disable(gl.SCISSOR_TEST);}else fullT(q);dirty=true;}
@@ -3460,10 +3469,29 @@ function endStroke(){if(!S)return;finishSamples();
 function drawMesh(q,vao=mesh.vao,state=stateT){gl.useProgram(q.p);if(q.u.uState)bind(7,state,q.u.uState);gl.uniformMatrix4fv(q.u.uVP,false,VP);if(q.u.uEye){gl.uniform3fv(q.u.uEye,eye);gl.uniform3fv(q.u.uFwd,fwd);}gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,0,mesh.n);}
 function renderDepth(){updateVP();gl.bindFramebuffer(F,dfbo);gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawMesh(P.mask);gl.disable(gl.DEPTH_TEST);depthDirty=false;}
 function drawScene(toTex){const blm=!toTex&&bloomWanted();if(blm)bloomBegin();drawScene0(toTex,blm);if(blm&&BLM)bloomEnd();}
+// Solo per la prova del pennello. La luce modella il grigio e lascia intatto il pigmento.
+function drawBrushSample(geom,ink){
+ if(!P.brushSample)P.brushSample=prog(VS_SCENE,HEAD+GL_VIS+`
+  in vec2 vUv;in vec3 vN;
+  uniform vec3 uLight;uniform sampler2D uInk;uniform int uPainted;
+  out vec4 o;
+  void main(){
+   if(hid())discard;
+   vec3 N=normalize(vN);
+   float light=dot(N,uLight)*.5+.5;
+   vec3 grey=vec3(.27+.48*light*light);
+   vec4 paint=uPainted==1?texture(uInk,vUv):vec4(0.);
+   o=vec4(grey*(1.-paint.a)+paint.rgb,1.);
+  }`);
+ const q=P.brushSample;gl.useProgram(q.p);
+ bind(0,ink||whiteT,q.u.uInk);gl.uniform1i(q.u.uPainted,ink?1:0);
+ gl.uniform3fv(q.u.uLight,camX.map((x,i)=>-.48*x+.64*camY[i]-.6*fwd[i]));
+ drawMesh(q,geom.vao,geom.state);gl.disable(gl.DEPTH_TEST);
+}
 function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null){
  const flatUV=uvMode&&!mini,displayMode=mini?.mode||viewMode;
  const normalStyle=mini?.mode?(displayMode===10?'map':'paint'):NB?.view;
- const q=P.scene;gl.useProgram(q.p);bind(0,mini?.trialColor||comp[cIdx],q.u.uLayer);bind(1,sel.tex,q.u.uSel);gl.uniform1i(q.u.uHasSel,hasSel&&!mini&&!toTex&&!selHide?1:0);
+ const q=P.scene;gl.useProgram(q.p);bind(0,comp[cIdx],q.u.uLayer);bind(1,sel.tex,q.u.uSel);gl.uniform1i(q.u.uHasSel,hasSel&&!mini&&!toTex&&!selHide?1:0);
  const vm0=toTex?2:cmOn?(flatUV?2:1):nbOn?(normalStyle==='map'||flatUV?3:1):displayMode===1&&flatUV?2:displayMode,vm=vm0===4||vm0===10?1:vm0,bm=mini?.sampleMap|| (vm>4?bakeMap[MAP_KEYS[vm-5]]:null),nmT=nbOn?(cmOn&&CM.tx&&!CM.tx.n?null:NB.tex):nmapT;bind(2,nmT||whiteT,q.u.uNm);bind(3,bm?bm.tex:whiteT,q.u.uMap);gl.uniform1i(q.u.uView,vm>4&&!bm?2:vm);gl.uniform1i(q.u.uHasNm,nmT?1:0);
  {const cm=(cmOn||axV)&&CM.a?CM:null;gl.uniform1i(q.u.uCm,cm?(axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
@@ -4999,7 +5027,8 @@ const overview=(()=>{
    updateVP(camera,w/h);gl.bindFramebuffer(F,t.fb);gl.viewport(0,0,w,h);
    gl.clearColor(STAGE[0],STAGE[1],STAGE[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
    const nb=!!(needsNormals&&NB.tex);
-   drawModel(false,nb,nb&&view===4,'',null,{...geom,mode:internal?(sampleMap&&!trial?9:2):mode,sampleMap,trialColor});
+   if(trial)drawBrushSample(geom,trialColor);
+   else drawModel(false,nb,nb&&view===4,'',null,{...geom,mode:internal?(sampleMap?9:2):mode,sampleMap});
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,t.buffer);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
    fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();last=now;requested=false;return true;
   }finally{
@@ -5729,12 +5758,12 @@ function trialPad(model,records,changed,zoom=1){
   if(!trialProgram){
    // La proiezione normale campiona i dati del modello alla risoluzione originale.
    const source=FS_PROJ.replace(HEAD,HEAD+'uniform float uRatio;').replace('void main(){ivec2 ip=ivec2(gl_FragCoord.xy);',
-    'uniform sampler2D uBaseTrial;void projectTest(){ivec2 ip=ivec2(gl_FragCoord.xy*uRatio);')
+    'uniform sampler2D uBaseTrial;uniform int uFirstTrial;void projectTest(){ivec2 ip=ivec2(gl_FragCoord.xy*uRatio);')
     .replaceAll('tileValue(gl_FragCoord.xy)','tileValue(gl_FragCoord.xy*uRatio)');
    trialProgram=prog(VS_FULL,source+`
     void main(){
      projectTest();
-     vec4 base=textureLod(uBaseTrial,gl_FragCoord.xy*uRatio/vec2(textureSize(uP,0)),0.);
+     vec4 base=uFirstTrial==1?vec4(0.):textureLod(uBaseTrial,gl_FragCoord.xy*uRatio/vec2(textureSize(uP,0)),0.);
      o=vec4(mix(base.rgb,o.rgb,o.a),base.a+(1.-base.a)*o.a);
     }`);
   }
@@ -5756,7 +5785,7 @@ function trialPad(model,records,changed,zoom=1){
   if(!g)allocate(w,h);
   gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
   while(completed<records.length){
-   const rec=records[completed],base=completed?g.layers[(completed-1)%2].tex:comp[cIdx];
+   const rec=records[completed],base=completed?g.layers[(completed-1)%2].tex:null;
    const layer=g.layers[completed%2],camera={...rec.camera,dist:rec.camera.dist*Math.max(1,h/w)};
    updateVP(camera,w/h);
    if(!liveRun){
@@ -5765,7 +5794,7 @@ function trialPad(model,records,changed,zoom=1){
     drawMesh(P.mask,geom.vao,geom.state);gl.disable(gl.DEPTH_TEST);
     if(B.mix>0){
      gl.bindFramebuffer(F,g.sceneFbo);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
-     drawModel(false,false,false,'',null,{...geom,mode:2,trialColor:base});
+     drawBrushSample(geom,base);
     }
     liveRun=startPadStroke(rec,g);
     liveRun.state.scaleOnMesh=B.modelSize?meshScale(Math.min(w,h)/dpr,rec.camera.dist):Math.min(w,h)/(rec.span*dpr);
@@ -5838,12 +5867,12 @@ const brushLayout=(()=>{
   const compact=innerWidth<=900;
   const top=compact?10:68,margin=compact?10:12;
   const maxW=Math.max(1,innerWidth-margin*2),maxH=Math.max(1,innerHeight-top-margin);
-  return {compact,top,margin,maxW,maxH,minW:Math.min(maxW,compact?460:824),minH:Math.min(maxH,compact?460:478)};
+  return {compact,top,margin,maxW,maxH,minW:Math.min(maxW,compact?460:560),minH:Math.min(maxH,compact?460:478)};
  }
  function parts(){
   const compact=innerWidth<=900,span=compact?bs.clientHeight:bs.clientWidth;
-  const name=compact?'stack':'share',min=Math.min(compact?174:250,span*.48);
-  const max=Math.max(min,span-(compact?215:554));
+  const name=compact?'stack':'share',min=Math.min(compact?174:span<822?222:250,span*.48);
+  const max=Math.max(min,span-(compact?215:span<822?366:554));
   return {compact,span,name,min,max,value:Math.round(clamp(span*(saved[name]??.4),min,max))};
  }
  function divide(){
@@ -5856,10 +5885,15 @@ const brushLayout=(()=>{
  function place(){
   if(pop.hidden)return;
   const {compact,margin,top,minW,maxW,minH,maxH}=limits();
-  const width=large?maxW:clamp(saved.width??(compact?maxW:1056),minW,maxW);
+
   const height=large?maxH:clamp(saved.height??(compact?maxH:700),minH,maxH);
   const tools=compact?null:document.querySelector('.dk[data-act=tools]')?.getBoundingClientRect();
   const right=tools&&tools.left>innerWidth/2;
+  // L'editor prende il posto degli strumenti e si ferma prima dei pannelli opposti.
+  const [lo,hi]=window.__dock?.free()||[0,innerWidth];
+  const room=right?tools.right-lo-margin:hi-(tools?.left??margin)-margin;
+  const width=large?maxW:clamp(saved.width??(compact?maxW:room),minW,maxW);
+  pop.classList.toggle('bsNarrow',!compact&&width<824);
   const x=tools?(right?tools.right-width:tools.left):margin;
   const left=clamp(x,margin,innerWidth-width-margin);
   Object.assign(pop.style,{left:left+'px',right:'auto',top:top+'px',width:width+'px',height:height+'px'});
@@ -5892,7 +5926,7 @@ const brushLayout=(()=>{
    if(kind==='split'){setPart(d.part.value-(d.part.compact?dy:dx));return}
    const lim=limits();
    large=false;
-   saved.width=clamp(d.w+(kind==='bottom'?0:d.right?-dx:dx),lim.minW,lim.maxW);
+   if(kind!=='bottom'||d.large)saved.width=clamp(d.w+(kind==='bottom'?0:d.right?-dx:dx),lim.minW,lim.maxW);
    saved.height=clamp(d.h+(kind==='width'?0:dy),lim.minH,lim.maxH);
    place();
   });
@@ -7746,12 +7780,12 @@ const GUIDE=[
  ['Salva e riapri PAN per usare la pagina aggiornata. Le modifiche all’eseguibile richiedono il pacchetto completo.','Save and reopen PAN to use the updated page. Executable changes require a full package.']);
  topic('influence','Influenza della superficie','Surface influence','usura bordi incavi fresnel altezza pendenza maschera rumore',null,
  ['**Pittura → Opzioni del pennello → Superficie** agisce sui nuovi tratti del pennello selezionato. Prova Usura, Muschio, Polvere o Controluce. In bianco vedi dove arriva il colore. Trascina il modello per ruotare l’anteprima.','**Paint → Brush options → Surface** affects new strokes of the selected brush. Try Wear, Moss, Dust or Rim. White shows where paint lands. Drag the model to rotate the preview.'],
- ['In **Prova 3D** dipingi direttamente sul modello temporaneo. Trascina con Alt o il tasto destro per ruotare, oppure attiva **Ruota**. La rotella cambia lo zoom. Cambia effetto per rivedere i tratti. **Annulla tratto** (Ctrl/⌘ Z) e **Pulisci** agiscono solo sulla prova. La prova 3D si cancella alla chiusura dell’editor. **Usa sul pennello** conserva solo le impostazioni.','In **Try in 3D**, paint on a temporary model. Alt-drag, right-drag or enable **Rotate** to turn it. Scroll to zoom. Change effects to replay strokes. **Undo stroke** (Ctrl/⌘ Z) and **Clear** only affect the test. Closing the editor clears the 3D test. **Use on brush** keeps settings only.'],
+ ['In **Prova 3D** il modello è grigio con una luce morbida. Solo i tratti temporanei sono a colori. Trascina con Alt o il tasto destro per ruotare, oppure attiva **Ruota**. La rotella cambia lo zoom. Cambia effetto per rivedere i tratti. **Annulla tratto** (Ctrl/⌘ Z) e **Pulisci** agiscono solo sulla prova. La prova 3D si cancella alla chiusura dell’editor. **Usa sul pennello** conserva solo le impostazioni.','In **Try in 3D**, the model is grey under soft light. Only your test strokes are in colour. Alt-drag, right-drag or enable **Rotate** to turn it. Scroll to zoom. Change effects to replay strokes. **Undo stroke** (Ctrl/⌘ Z) and **Clear** only affect the test. Closing the editor clears the 3D test. **Use on brush** keeps settings only.'],
  ['Clicca un effetto per regolare Intensità o Inverti. Espandi Contrasto e curva per rifinirlo. Con × lo togli e con Aggiungi effetto ne combini altri. Se è attivo anche il [[wear|filtro globale]], i due limiti si sommano alla selezione.','Click one effect for strength or inversion. Expand Contrast and curve to refine it. Use × to remove it or Add effect to combine more. A [[wear|global filter]] and any selection further restrict the brush.'],
  ['Il selettore degli assi orienta la pendenza. Il Fresnel segue la vista a inizio tratto. Per bordi, incavi e occlusione premi **Calcola mappe**. Poi **Usa sul pennello**. Il cerchio vuoto indica una prova, quello pieno un effetto attivo. Per disattivare usa Azzera e applica.','Choose the slope axis. Fresnel follows the view at stroke start. For edges, cavities and occlusion choose **Bake maps**, then **Use on brush**. An outline marks a preview and a filled dot marks an active effect. To disable, clear and apply.'],
  ['**Livello → Maschera procedurale** conserva i parametri e fissa il Fresnel alla vista. Puoi riaprire, modificare o togliere la maschera. Per i ritocchi aggiungi una maschera normale. Le due coperture si moltiplicano.','**Layer → Procedural mask** stores parameters and freezes the Fresnel view. Edit or remove it later. Add a regular mask to paint corrections. The masks multiply.']);
  topic('studioBrush','Libreria e opzioni del pennello','Library and brush options','brush studio punte ricerca preferiti grana continua proteggi retro palette luci ombre elasticità ABR',null,
- ['Trascina l’**angolo inferiore** contrassegnato per ridimensionare la finestra o il **divisore** per allargare la prova. Il quadrato in alto a destra ingrandisce la finestra e la riporta alla misura precedente. PAN ricorda le dimensioni sul dispositivo. Doppio clic sul divisore per ripristinare la proporzione, sull’angolo per ripristinare tutto.','Drag the marked **bottom corner** to resize the window or the **divider** to enlarge the preview. The square at the top right maximizes the window or restores its previous size. PAN remembers dimensions on this device. Double-click the divider to reset the split or the corner to reset both.'],
+ ['La larghezza iniziale segue i pannelli laterali. Trascina l’**angolo inferiore** contrassegnato per ridimensionare la finestra o il **divisore** per allargare la prova. Il quadrato in alto a destra ingrandisce la finestra e la riporta alla misura precedente. PAN ricorda le dimensioni sul dispositivo. Doppio clic sul divisore per ripristinare la proporzione, sull’angolo per ripristinare tutto.','The default width follows the side panels. Drag the marked **bottom corner** to resize the window or the **divider** to enlarge the preview. The square at the top right maximizes the window or restores its previous size. PAN remembers dimensions on this device. Double-click the divider to reset the split or the corner to reset both.'],
  ['In ogni scheda del pennello puoi scegliere **Prova 2D** o **Prova 3D**. I due riquadri conservano tratti separati. Cambia una regolazione o scegli un altro pennello per ricalcolare i tratti già disegnati. In [[influence|Superficie]] trovi anche la vista **Maschera**. Per la prova 3D apri un modello e seleziona il pennello.','Choose **Try in 2D** or **Try in 3D** on any brush page. Each pad keeps its own strokes. Adjust a setting or select another brush to replay existing strokes. [[influence|Surface]] also provides a **Mask** view. Open a model and select the brush tool for 3D testing.'],
  ['**Pittura → Opzioni del pennello → Libreria**. Usa la stella per i preferiti. Filtra per categoria, recenti o nome. Esporta ZIP raccoglie i risultati, le punte e i dati disponibili. Con una selezione attiva puoi ricavare una punta dalle zone scure del livello nelle UV.','**Paint → Brush options → Library**. Star favorites and filter by group, recents or name. Export ZIP collects matching brushes, tips and available data. Create a tip from dark areas of a selection in UV space.'],
  ['In **Forma** scegli la punta alternata o crea una punta da selezione. In **Grana** aggiungi la grana extra. Trovi Elasticità in **Tratto**, Tinta con pressione in **Colore** e la curva in **Penna**. In [[influence|Superficie]] controlli dove si deposita la pittura.','Choose an alternate tip or make a tip from a selection in **Shape**. Add extra grain in **Grain**. Find elasticity in **Stroke**, pressure hue in **Colour** and the curve in **Pen**. [[influence|Surface]] controls where paint lands.'],
@@ -7985,7 +8019,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Finestra del pennello e anteprima ridimensionabili. Trascina il divisore per dare più spazio alla prova 2D o 3D. PAN ricorda le dimensioni.','Resize the brush window and drag the divider to make room for the 2D or 3D preview. PAN remembers the layout.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Opzioni del pennello si adatta ai pannelli di destra. Prova 3D mostra il modello in grigio neutro e mantiene a colori i tratti di prova.','Brush options fits beside the right panels. Try in 3D shows a neutral grey model with test strokes in colour.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;

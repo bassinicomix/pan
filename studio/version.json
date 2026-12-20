@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 103,
+ "version": 104,
  "file": "index.html",
- "sha256": "200215253d776974ba26b72200496a6abc3a0dc301ad744037ad2293667527ef",
- "note": "Finestra del pennello e anteprima ridimensionabili. Trascina il divisore per dare più spazio alla prova 2D o 3D. PAN ricorda le dimensioni."
+ "sha256": "c31a397be2008f6a286a3319bf21d4830cad56db0c152899f2799cb2c328d47b",
+ "note": "Opzioni del pennello si adatta ai pannelli di destra. Prova 3D mostra il modello in grigio neutro e mantiene a colori i tratti di prova."
 }
