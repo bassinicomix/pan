@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 92,
+ "version": 93,
  "file": "index.html",
- "sha256": "d1bbdd01d5988eaa068d602239d21dc4f62c3759fde0111ecffbeb09edbd693a",
- "note": "Secchiello · Poligono piano. Trascina con il mouse o la penna per colorare più poligoni. Un solo Annulla rimuove il gesto."
+ "sha256": "bbddeab9cfbf040f3867f7b6f36f750cf455f13fd9848737e93b315d8a03ebb1",
+ "note": "Punta sulla superficie, dimensione e mescolanza facoltative, selezioni geometriche, simmetria radiale e rilievo. Guida aggiornata in italiano e inglese con F1."
 }
