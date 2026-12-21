@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="124">
+<meta name="lab-version" content="125">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -8977,7 +8977,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Con PAN Studio 1.0.4 puoi inviare il modello con le texture e aggiornare lo stesso oggetto in Blender. Salva il progetto PAN dopo il primo invio.','PAN Studio 1.0.4 can send a textured mesh and update the same object in Blender. Save your PAN project after sending it.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Installa PAN Studio 1.0.5 nella cartella che preferisci. Bridge invia le texture con un clic. Aggiorna in PAN riporta forma e UV attive nel progetto collegato. La pittura segue le UV compatibili.','Choose your install folder in PAN Studio 1.0.5. Bridge sends textures in one click. Aggiorna in PAN sends edited geometry and active UVs back to your project. Transfer paint when triangle corners match.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -11740,31 +11740,143 @@ function initBridge(){
    b.addEventListener('click',fn);parent.append(b);return b;
  }
  const bar=elx('div','bridgeBar');$('.acts').insertBefore(bar,$('#export'));
- const link=action('bridgeBtn','Bridge',bar,()=>menu(true));
+ const link=action('bridgeBtn','Bridge',bar,()=>api.quick&&!noModel&&(scene.blenderLink||scene.bridge)?quickSend():menu(true));
+ if(api.quick)action('bridgeOptions','▾',bar,()=>menu(true)).title=text('Opzioni Bridge','Bridge options');
+ let configured=false;
+ async function quickSend(){
+   if(busy||!ready())return;
+   busy=true;
+   try{
+    if(!configured){
+     const result=await api.blender(false);
+     configured=['installed','ready','enabled'].includes(result.state);
+     if(!configured){busy=false;return await menu(true);}
+     if(result.state!=='ready'){say(text('Componente attivato. Riapri Blender e premi Bridge.','Add-on enabled. Reopen Blender and click Bridge.'),7000);return;}
+    }
+    const m=await api.latest();
+    if(m&&m.id!==localStorage.getItem('bridge-last')&&m.id!==scene.bridge?.id&&
+       (m.link===scene.blenderLink&&m.link||m.previous===scene.bridge?.id||m.series&&m.series===scene.bridge?.series)){
+      await enter(m,true);localStorage.setItem('bridge-last',m.id);return;
+    }
+    if(ready())await sendMaterial(!!scene.blenderLink,!!scene.blenderLink);
+   }catch(e){warn(e);}finally{busy=false;}
+ }
  link.title='Blender ↔ PAN';
  let busy=false;
  const ready=()=>!S&&!mode&&!fileBusy&&!autoBusy&&!document.querySelector('.dlgw:not(:has(.wel))');
  const warn=e=>say(e.message||String(e),8500);
- async function enter(m){
+ // Transfer the painted document only when Blender confirms corner identity.
+ function transferPaint(oldSrc,newSrc,oldUv,newUv){
+   const from=atlasUvs(oldUv,oldSrc),to=atlasUvs(newUv,newSrc);
+   if(!P.uvReturn)P.uvReturn=prog(HEAD+
+    'layout(location=0) in vec2 dst;layout(location=1) in vec2 src;out vec2 uv;void main(){uv=src;gl_Position=vec4(dst*2.-1.,0.,1.);}',
+    HEAD+'in vec2 uv;uniform sampler2D uT;out vec4 color;void main(){color=texture(uT,uv);}');
+   const q=P.uvReturn,vao=gl.createVertexArray(),buffers=[gl.createBuffer(),gl.createBuffer()];
+   gl.bindVertexArray(vao);
+   try{
+    [to,from].forEach((a,i)=>{
+     gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STREAM_DRAW);
+     gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,2,gl.FLOAT,false,0,0);
+    });
+    gl.useProgram(q.p);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+    gl.viewport(0,0,R,R);
+    const surfaces=new Set(layers.flatMap(l=>[l,l.mask]).filter(l=>l?.fbo&&l.tex));
+    for(const l of surfaces){
+     // Read from the old texture into a separate target, including untouched margins.
+     put(scratch,l.tex);gl.bindFramebuffer(F,scratch.fbo);bind(0,l.tex,q.u.uT);
+     gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+     gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+     gl.drawArrays(gl.TRIANGLES,0,to.length/2);
+     gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+     gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+     put(l,scratch.tex);
+    }
+   }finally{
+    gl.bindFramebuffer(F,null);gl.bindVertexArray(null);gl.deleteVertexArray(vao);
+    buffers.forEach(b=>gl.deleteBuffer(b));
+   }
+ }
+ async function updateMesh(m,origin,automatic){
+   const doc=scene,rev=fileRev,old=scene.bridge,uv=scene.uvs[scene.uvPaint];
+   const slots=origin?scene.materials.map((_,i)=>i):old.slots;
+   if(slots.length!==scene.materials.length||m.slots.length!==slots.length||slots.some(k=>!m.slots.includes(k)))
+    throw Error(text('Gli slot materiale sono cambiati. Ripristinali in Blender prima di aggiornare.','Material slots changed. Restore the original slots in Blender before updating.'));
+   const bytes=await api.receive(m.id);
+   const model=parseOBJ(new TextDecoder().decode(bytes),m.name+'.obj'),data=model.data;
+   if(model.materials.length!==slots.length||!data.every(Number.isFinite))throw Error('Modello Blender non valido.');
+   const order=model.materials.map(n=>slots.indexOf(Number(n.slice(5))-1));
+   if(order.includes(-1)||new Set(order).size!==slots.length)throw Error('Slot Blender non validi.');
+   // Keep the original atlas tiles even when Blender changes the first face per material.
+   for(let i=9;i<data.length;i+=10)data[i]=order[data[i]];
+   const same=!!m.layout&&m.layout===(old?.series&&old.series===m.series?old.layout:m.baseLayout)&&data.length===mesh.src.length;
+   if(!same&&scene.uvs.length>1)throw Error(text('Topologia diversa con più UV. Aggiornamento sospeso per proteggere le altre mappe.','Topology changed on a multi-UV project. Update stopped to protect other maps.'));
+   const next=mkUvs(data)[0];
+   const moved=next.d.length!==uv.d.length||next.d.some((v,i)=>Math.abs(v-uv.d[i])>1e-6);
+   const canMove=same&&moved&&!uv.til&&!next.til;
+   if(canMove&&R*R*4*layers.reduce((n,l)=>n+Number(!!l.fbo)+Number(!!l.mask?.fbo),0)>512*1024**2)automatic=false;
+   const check=()=>{if(scene!==doc||rev!==fileRev||!ready())throw Error(text('Progetto occupato o modificato. Riprova da Bridge.','Project busy or changed. Retry from Bridge.'));};
+   check();
+   const choice=automatic?(canMove?'move':'keep'):await dlg(text('Aggiorna da Blender','Update from Blender'),d=>{
+    d.body.append(elx('p','',m.name+' · '+m.uv+' · '+data.length/30+text(' triangoli',' triangles')));
+    d.body.append(elx('p','hint',text('Aggiorna la geometria e le UV di pittura nel progetto aperto. I livelli restano. Puoi annullare la modifica.','Update geometry and paint UVs in this project. Layers are retained. You can undo this change.')));
+    if(moved)d.body.append(elx('p','hint',canMove?
+      text('Le UV sono cambiate. Puoi trasferire pittura e maschere sulle nuove isole. In caso di sovrapposizioni verifica il risultato prima di salvare.','UVs changed. Transfer paint and masks to the new islands, or keep the original images. Check overlaps before saving.'):
+      text('UV o topologia diverse. Le immagini restano alle coordinate originali. Controlla la pittura sulle nuove facce.','UVs or topology changed. Images stay at the original coordinates. Check paint on the new faces.')));
+    d.btn(text('Annulla','Cancel'),null);
+    d.btn(canMove?text('Mantieni immagini','Keep images'):text('Aggiorna','Update'),'keep',!canMove).id='bridgeKeep';
+    if(canMove)d.btn(text('Trasferisci pittura','Transfer paint'),'move',true).id='bridgeTransfer';
+   },{w:490});
+   if(!choice)return;
+   check();
+   const index=scene.uvPaint,ops=[];
+   const before={src:mesh.src,uv,norm:scene.norm,edges:scene.edges,objects:scene.objects,bridge:old};
+   next.name=m.uv;next.col=uv.col;
+   if(same)for(let i=8;i<data.length;i+=10)data[i]=mesh.src[i];
+   const after={src:data,uv:next,norm:model.norm,edges:data.edges,objects:same?scene.objects:model.objects.map(mkPart),
+    bridge:{id:m.id,name:m.name,uv:m.uv,slots,layout:m.layout,series:m.series,order:m.slots}};
+   function apply(q){
+    leaveUv();dropBakes();resetIsolation();selClear();camSnap();
+    scene.uvs[index]=q.uv;scene.norm=q.norm;scene.edges=q.edges;scene.objects=q.objects;scene.bridge=q.bridge;
+    setMesh(q.src);bakeUV();validMask=null;syncState();renderParts();depthDirty=dirty=true;
+   }
+   if(choice==='move'){
+    for(const l of layers){
+     if(l.fbo&&l.tex)ops.push(swapOp(l));
+     if(l.mask?.fbo&&l.mask.tex)ops.push(swapOp(l.mask,l));
+    }
+    try{transferPaint(mesh.src,data,uv.d,next.d);}
+    catch(e){const rollback=groupOp(ops);rollback.undo();rollback.free();throw e;}
+   }
+   apply(after);
+   ops.push({refs:[],srefs:[],bytes:before.src.byteLength+uv.d.byteLength,undo:()=>apply(before),redo:()=>apply(after),free(){}});
+   pushOp(groupOp(ops));compose();renderLayers();link.classList.add('linked');
+   say(text('Aggiornate geometria e UV · ','Updated geometry and UVs · ')+m.uv+
+    (choice==='move'?text(' · Pittura trasferita',' · Paint transferred'):moved?text(' · Immagini invariate, verifica le UV',' · Images unchanged, check UVs'):''),5500);
+ }
+ function slotOrder(m,sets){return m.order?m.order.map(k=>sets[m.slots.indexOf(k)]):sets;}
+ async function enter(m,automatic=false){
    if(!m)return;if(!ready())throw Error('Salvataggio in corso. Riprova tra un momento.');
-   const last=scene.bridge,keep=!!(last&&m.previous===last.id&&m.uv===last.uv&&JSON.stringify(m.slots)===JSON.stringify(last.slots)&&scene.materials.length===m.slots.length);
+   const last=scene.bridge,origin=!!(m.link&&m.link===scene.blenderLink);
+   if(!noModel&&(origin||(!m.link&&last&&(m.previous===last.id||m.id===last.id||m.series&&m.series===last.series)))){
+    if($('.wel'))$('.wel').closest('.dlg').querySelector('header button').click();
+    return updateMesh(m,origin,automatic);
+   }
+   if(m.link)throw Error(text('Apri il progetto PAN collegato e scegli Bridge → Ricevi.','Open the linked PAN project and choose Bridge → Receive.'));
    if($('.wel'))$('.wel').closest('.dlg').querySelector('header button').click();
    if(!noModel||!$('#restore').hidden){
      const choice=await dlg('Blender → PAN',d=>{
-       d.body.append(elx('p','',m.name+' · '+m.uv),elx('p','hint',keep?
-         text('Aggiorna la geometria conservando il colore. La cronologia dei tratti sarà azzerata.','Update geometry and keep paint. Stroke history will be cleared.'):
-         text('Aprire questo modello sostituirà il lavoro corrente e la sua copia automatica. Salva prima di continuare.','This will replace the current work and autosave. Save first.')));
-       d.btn(text('Annulla','Cancel'),false);d.btn(keep?text('Aggiorna','Update'):text('Apri modello','Open model'),true,true);
+       d.body.append(elx('p','',m.name+' · '+m.uv),elx('p','hint',text('Aprire questo modello sostituirà il lavoro corrente e la sua copia automatica. Salva prima di continuare.','This will replace the current work and autosave. Save first.')));
+       d.btn(text('Annulla','Cancel'),false);d.btn(text('Apri modello','Open model'),true,true);
      });
      if(!choice)return;
    }
    const current=scene,rev=fileRev,bytes=await api.receive(m.id);
    if(!ready()||scene!==current||rev!==fileRev)throw Error('Riprova dal menu Bridge.');
    const f=new File([bytes],m.name+'.obj');
-   if(keep)await reimport([f]);else await openModels([f],false);
+   await openModels([f],false);
    if(scene===current||scene.materials.length!==m.slots.length)throw Error('Verifica modello e materiali in Blender.');
-   scene.bridge={id:m.id,name:m.name,uv:m.uv,slots:m.slots};
-   $('#restore').hidden=true;link.classList.add('linked');if(!keep)fitView();
+   scene.bridge={id:m.id,name:m.name,uv:m.uv,slots:m.slots,layout:m.layout,series:m.series};
+   $('#restore').hidden=true;link.classList.add('linked');fitView();
    say(text('Da Blender · ','From Blender · ')+m.name+' · '+m.uv,3500);
  }
  async function sendMaterial(fresh,update){
@@ -11788,10 +11900,11 @@ function initBridge(){
      }
      sets.push(set);
     }
-    const id=await api.material(fresh?null:m.id,sets,geometry,modelName,update?source.blenderLink:null);
+    const id=await api.material(fresh?null:m.id,fresh?sets:slotOrder(m,sets),geometry,modelName,update?source.blenderLink:null,update?m?.id:null);
     if(fresh&&api.meshLink&&scene===source&&typeof id==='string'&&source.blenderLink!==id){
      source.blenderLink=id;autosaveSoon();
     }
+    if(api.quick){say(text('Inviato a Blender · Ricezione automatica in modalità Oggetto. Se Blender era chiuso usa il pannello PAN Studio.','Sent to Blender · Automatic in Object Mode. If Blender was closed, use the PAN Studio panel.'),5500);return;}
     if(update){say(text('In Blender apri N → PAN Studio → Aggiorna da PAN.','In Blender open N → PAN Studio → Aggiorna da PAN.'),8500);return;}
     say(fresh?text('In Blender apri N → PAN Studio → Importa da PAN.','In Blender open N → PAN Studio → Importa da PAN.'):text('Materiale inviato. In Blender usa Anteprima materiale.','Material sent. Use Material Preview in Blender.'),8500);
    }finally{compose();dirty=true;}
@@ -11806,7 +11919,7 @@ function initBridge(){
      images.push(new Uint8Array(await blob.arrayBuffer()));
      if(scene!==source||rev!==fileRev||S)throw Error('Progetto modificato. Ripeti l’invio.');
    }
-   await api.send(m.id,images);
+   await api.send(m.id,slotOrder(m,images));
    say(text('Colore inviato a Blender · ','Colour sent to Blender · ')+m.name,5000);
  }
  async function menu(manual){
@@ -11815,24 +11928,25 @@ function initBridge(){
    busy=true;
    try{
      const m=await api.latest();
-     link.classList.toggle('linked',!!scene.bridge&&!noModel);
+     link.classList.toggle('linked',!!(scene.bridge||scene.blenderLink)&&!noModel);
      if(!manual){
        if(!m||localStorage.getItem('bridge-last')===m.id||!ready())return;
        localStorage.setItem('bridge-last',m.id);
-       if(m.id!==scene.bridge?.id)await enter(m);
+       if(m.id!==scene.bridge?.id)await enter(m,!!api.quick);
        return;
      }
      const v=await dlg('Blender ↔ PAN',d=>{
        const state=elx('p','hint');state.id='bridgeBlenderStatus';state.setAttribute('role','status');
        d.body.append(state);
+       if(api.material)d.body.append(elx('p','hint',api.quick?text('Dopo il primo invio premi Bridge per sincronizzare. In Blender usa Aggiorna in PAN per rimandare forma e UV.','After the first send click Bridge to sync. In Blender use Aggiorna in PAN to return geometry and UVs.'):text('Per lo scambio automatico installa PAN Studio 1.0.5.','Install PAN Studio 1.0.5 for automatic exchange.')));
        let sendNew,sendLinked,sendUpdate;
        if(api.material&&!noModel){
-        d.body.append(elx('p','hint',text('UV di pittura · Colore, Normale, Specular RGB e Offset. Per una nuova mesh usa Importa da PAN nel pannello di Blender.','Paint UV · Colour, Normal, Specular RGB and Offset. For a new mesh use Importa da PAN in the Blender panel.')));
+        d.body.append(elx('p','hint',text('UV di pittura · Colore, Normale, Specular RGB e Offset. Se Blender era chiuso usa Importa da PAN per la nuova mesh.','Paint UV · Colour, Normal, Specular RGB and Offset. If Blender was closed use Importa da PAN for the new mesh.')));
         const button=(id,label,value)=>{const b=action(id,label,d.body,()=>d.close(value));b.disabled=true;return b;};
-        if(scene.bridge)sendLinked=button('bridgeMaterial',text('Invia materiale','Send material'),'material');
+        if(scene.bridge&&!scene.blenderLink)sendLinked=button('bridgeMaterial',text('Invia materiale','Send material'),'material');
         if(api.meshLink&&scene.blenderLink){
          sendUpdate=button('bridgeUpdate',text('Aggiorna mesh e texture','Update mesh and textures'),'update');
-         d.body.append(elx('p','hint',text('In Blender scegli Aggiorna da PAN. Invia come nuova mesh crea un altro collegamento.','In Blender choose Aggiorna da PAN. Send as new mesh starts a separate link.')));
+         d.body.append(elx('p','hint',text('Per aggiornare manualmente in Blender scegli Aggiorna da PAN. Invia come nuova mesh crea un altro collegamento.','For a manual update in Blender choose Aggiorna da PAN. Send as new mesh starts a separate link.')));
         }
         sendNew=button('bridgeMesh',text('Invia come nuova mesh','Send as new mesh'),'mesh');
         (sendUpdate||sendLinked||sendNew).classList.add('primary');
@@ -11847,6 +11961,7 @@ function initBridge(){
          let result;
          try{result=await api.blender(pick);}catch{result={state:'error'};}
          choose.disabled=false;
+         configured=['ready','installed','enabled'].includes(result.state);
          for(const btn of [sendNew,sendLinked,sendUpdate])if(btn)btn.disabled=!['ready','installed','enabled'].includes(result.state);
          const msg={
           ready:text('Componente PAN Studio attivo.','PAN Studio add-on enabled.'),
@@ -11865,10 +11980,10 @@ function initBridge(){
        }else state.textContent=text('Per installare il componente da Bridge serve l’app completa PAN Studio 1.0.2 o successiva. I collegamenti esistenti restano utilizzabili.','Automatic installation requires the full PAN Studio app 1.0.2 or newer. Existing connections still work.');
        if(scene.bridge||!api.material||noModel)d.body.append(elx('p','',scene.bridge?scene.bridge.name+' · '+scene.bridge.uv:text('In Blender seleziona la mesh, poi N → PAN Studio → Invia a PAN.','In Blender select a mesh, then N → PAN Studio → Invia a PAN.')));
        if(m)d.btn(text('Ricevi · ','Receive · ')+m.name,'in').id='bridgeReceive';
-       if(scene.bridge&&!noModel)d.btn(text('Invia colore a Blender','Send colour to Blender'),'out',!api.material).id='bridgeSend';
+       if(scene.bridge&&!scene.blenderLink&&!noModel)d.btn(text('Invia colore a Blender','Send colour to Blender'),'out',!api.material).id='bridgeSend';
        else if(!m)d.btn(api.material?text('Chiudi','Close'):'OK',null,!api.material);
      },{w:520});
-     if(v==='in')await enter(m);
+     if(v==='in'){await enter(m);localStorage.setItem('bridge-last',m.id);}
      if(v==='out')await send();
      if(['mesh','material','update'].includes(v))await sendMaterial(v!=='material',v==='update');
    }catch(e){if(manual||!$('#splash'))warn(e);}
