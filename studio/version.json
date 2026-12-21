@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 126,
+ "version": 127,
  "file": "index.html",
- "sha256": "6d47e9c54a34dc769b967fcf98431473a57fdebd807bba9715189615d5ae1774",
- "note": "Stella sui pennelli in elenco e griglia, cartella Preferiti automatica e avviso vicino a Help quando è disponibile un aggiornamento."
+ "sha256": "2e7fc62cb7587b362ae31ad3621687e6597ac31f64621a73f9d9f139ac93efe1",
+ "note": "Ridimensionamento più fluido del pennello e Cerotto in scala di grigi su Offset, Specular, Roughness e Tint in Compose."
 }
