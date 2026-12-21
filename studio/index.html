@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="113">
+<meta name="lab-version" content="114">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -3675,7 +3675,7 @@ function hud(e,down){if(!hudEl)hudEl={box:$('#hud'),type:$('#hudType'),bar:$('#h
  set('bar',Math.round(p*100),v=>{hudEl.bar.style.width=v+'%';});set('p',p.toFixed(2),v=>{hudEl.p.textContent=v;});set('tilt',pen?Math.round(tiltDeg)+'|'+LANG:'',()=>{hudEl.tilt.textContent=pen?T('incl. ')+Math.round(tiltDeg)+'°':'';});}
 let ringLast=null,ringTip='',bsz=null;
 let rdrag=null,kdrag=false;
-var pivot=null,pivotOn=false;try{pivotOn=localStorage.getItem('lab-pivot')==='1';}catch(err){}
+var pivot=null,pivotOn=true;try{pivotOn=localStorage.getItem('lab-pivot')!=='0';}catch(err){}
 const pivDot=$('#pivDot');
 function camBasis(){const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);return[[cy,0,-sy],[-sp*sy,cp,-sp*cy],[cp*sy,sp,cp*cy]];}
 function pivC(){const b=camBasis(),d=[pivot[0]-cam.tx,pivot[1]-cam.ty,pivot[2]-cam.tz];return b.map(a=>a[0]*d[0]+a[1]*d[1]+a[2]*d[2]);}
@@ -7896,11 +7896,11 @@ const GUIDE=[
  {id:'move',t:{it:'Ruotare, spostare, zoom',en:'Orbit, pan, zoom'},k:'ruota sposta zoom pan orbit rotella penna tasto laterale movimenti navigazione',show:{sel:'#view'},
   b:{it:['I movimenti di partenza (si cambiano tutti in [[keys]]):','- **Ruota**: {nav:orbit}, oppure trascina sul vuoto attorno al modello.','- **Sposta**: {nav:pan}, oppure {nav:pan2}.','- **Zoom**: rotella, oppure {nav:zoom} partendo dal vuoto.',
    'Con la penna il pulsante laterale vale come tasto destro. A penna sollevata: Ctrl + Alt e muovi per lo zoom, Maiusc + Alt e muovi per spostare.',
-   '- Tenere **Maiusc mentre ruoti** aggancia la vista alle direzioni principali (frontale, lato, alto…).','- {k:fit} inquadra il modello; Vista → Riporta il modello al centro rimette tutto a posto.','- Vista → **Ruota attorno all’ultimo tratto** usa come perno il punto dove hai appena dipinto.',
+   '- Tenere **Maiusc mentre ruoti** aggancia la vista alle direzioni principali (frontale, lato, alto…).','- {k:fit} inquadra il modello; Vista → Riporta il modello al centro rimette tutto a posto.','- Vista → **Ruota attorno all’ultimo tratto** è attivo per impostazione predefinita. Dopo il primo tratto, ruoti attorno al punto appena dipinto. Disattiva la voce per ruotare attorno al centro della vista.',
    'Attorno al modello c’è una piccola zona di tolleranza: se il tratto esce di poco dal bordo, la vista non ruota.'],
   en:['Starting movements (all can be changed in [[keys]]):','- **Orbit**: {nav:orbit}, or drag on the empty area around the model.','- **Pan**: {nav:pan}, or {nav:pan2}.','- **Zoom**: wheel, or {nav:zoom} starting on the empty area.',
    'With a pen the side button counts as the right button. With the pen lifted: Ctrl + Alt and move to zoom, Shift + Alt and move to pan.',
-   '- Holding **Shift while orbiting** snaps the view to the main directions (front, side, top…).','- {k:fit} frames the model; View → Bring the model back to the centre resets everything.','- View → **Rotate around the last stroke** uses the point you just painted as the pivot.',
+   '- Holding **Shift while orbiting** snaps the view to the main directions (front, side, top…).','- {k:fit} frames the model; View → Bring the model back to the centre resets everything.','- View → **Rotate around the last stroke** is on by default. After the first stroke, the view rotates around the point you just painted. Turn it off to orbit the center of the view.',
    'There is a small tolerance zone around the model: if a stroke slips slightly off the edge, the view does not rotate.']}},
  {id:'views',t:{it:'Le viste del modello',en:'Model views'},k:'illuminato colore normali compose uv wireframe reticolo prospettica ortogonale occlusione curvatura lit unlit orthographic',show:{sel:'.vseg'},
   b:{it:['In alto a destra scegli cosa mostra il modello:','- **Illuminato** ({k:v1}): il colore con una luce semplice.','- **Colore** ({k:v2}): solo il colore dipinto, senza luce. È quello che finisce nella texture.','- **Normali** ({k:v3}): il rilievo ricavato dalla pittura, vedi [[normal]].','- **Compose** ({k:v4}): il modello con il materiale del gioco, vedi [[compose]].',
@@ -8408,7 +8408,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('In Pittura → Cursore del pennello scegli la forma della punta o un cerchio con punto centrale. Nuovo accento fucsia e sfondo con righe, grana di carta e vignettatura.','Choose Brush tip shape or Circle with center dot in Paint → Brush cursor. New fuchsia accent and background with horizontal lines, paper grain and a vignette.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('La rotazione attorno all’ultimo tratto è attiva per impostazione predefinita. Puoi disattivarla dal menu Vista. PAN conserva le scelte già salvate.','Rotate around the last stroke is on by default. Turn it off in View. PAN keeps your saved preference.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;

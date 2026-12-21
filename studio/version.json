@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 113,
+ "version": 114,
  "file": "index.html",
- "sha256": "f59ef00565a701006666ed820e80bcaa8803a1db4f2a895794ac4d99777786a5",
- "note": "In Pittura → Cursore del pennello scegli la forma della punta o un cerchio con punto centrale. Nuovo accento fucsia e sfondo con righe, grana di carta e vignettatura."
+ "sha256": "19a6383d4c3cd1ae0be3b7a909e546a1e42925b0c0400a2aea2083e8bc2e3d89",
+ "note": "La rotazione attorno all’ultimo tratto è attiva per impostazione predefinita. Puoi disattivarla dal menu Vista. PAN conserva le scelte già salvate."
 }
