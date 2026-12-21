@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="110">
+<meta name="lab-version" content="111">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -3640,7 +3640,7 @@ function pick(m){if(!hit(m))return;if(!pickOn){pickOn=true;pickOld=toHex(rgb);pi
 
 /* ---------- input ---------- */
 let hoverM=null,vHeld=false;
-let padMode='',mode=null,lastM=null,space=false,penSeen=false,penTilt=0,tiltDeg=0;
+let ipadGesture='',padMode='',mode=null,lastM=null,space=false,penSeen=false,penTilt=0,tiltDeg=0;
 function readTilt(e){let tX,tY;if(e.pointerType==='pen'){tX=e.tiltX||0;tY=e.tiltY||0;}else if(WT.on&&WT.tilt&&WT.kind==='pen'&&e.pointerType==='mouse'){tX=WT.tx;tY=WT.ty;}else{tiltDeg=penTilt=0;return;}const lx=Math.tan(tX*Math.PI/180),ly=-Math.tan(tY*Math.PI/180),m=Math.hypot(lx,ly);tiltDeg=Math.atan(m)*180/Math.PI;
  if(m<.1)return;let df=Math.atan2(ly,lx)-Math.PI/2-penTilt;df=Math.atan2(Math.sin(df),Math.cos(df));penTilt+=df*.35;}
 var posR=null;
@@ -3757,8 +3757,8 @@ canvas.addEventListener('pointermove',e=>{if(S?.kind==='polygon'){polygonMove(e)
  else if(mode==='lasso'){const l=lasso.pts,q=l[l.length-1];if(Math.hypot(m.x-q[0],m.y-q[1])>1.5){l.push([m.x,m.y]);ovlLine(l,true);}}
  else if(mode==='grad'&&S)gradDraw(m);
  else if(mode==='zoom'&&lastM){navKeep();NAVS.pc=null;zoomBy(Math.exp(-((m.x-lastM.x)-(m.y-lastM.y))*.006),null);navTouch();}
- else if(mode==='orbit'&&lastM&&!uvMode){const pc=pivotOn&&pivot?pivC():null;navKeep();navTouch();cam.ry-=(m.x-lastM.x)*.008*NAVS.rot;cam.rp=clamp(cam.rp+(m.y-lastM.y)*.008*NAVS.rot,-Math.PI/2,Math.PI/2);if(e.shiftKey){const v=snapView(cam.ry,cam.rp);cam.yaw=v[0];cam.pitch=v[1];}else{cam.yaw=cam.ry;cam.pitch=cam.rp;}if(pc)pivApply(pc);NAVS.pc=pc?{p:pivot.slice(),c:pc}:null;viewName();depthDirty=dirty=true;}
- else if((mode==='pan'||mode==='orbit')&&lastM){navKeep();NAVS.pc=null;navTouch();const k=(panD>0&&!cam.ortho?panD:cam.dist)*Math.tan(FOV/2)*2/stage.clientHeight,dx=-(m.x-lastM.x)*k,dy=(m.y-lastM.y)*k;cam.tx+=camX[0]*dx+camY[0]*dy;cam.ty+=camX[1]*dx+camY[1]*dy;cam.tz+=camX[2]*dx+camY[2]*dy;depthDirty=dirty=true;}
+ else if(mode==='orbit'&&lastM&&!uvMode)orbitView(m.x-lastM.x,m.y-lastM.y,e.shiftKey);
+ else if((mode==='pan'||mode==='orbit')&&lastM)panView(m.x-lastM.x,m.y-lastM.y,panD);
  lastM=m;});
 let lasso=null;
 function snapView(y,pt){const q=Math.PI/4,sn=(v,wide,narrow)=>{const k=Math.round(v/q),d=Math.abs(v-k*q);return d<(k%2===0?wide:narrow)?k*q:v;};return[sn(y,.3,.14),clamp(sn(pt,.3,.14),-Math.PI/2,Math.PI/2)];}
@@ -3772,7 +3772,25 @@ const up=e=>{polygonLasso.up(e);if(S?.kind==='polygon'){if(S.id===e.pointerId){p
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('pointerleave',()=>{hoverM=null;if(previewDrawn)dirty=true;if(!mode){ring.hidden=true;ringDot.hidden=true;if(!vHeld)pickEnd();}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(S)return;navKeep();NAVS.pc=null;zoomBy(Math.exp(e.deltaY*.0012),pos(e));navTouch();},{passive:false});
+function orbitView(x,y,snap){const pc=pivotOn&&pivot?pivC():null;navKeep();navTouch();cam.ry-=x*.008*NAVS.rot;cam.rp=clamp(cam.rp+y*.008*NAVS.rot,-Math.PI/2,Math.PI/2);if(snap){const v=snapView(cam.ry,cam.rp);cam.yaw=v[0];cam.pitch=v[1];}else{cam.yaw=cam.ry;cam.pitch=cam.rp;}if(pc)pivApply(pc);NAVS.pc=pc?{p:pivot.slice(),c:pc}:null;viewName();depthDirty=dirty=true;}
+function panView(x,y,depth=0){navKeep();NAVS.pc=null;navTouch();const k=(depth>0&&!cam.ortho?depth:cam.dist)*Math.tan(FOV/2)*2/stage.clientHeight,dx=-x*k,dy=y*k;cam.tx+=camX[0]*dx+camY[0]*dy;cam.ty+=camX[1]*dx+camY[1]*dy;cam.tz+=camX[2]*dx+camY[2]*dy;depthDirty=dirty=true;}
+// Sidecar consegna il pizzico come scorrimento con Ctrl. Lo scorrimento
+// semplice non contiene il numero di dita. Non intercettiamo i clic.
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault();
+ if(S||(ipadGesture&&mode))return;
+ if(!ipadGesture){
+  navKeep();NAVS.pc=null;zoomBy(Math.exp(e.deltaY*.0012),pos(e));navTouch();return;
+ }
+ if(e.ctrlKey){
+  navKeep();NAVS.pc=null;zoomBy(Math.exp(clamp(e.deltaY*.0025,-.4,.4)),null);navTouch();return;
+ }
+ const scale=e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1;
+ const x=-e.deltaX*scale,y=-e.deltaY*scale;
+ if(!uvMode&&((ipadGesture==='orbit')!==e.shiftKey)){
+  cam.ry=cam.yaw;cam.rp=cam.pitch;orbitView(x,y,false);
+ }else panView(x,y);
+},{passive:false});
 window.addEventListener('keydown',e=>{const tg=e.target;if(document.querySelector('.dlgw'))return;if(tg&&(tg.tagName==='INPUT'&&(tg.type==='text'||tg.type==='number')&&!tg.readOnly||tg.tagName==='SELECT'&&!(e.ctrlKey||e.metaKey)))return;
  if(e.code==='Space'){space=true;e.preventDefault();return;}const z=e.key.toLowerCase()==='z',mod=e.ctrlKey||e.metaKey;
  if(mod&&z){e.preventDefault();e.shiftKey?redo():undo();return;}if(mod&&e.shiftKey&&e.key.toLowerCase()==='i'){e.preventDefault();$('#selInv').click();return;}if(mod&&e.key.toLowerCase()==='i'){e.preventDefault();if(!e.repeat)$('#lInv').click();return;}if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();if(!e.repeat)$(e.shiftKey?'#saveAsBtn':'#saveBtn').click();return;}if(mod&&e.key.toLowerCase()==='d'){e.preventDefault();selDo(selClear);return;}if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}if(mod&&e.key.toLowerCase()==='e'){e.preventDefault();if(e.shiftKey)mergeVisible();else $('#lMerge').click();return;}if(mod&&e.key.toLowerCase()==='g'){e.preventDefault();$(e.shiftKey?'#gUngroup':'#gAdd').click();return;}if(mod&&e.shiftKey&&e.key.toLowerCase()==='n'){e.preventDefault();if(!e.repeat&&!noModel)$('#lAdd').click();return;}if(mod)return;
@@ -8092,6 +8110,8 @@ const GUIDE=[
  ['Dipingi e scegli **Bridge → Invia colore a Blender**. Il colore torna sul modello originale. In Blender usa **Ripristina materiali** per recuperare i materiali precedenti.','Paint and use **Bridge → Send colour to Blender**. Colour returns to the original model. Choose **Ripristina materiali** in Blender to restore previous materials.']);
  topic('tablet','iPad con dita o Pencil','iPad touch or Pencil','wifi wireless wi-fi sidecar tastiera pulsantiera',document.querySelector('#ipadBtn')?{sel:'#ipadBtn'}:null,
  ['Su Mac con la stessa rete Wi-Fi privata apri **iPad → Mostra codice QR**. Scansiona con la fotocamera e apri in Safari. Tocca i comandi con le dita. Al termine scegli **Scollega iPad**.','On Mac use the same private Wi-Fi and choose **iPad → Show QR code**. Scan with the camera, open Safari and tap controls with your fingers. Choose **Disconnect iPad** when finished.'],
+ ['**iPad → Navigazione iPad su questo schermo** · Attivala dopo aver spostato PAN su Sidecar. Pizzica per lo zoom. Scegli **Ruota** o **Sposta** per lo scorrimento, oppure tieni premuto Maiusc per scambiarli temporaneamente. La Pencil continua a dipingere. In UV lo scorrimento sposta sempre la vista.','**iPad → iPad navigation on this display** · Enable after moving PAN to Sidecar. Pinch to zoom. Pick **Orbit** or **Pan** for scrolling, or hold Shift to swap temporarily. Pencil keeps painting. Scrolling always pans in UV view.'],
+ ['Il numero di dita non è indicato da Sidecar negli eventi di scorrimento ricevuti da PAN. Anche la rotella segue la modalità scelta. Disattiva la casella per ripristinare lo zoom con la rotella. Se cambi risoluzione o disposizione degli schermi, verifica di nuovo la casella.','PAN receives scrolling without a finger count from Sidecar. The wheel follows the same setting. Uncheck to restore wheel zoom. Check again if you change the display resolution or layout.'],
  ['Per disegnare estendi il monitor del Mac con **Sidecar**, sposta PAN sullo schermo dell’iPad e usa Apple Pencil.','For drawing, extend your Mac display with **Sidecar**, move PAN to iPad and use Apple Pencil.']);
  topic('updates','Aggiornamenti Mac e Windows','Mac and Windows updates','automatici versione update github',window.labApp?{menu:'#updCheck'}:null,
  ['Da PAN Studio 0.23.0, **Aiuto → Aggiornamenti** permette di attivare o disattivare la ricerca automatica e controllare subito. La verifica automatica avviene all’avvio e ogni sei ore.','From PAN Studio 0.23.0, **Help → Updates** lets you toggle automatic checks or check manually. Automatic checks run at launch and every six hours.'],
@@ -8346,7 +8366,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Scelta del materiale per le texture, sfumatura attraverso il modello e cerotto con campionamento migliorato. Il secchiello ora indica Per oggetto.','Choose the target material for imported textures, apply gradients through the model and heal with improved sampling. The bucket now reads Per object.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Navigazione iPad facoltativa su Sidecar. Scegli Ruota o Sposta per lo scorrimento, pizzica per lo zoom e continua a dipingere con Apple Pencil.','Optional iPad navigation on Sidecar. Choose Orbit or Pan for scrolling, pinch to zoom and keep painting with Apple Pencil.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -11161,11 +11181,26 @@ function initBridge(){
  setInterval(()=>menu(false),1200);
  if(!window.labApp.mac)return;
  const strip=elx('div','padStrip isl');strip.hidden=true;document.body.appendChild(strip);
+ // Una preferenza per schermo, così la rotella sul Mac mantiene lo zoom.
+ const displayKey=()=>{const s=window.screen;return 'pan-ipad-nav-'+[s.availLeft,s.availTop,s.width,s.height].join('_')};
+ let display='';
+ function setGesture(value){
+   ipadGesture=value;padMode='';
+   try{localStorage.setItem(displayKey(),value)}catch{}
+   sync();
+ }
+ function checkDisplay(){
+   const key=displayKey();if(key===display)return;
+   display=key;padMode='';let value='';
+   try{value=localStorage.getItem(key)}catch{}
+   ipadGesture=['orbit','pan'].includes(value)?value:'';
+   sync();
+ }
  let wifiOn=false;
  function indicator(status){
    wifiOn=status.mode!=='off';
    ipad.textContent=status.online?'iPad •':'iPad';
-   ipad.classList.toggle('linked',wifiOn||!strip.hidden);
+   ipad.classList.toggle('linked',wifiOn||!strip.hidden||!!ipadGesture);
  }
  async function pairing(address){
    const info=await api.wireless('start',address);
@@ -11207,6 +11242,11 @@ function initBridge(){
      const button=action('wifiBtn',wifiOn?text('Scollega iPad','Disconnect iPad'):text('Mostra codice QR','Show QR code'),d.body,()=>d.close(wifiOn?'stop':'wifi'));
      button.disabled=!wifiOn&&!address;button.classList.add('primary');
      d.body.append(elx('h3','','Sidecar · Apple Pencil'),elx('p','hint',text('Estendi lo schermo del Mac per disegnare sull’iPad o spostare la finestra dei comandi.','Extend the Mac display to draw on iPad or move the keypad window.')));
+     const label=elx('label','chk'),cb=elx('input');
+     cb.id='ipadNavigation';cb.type='checkbox';cb.checked=!!ipadGesture;
+     label.append(cb,elx('span','',text('Navigazione iPad su questo schermo','iPad navigation on this display')));
+     cb.onchange=()=>setGesture(cb.checked?'orbit':'');
+     d.body.append(label,elx('p','hint',text('Pizzica per zoomare. Scegli Ruota o Sposta per lo scorrimento. Maiusc inverte il gesto. Anche la rotella segue questa scelta.','Pinch to zoom. Choose Orbit or Pan for scrolling. Shift reverses the choice. This also applies to the mouse wheel.')));
      d.btn(text('Pulsantiera separata','Separate keypad'),'pad');
      d.btn(strip.hidden?text('Comandi sulla tela','Canvas controls'):text('Nascondi comandi','Hide controls'),'strip',true);
    },{w:490,id:'padMenu'});
@@ -11218,15 +11258,22 @@ function initBridge(){
  });
  setInterval(async()=>{if(wifiOn)indicator(await api.wireless('status'));},2500);
  ipad.title='Wi-Fi · Sidecar';
- const buttons={};
+ const buttons={},gestureBar=elx('div','padStrip isl'),gestureButtons={};
+ gestureBar.id='ipadGestures';gestureBar.hidden=true;document.body.append(gestureBar);
+ for(const [k,label] of [['orbit',text('Ruota','Orbit')],['pan',text('Sposta','Pan')]]){
+   gestureButtons[k]=action('gesture_'+k,label,gestureBar,()=>key(k));
+ }
  function sync(){
    const active=padMode||tool;
-   for(const [k,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(k===active));
+   gestureBar.hidden=!ipadGesture||!strip.hidden||!!padMode;
+   for(const [k,b] of Object.entries(gestureButtons))b.setAttribute('aria-pressed',String(k===ipadGesture));
+   for(const [k,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(k===active||k===ipadGesture));
    api.state({active,size:Math.round(B.size)});
-   ipad.classList.toggle('linked',wifiOn||!strip.hidden);
+   ipad.classList.toggle('linked',wifiOn||!strip.hidden||!!ipadGesture);
  }
  function key(k){
    if(S||mode||document.querySelector('.dlgw')||!$('#brushPop').hidden)return;
+   if(ipadGesture&&(k==='orbit'||k==='pan')){padMode='';setGesture(k);return;}
    if(['orbit','pan','pick'].includes(k))padMode=padMode===k?'':k;
    else if(['brush','eraser','smudge','paint'].includes(k)){padMode='';setTool(k==='paint'?'brush':k);}
    else if(k==='smaller'||k==='larger'){
@@ -11248,8 +11295,13 @@ function initBridge(){
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&padMode){padMode='';sync();}});
  const badge=elx('button','btn padStatus');badge.hidden=true;document.body.append(badge);
  badge.onclick=()=>{padMode='';sync();};
+ checkDisplay();
  let old='';
  setInterval(()=>{
+   checkDisplay();
+   if(!gestureBar.hidden){
+     const [a,b]=window.__dock.free();gestureBar.style.left=((a+b)/2)+'px';
+   }
    if(!strip.hidden){
      const [a,b]=window.__dock.free();
      const w=Math.min(790,Math.max(306,b-a-12));

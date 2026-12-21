@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 110,
+ "version": 111,
  "file": "index.html",
- "sha256": "87690a41d8b4cbb2821b6f5719c5989bade88934b07d9abbb7a5da722150162c",
- "note": "Scelta del materiale per le texture, sfumatura attraverso il modello e cerotto con campionamento migliorato. Il secchiello ora indica Per oggetto."
+ "sha256": "92cb1c7f70c60727fe5972f9a91de356576306ede81f31789567dea59f133145",
+ "note": "Navigazione iPad facoltativa su Sidecar. Scegli Ruota o Sposta per lo scorrimento, pizzica per lo zoom e continua a dipingere con Apple Pencil."
 }
