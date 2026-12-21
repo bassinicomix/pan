@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="112">
+<meta name="lab-version" content="113">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -16,7 +16,7 @@
 </style>
 <style>
 /* Layout: barra dei menu in alto, pennelli a sinistra, modello al centro, colore e livelli a destra. Grigi neutri per non falsare i colori dipinti; l'unico colore pieno è l'arancione, usato solo per ciò che è selezionato. */
-:root{--ink:#161617;--panel:#29292d;--raise:#35353a;--line:#3a3a40;--text:#efeee9;--muted:#9f9e98;--accent:#ff6a1a;--stage:#1c1c1f;--ok:#35c46a;
+:root{--ink:#161617;--panel:#29292d;--raise:#35353a;--line:#3a3a40;--text:#efeee9;--muted:#9f9e98;--accent:#ff1ab6;--stage:#1c1c1f;--ok:#35c46a;
   --ui:"Instrument Sans",system-ui,"Segoe UI",sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -312,6 +312,10 @@ body:has(.dlgw) #restore{display:none}
         <button class="mi" type="button" data-click="#brushOpt">Opzioni del pennello…</button>
         <button class="mi" type="button" id="filmMenu">Time-lapse…</button>
         <hr>
+        <div class="sub"><button class="mi more" type="button" id="cursorMenu"></button><div class="mlist subl" role="menu">
+          <button class="mi" type="button" id="cursorShape" role="menuitemradio"></button>
+          <button class="mi" type="button" id="cursorCircle" role="menuitemradio"></button>
+        </div></div>
         <button class="mi" type="button" id="projectCursor" role="menuitemcheckbox"></button>
         <button class="mi" type="button" id="rotateCursor" role="menuitemcheckbox"></button>
         <button class="mi" type="button" id="penSpeed" role="menuitemcheckbox"></button>
@@ -531,6 +535,8 @@ legend{padding:0 0 8px}
 .stage{position:relative;background:var(--stage);min-height:0;overflow:hidden}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:none}
 #ring.busy{opacity:.35}
+#ring.circle{mix-blend-mode:normal;box-shadow:0 0 0 1px #0009;opacity:.85}
+#ring.circle.busy,#ringDot.circle.busy{opacity:.6}
 #ring.tip.busy{opacity:.18}
 #ring.tip{mix-blend-mode:normal;opacity:.5;filter:drop-shadow(0 0 1px rgba(0,0,0,.7));border-color:transparent;border-radius:0;background-size:contain;background-repeat:no-repeat;background-position:center}
 #ring{position:absolute;left:0;top:0;border:1px solid #fff;border-radius:50%;pointer-events:none;mix-blend-mode:difference;will-change:transform}
@@ -3728,10 +3734,10 @@ function tipCursor(name){const t=tips[name];if(!t||!t.canvas)return '';if(t.cur)
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(inn(x,y)&&!(inn(x-1,y)&&inn(x+1,y)&&inn(x,y-1)&&inn(x,y+1)))e[y*W+x]=1;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,ed=e[i]||(x>0&&e[i-1])||(x<W-1&&e[i+1])||(y>0&&e[i-W])||(y<H-1&&e[i+W]);d[i*4]=d[i*4+1]=d[i*4+2]=255;d[i*4+3]=ed?255:Math.round(v[i]*.16);}g.putImageData(im,0,0);t.cur=c.toDataURL();return t.cur;}
 function moveRing(m){if(wantsPreview()||previewDrawn)dirty=true;pickMove(m);if(tool==='stencil'&&(!sten||stArm||stMoving)){ring.hidden=true;ringDot.hidden=true;return;}if(tool==='lasso'||tool==='wand'||tool==='gradient'||tool==='bucket'){ring.hidden=true;ringDot.hidden=true;return;}const pc=mode==='paint'&&S?Math.pow(clamp(S.fp??1,0,1),B.pgamma||1):1;
- const d=Math.max(4,tool==='particles'?PT.par.area:B.size*(S?.scaleOnMesh||projectedScale(cam.dist))*(B.pSize?B.minSize+(1-B.minSize)*pc:1));ring.hidden=false;ringDot.hidden=d<9||noModel;ringDot.style.transform='translate('+(m.x-1.5)+'px,'+(m.y-1.5)+'px)';ringDot.classList.toggle('busy',mode==='paint');if(ring.style.width!==d+'px')ring.style.width=ring.style.height=d+'px';
+ const d=Math.max(4,tool==='particles'?PT.par.area:B.size*(S?.scaleOnMesh||projectedScale(cam.dist))*(B.pSize?B.minSize+(1-B.minSize)*pc:1));ring.hidden=false;ringDot.hidden=(!circleCursor&&d<9)||noModel;ringDot.style.transform='translate('+(m.x-1.5)+'px,'+(m.y-1.5)+'px)'+(circleCursor&&d<9?' scale(.45)':'');ringDot.classList.toggle('busy',mode==='paint');if(ring.style.width!==d+'px')ring.style.width=ring.style.height=d+'px';
  if(ringLast){const dx=m.x-ringLast.x,dy=m.y-ringLast.y;if(dx*dx+dy*dy>16)ringLast=m;}else ringLast=m;
- const cur=tool!=='particles'&&B.tip?tipCursor(B.tip):'';if(cur!==ringTip){ringTip=cur;ring.style.backgroundImage=cur?'url('+cur+')':'none';ring.classList.toggle('tip',!!cur);}
- const dist=(S?.len||0)/(dpr*B.size);const rd=tool==='particles'?1:tipRound(B,pc,0,dist);
+ const cur=!circleCursor&&tool!=='particles'&&B.tip?tipCursor(B.tip):'';if(cur!==ringTip){ringTip=cur;ring.style.backgroundImage=cur?'url('+cur+')':'none';ring.classList.toggle('tip',!!cur);}
+ const dist=(S?.len||0)/(dpr*B.size);const rd=circleCursor||tool==='particles'?1:tipRound(B,pc,0,dist);
  const a=cur||rd<1?-cursorAngle(dist):0;
  ring.classList.toggle('busy',mode==='paint');ring.style.transform='translate('+(m.x-d/2)+'px,'+(m.y-d/2)+'px) rotate('+a.toFixed(3)+'rad) scaleY('+rd.toFixed(3)+')';}
 canvas.addEventListener('pointerdown',e=>{if(S?.kind==='polygon')return;if(NAVS&&NAVS.cs){camSnap();if(depthDirty)renderDepth();}lastPT=e.pointerType;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){ }if(polygonLasso.down(e))return;if(kdrag&&!kWant(e))kEnd();if((rdrag||kdrag)&&mode){hud(e,true);return;}if(e.button===0&&e.pointerType!=='touch'&&kWant(e)){kdrag=true;kset(kWant(e),e);hud(e,true);return;}readTilt(e);const m=pos(e);hoverM=m;hud(e,true);moveRing(m);
@@ -4054,7 +4060,7 @@ function slider(root,id,label,min,max,step,get,set,fmt){const lab=document.creat
 function drawCurve(l){const c=$('#curve');if(!c)return;const k=Math.min(window.devicePixelRatio||1,2),w=c.clientWidth||204,h=c.clientHeight||150;c.width=w*k;c.height=h*k;const g=c.getContext('2d');g.scale(k,k);
  g.fillStyle='#161617';g.fillRect(0,0,w,h);g.strokeStyle='#3a3a3e';g.lineWidth=1;g.beginPath();for(let i=1;i<4;i++){g.moveTo(w*i/4,0);g.lineTo(w*i/4,h);g.moveTo(0,h*i/4);g.lineTo(w,h*i/4);}g.stroke();
  const lut=curveLut(l.pts);g.strokeStyle='#ecebe7';g.lineWidth=1.5;g.beginPath();for(let x=0;x<256;x++){const X=x/255*w,Y=(1-lut[x]/255)*h;x?g.lineTo(X,Y):g.moveTo(X,Y);}g.stroke();
- g.fillStyle='#ff6a1a';for(const p of l.pts){g.beginPath();g.arc(p[0]*w,(1-p[1])*h,4.5,0,7);g.fill();}}
+ g.fillStyle=LOOK.accent;for(const p of l.pts){g.beginPath();g.arc(p[0]*w,(1-p[1])*h,4.5,0,7);g.fill();}}
 function buildAdj(l,root0){const root=root0||$('#adjPanel');root.textContent='';root.hidden=l.kind===0;if(l.kind===0)return;
  const cap=document.createElement('p');cap.className='cap';cap.textContent=ADJ_NAMES[l.kind];root.appendChild(cap);const grid=document.createElement('div');grid.className='lprops';root.appendChild(grid);
  const sg=v=>(v>0?'+':'')+Math.round(v);
@@ -4379,7 +4385,7 @@ $('#genRad').addEventListener('input',e=>{$('#genRadV').textContent=e.target.val
  const sync=()=>{$('#condA').value=COND.a;$('#condS').value=COND.s;$('#condAV').textContent=Math.round(COND.a*100);$('#condSV').textContent=Math.round(COND.s*100);cb.querySelectorAll('.cr').forEach(e=>{e.hidden=COND.mode===0||COND.mode===5;});};
  $('#condSel').addEventListener('change',e=>{COND.mode=+e.target.value;COND.a=COND.mode>2?.75:.4;COND.s=.7;sync();if(COND.mode>2&&!bakeMap[MAP_KEYS[COND.mode-1]]){say('Preparo la mappa del modello…',0);setTimeout(condReady,60);}});
  $('#condA').addEventListener('input',e=>{COND.a=+e.target.value;sync();});$('#condS').addEventListener('input',e=>{COND.s=+e.target.value;sync();});sync();}
-const LOOK_DEF={accent:'#ff6a1a',stage:'#1c1c1f',tone:'scuro'},TONES={scuro:{ink:'#161617',panel:'#29292d',raise:'#35353a',line:'#3a3a40'},medio:{ink:'#252527',panel:'#343437',raise:'#434347',line:'#545459'},nero:{ink:'#0b0b0c',panel:'#151516',raise:'#202022',line:'#2c2c2f'}};let LOOK={...LOOK_DEF};
+const LOOK_DEF={accent:'#ff1ab6',stage:'#1c1c1f',tone:'scuro'},TONES={scuro:{ink:'#161617',panel:'#29292d',raise:'#35353a',line:'#3a3a40'},medio:{ink:'#252527',panel:'#343437',raise:'#434347',line:'#545459'},nero:{ink:'#0b0b0c',panel:'#151516',raise:'#202022',line:'#2c2c2f'}};let LOOK={...LOOK_DEF};
 function applyLook(save){const r=document.documentElement.style,t=TONES[LOOK.tone]||TONES.scuro;r.setProperty('--accent',LOOK.accent);for(const k in t)r.setProperty('--'+k,t[k]);r.setProperty('--stage',LOOK.stage);STAGE=[1,3,5].map(i=>parseInt(LOOK.stage.slice(i,i+2),16)/255);dirty=true;if(save)try{localStorage.setItem('lab-aspetto',JSON.stringify(LOOK));}catch(err){}}
 try{const sv=JSON.parse(localStorage.getItem('lab-aspetto')||'null');if(sv&&/^#[0-9a-f]{6}$/i.test(sv.accent)&&/^#[0-9a-f]{6}$/i.test(sv.stage))LOOK={...LOOK_DEF,...sv};if(LOOK.stage==='#39393c')LOOK.stage=LOOK_DEF.stage;}catch(err){}applyLook(false);
 $('#lookBtn').addEventListener('click',()=>{const old=$('#lookPop');if(old){old.remove();return;}const box=document.createElement('div');box.id='lookPop';box.className='pop2';box.setAttribute('role','dialog');box.setAttribute('aria-label','Aspetto del programma');
@@ -5107,6 +5113,15 @@ function surfaceClick(m,op){
 // Disegno dopo la cattura del time-lapse. La profondità esclude le superfici nascoste.
 let showTip=localStorage.getItem('pan-tip-preview')==='on',lastFace=null;
 const previewButton=$('#projectCursor'),rotateButton=$('#rotateCursor');
+let circleCursor=localStorage.getItem('pan-cursor-shape')==='circle';
+function setCursorShape(circle){
+ circleCursor=circle;
+ try{localStorage.setItem('pan-cursor-shape',circle?'circle':'tip')}catch{}
+ labelPreview();closeMenus();dirty=true;
+ if(hoverM)moveRing(hoverM);
+}
+$('#cursorShape').onclick=()=>setCursorShape(false);
+$('#cursorCircle').onclick=()=>setCursorShape(true);
 let rotateCursor=localStorage.getItem('pan-rotate-cursor')==='on';
 // Solo per il cursore. La pittura calcola l’angolo di ogni impronta in placeOne.
 function cursorAngle(distance){
@@ -5121,6 +5136,15 @@ rotateButton.onclick=()=>{
  if(hoverM)moveRing(hoverM);
 };
 function labelPreview(){
+ const it=LANG==='it';
+ $('#cursorMenu').textContent=it?'Cursore del pennello':'Brush cursor';
+ $('#cursorShape').textContent=it?'Forma della punta':'Brush tip shape';
+ $('#cursorCircle').textContent=it?'Cerchio con punto centrale':'Circle with center dot';
+ $('#cursorShape').setAttribute('aria-checked',String(!circleCursor));
+ $('#cursorCircle').setAttribute('aria-checked',String(circleCursor));
+ // Il cerchio sospende le anteprime della punta senza cancellare le preferenze.
+ rotateButton.disabled=previewButton.disabled=circleCursor;
+ ring.classList.toggle('circle',circleCursor);ringDot.classList.toggle('circle',circleCursor);
  rotateButton.textContent=LANG==='it'?'Ruota il cursore del pennello':'Rotate brush cursor';
  rotateButton.setAttribute('aria-checked',String(rotateCursor));rotateButton.classList.toggle('on',rotateCursor);
  previewButton.textContent=LANG==='it'?'Anteprima punta sulla superficie':'Surface tip preview';
@@ -5129,7 +5153,7 @@ function labelPreview(){
 previewButton.onclick=()=>{showTip=!showTip;localStorage.setItem('pan-tip-preview',showTip?'on':'off');labelPreview();closeMenus();dirty=true;};
 labelPreview();isoLabel();
 function wantsPreview(){
- return !noModel&&!S&&!mode&&(tool==='bucket'&&$('#bkArea').value==='poly'||showTip&&!uvMode&&(tool==='brush'||tool==='eraser'));
+ return !noModel&&!S&&!mode&&(tool==='bucket'&&$('#bkArea').value==='poly'||!circleCursor&&showTip&&!uvMode&&(tool==='brush'||tool==='eraser'));
 }
 const previewData=[uC3,uN3,uT3,uB3].map(a=>new Float32Array(a.length));
 function surfacePreview(){
@@ -5515,7 +5539,7 @@ var stSync=null;
 })();
 
 /* ===== v59: sfondo, selettori di colore, F, assi, reticolo, transizioni ===== */
-var uiSync=null,uiKey=-1;var BG_DEF={lines:false,gap:12,lineK:.5,inv:false,grain:false,grainK:.5,vig:false,vigK:.5,anim:true,axes:true},BG={...BG_DEF},WIRE={c3:'#000000',a3:.38,cu:'#ffffff',au:.3},bgP=null,axKey='',axCv=null;
+var uiSync=null,uiKey=-1;var BG_DEF={lines:true,gap:6,lineK:.41,inv:false,grain:true,grainK:.12,vig:true,vigK:.11,anim:true,axes:true},BG={...BG_DEF},WIRE={c3:'#000000',a3:.38,cu:'#ffffff',au:.3},bgP=null,axKey='',axCv=null;
 try{const v=JSON.parse(localStorage.getItem('pan-sfondo')||'null');if(v&&typeof v==='object')BG={...BG_DEF,...v};const w=JSON.parse(localStorage.getItem('pan-reticolo')||'null');if(w&&typeof w==='object')WIRE={...WIRE,...w};}catch(err){}
 const FS_BG=HEAD+`uniform vec3 uCol;uniform vec4 uOpt;uniform vec2 uRes;uniform float uDpr,uGap;out vec4 o;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -8095,6 +8119,7 @@ const GUIDE=[
  ['Trascina il titolo per unire o separare la scheda. Ridimensionala dai bordi della finestra flottante. **Vista → Pannelli** permette di riposizionarla. Vedi [[panels]].','Drag the title to dock or detach the tab. Drag the edges of a floating window to resize. Reposition it in **View → Panels**. See [[panels]].']);
  topic('feel','Dimensione, penna e mescolanza','Size, pen and mixing','zoom miscela mix sfumino stabilizzazione punta proiezione secco pigmento smudge pressure',{menu:'[data-click="#brushOpt"]'},
  ['In **Opzioni del pennello → Tratto**, attiva **Dimensione sul modello** alla distanza di lavoro che preferisci. Avvicinati e la punta cresce sullo schermo. Disattiva per tornare ai pixel dello schermo. In vista UV la misura resta in pixel.','Under **Brush options → Stroke**, enable **Size on model** at your preferred zoom. Zooming in enlarges the tip on screen. Switch it off for screen pixels. UV view always uses pixels.'],
+ ['**Pittura → Cursore del pennello** · Scegli **Forma della punta** oppure **Cerchio con punto centrale**. Il cerchio indica la dimensione del pennello anche con punte allungate. Tornando alla forma della punta ritrovi le preferenze di rotazione e anteprima sulla superficie.','**Paint → Brush cursor** · Choose **Brush tip shape** or **Circle with center dot**. The circle shows the brush size even with narrow tips. Switching back restores rotation and surface preview preferences.'],
  ['**Pittura → Ruota il cursore del pennello** è disattivato all’inizio. Il cursore mantiene l’angolo di base della punta. Attiva la voce per vedere il cursore seguire anche le variazioni di angolo del pennello. La scelta si conserva tra le sessioni e non modifica il tratto.','**Paint → Rotate brush cursor** is off by default. The cursor keeps the tip’s base angle. Enable this to show changes in brush angle. PAN remembers your choice between sessions. Painted strokes are unaffected.'],
  ['**Pittura → Anteprima punta sulla superficie** mostra in azzurro la forma prima del tratto. Per seguirne l’inclinazione attiva il pennello 3D e disattiva Avvolge. La grana, la dispersione casuale e la pressione cambiano il segno finale.','**Painting → Surface tip preview** shows the tip in blue before painting. To follow the slope enable the 3D brush and disable Wrap. Grain, random scatter and pressure affect the final mark.'],
  ['**Stabilizzazione** attenua le oscillazioni. Con **Pittura → Risposta adattiva della penna**, alza **Adattività** per seguire più da vicino i gesti veloci. **Risposta diretta** ha la precedenza.','**Stabilisation** smooths jitter. With **Adaptive pen response** enabled, increase **Speed response** to track fast gestures more closely. **Direct response** overrides it.'],
@@ -8383,7 +8408,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Il cursore mantiene l’angolo di base del pennello. Per farlo ruotare di nuovo, attiva Pittura → Ruota il cursore del pennello. Il tratto resta invariato.','The cursor keeps the base brush angle. Enable Paint → Rotate brush cursor to restore rotation. Painted strokes are unaffected.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('In Pittura → Cursore del pennello scegli la forma della punta o un cerchio con punto centrale. Nuovo accento fucsia e sfondo con righe, grana di carta e vignettatura.','Choose Brush tip shape or Circle with center dot in Paint → Brush cursor. New fuchsia accent and background with horizontal lines, paper grain and a vignette.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
