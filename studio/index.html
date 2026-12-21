@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="122">
+<meta name="lab-version" content="123">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -7361,7 +7361,7 @@ function nbFlatSrc(){if(!NB.show||!mesh||noModel||S)return false;if(NB.stale||!N
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_3D,null);gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(F,null);return true;}
 function nbRgb(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return[1,1,1];const n=parseInt(m[1],16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];}
 function nbLight(){const l=NB.light;return nbFromBasis(nbBasis(),l.az,l.el);}
-function nbTilePNG(t){if(NB.stale||NB.dn||!NB.tex)nbBake();const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,NB.fbo);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);const dx=NB.par.fmt==='dx';
+function nbTilePNG(t,fmt=NB.par.fmt){if(NB.stale||NB.dn||!NB.tex)nbBake();const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,NB.fbo);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);const dx=fmt==='dx';
  const c=document.createElement('canvas');c.width=c.height=t.r;const g=c.getContext('2d'),im=g.createImageData(t.r,t.r),d=im.data;
  for(let y=0;y<t.r;y++){const so=(t.r-1-y)*t.r*4,o=y*t.r*4;for(let x=0;x<t.r*4;x+=4){if(px[so+x+3]<128){d[o+x]=128;d[o+x+1]=128;d[o+x+2]=255;}else{d[o+x]=px[so+x];d[o+x+1]=dx?255-px[so+x+1]:px[so+x+1];d[o+x+2]=px[so+x+2];}d[o+x+3]=255;}}
  g.putImageData(im,0,0);return new Promise(ok=>c.toBlob(ok,'image/png'));}
@@ -8977,7 +8977,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Compose cambia luce senza rigenerare le mappe. Bloom più leggero, riflessi più stabili e ombre più leggibili nei preset notte e interno.','Compose switches lights without rebuilding maps. More efficient bloom, steadier highlights and improved night and interior lighting.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Con l’app completa 1.0.3, Bridge invia a Blender il materiale con quattro mappe oppure una nuova mesh con le texture.','With the full 1.0.3 app, Bridge sends a material with four maps or a new textured mesh to Blender.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -11767,6 +11767,31 @@ function initBridge(){
    $('#restore').hidden=true;link.classList.add('linked');if(!keep)fitView();
    say(text('Da Blender · ','From Blender · ')+m.name+' · '+m.uv,3500);
  }
+ async function sendMaterial(fresh){
+   const source=scene,m=scene.bridge,rev=fileRev,count=scene.materials.length,sets=[];
+   if(S||noModel||!mesh||!count||count>16)throw Error(text('Servono da 1 a 16 materiali.','Select a model with 1 to 16 materials.'));
+   if(!fresh&&(!m||m.slots.length!==count))throw Error('Rimanda il modello da Blender.');
+   const guard=()=>{if(scene!==source||rev!==fileRev||S)throw Error(text('Progetto modificato. Ripeti l’invio.','Project changed. Send again.'));};
+   let geometry=null;
+   if(fresh){
+    geometry=new Float32Array(mesh.src);
+    const {sc,ce}=scene.norm;
+    for(let i=0;i<geometry.length;i+=10)for(let k=0;k<3;k++)geometry[i+k]=geometry[i+k]/sc+ce[k];
+   }
+   say(text('Preparo le texture…','Preparing textures…'),10000);
+   try{
+    compose();
+    for(let i=0;i<count;i++){
+     const t=tileOf(i),set=[];
+     for(const make of [()=>tilePNG(t),()=>nbWith(()=>nbTilePNG(t,'gl')),()=>cmMapPNG('spec',t,true),()=>cmMapPNG('off',t,true)]){
+      const blob=await make();set.push(new Uint8Array(await blob.arrayBuffer()));guard();
+     }
+     sets.push(set);
+    }
+    await api.material(fresh?null:m.id,sets,geometry,modelName);
+    say(fresh?text('In Blender apri N → PAN Studio → Importa da PAN.','In Blender open N → PAN Studio → Importa da PAN.'):text('Materiale inviato. In Blender usa Anteprima materiale.','Material sent. Use Material Preview in Blender.'),8500);
+   }finally{compose();dirty=true;}
+ }
  async function send(){
    const source=scene,m=scene.bridge,rev=fileRev;
    if(!m||noModel||m.slots.length!==scene.materials.length)throw Error('Invia prima il modello da Blender.');
@@ -11796,15 +11821,25 @@ function initBridge(){
      const v=await dlg('Blender ↔ PAN',d=>{
        const state=elx('p','hint');state.id='bridgeBlenderStatus';state.setAttribute('role','status');
        d.body.append(state);
+       let sendNew,sendLinked;
+       if(api.material&&!noModel){
+        d.body.append(elx('p','hint',text('UV di pittura · Colore, Normale, Specular RGB e Offset. Per una nuova mesh usa Importa da PAN nel pannello di Blender.','Paint UV · Colour, Normal, Specular RGB and Offset. For a new mesh use Importa da PAN in the Blender panel.')));
+        const button=(id,label,value)=>{const b=action(id,label,d.body,()=>d.close(value));b.disabled=true;return b;};
+        if(scene.bridge)sendLinked=button('bridgeMaterial',text('Invia materiale','Send material'),'material');
+        sendNew=button('bridgeMesh',text('Invia come nuova mesh','Send as new mesh'),'mesh');
+        (sendLinked||sendNew).classList.add('primary');
+       }else if(!noModel)d.body.append(elx('p','hint',text('Per inviare mesh e materiali completi installa PAN Studio 1.0.3.','Install PAN Studio 1.0.3 to send meshes and complete materials.')));
        if(api.blender){
         const choose=action('bridgeLocate',text('Scegli Blender…','Choose Blender…'),d.body,()=>check(true));
         async function check(pick){
          const old=state.textContent;
          state.textContent=text('Controllo Blender e il componente PAN Studio…','Checking Blender and the PAN Studio add-on…');
          choose.disabled=true;
+         for(const btn of [sendNew,sendLinked])if(btn)btn.disabled=true;
          let result;
          try{result=await api.blender(pick);}catch{result={state:'error'};}
          choose.disabled=false;
+         for(const btn of [sendNew,sendLinked])if(btn)btn.disabled=!['ready','installed','enabled'].includes(result.state);
          const msg={
           ready:text('Componente PAN Studio attivo.','PAN Studio add-on enabled.'),
           installed:text('Componente PAN Studio installato e attivato.','PAN Studio add-on installed and enabled.'),
@@ -11820,13 +11855,14 @@ function initBridge(){
         }
         check(false);
        }else state.textContent=text('Per installare il componente da Bridge serve l’app completa PAN Studio 1.0.2 o successiva. I collegamenti esistenti restano utilizzabili.','Automatic installation requires the full PAN Studio app 1.0.2 or newer. Existing connections still work.');
-       d.body.append(elx('p','',scene.bridge?scene.bridge.name+' · '+scene.bridge.uv:text('In Blender seleziona la mesh, poi N → PAN Studio → Invia a PAN.','In Blender select a mesh, then N → PAN Studio → Invia a PAN.')));
+       if(scene.bridge||!api.material||noModel)d.body.append(elx('p','',scene.bridge?scene.bridge.name+' · '+scene.bridge.uv:text('In Blender seleziona la mesh, poi N → PAN Studio → Invia a PAN.','In Blender select a mesh, then N → PAN Studio → Invia a PAN.')));
        if(m)d.btn(text('Ricevi · ','Receive · ')+m.name,'in').id='bridgeReceive';
-       if(scene.bridge&&!noModel)d.btn(text('Invia colore a Blender','Send colour to Blender'),'out',true).id='bridgeSend';
-       else if(!m)d.btn('OK',null,true);
+       if(scene.bridge&&!noModel)d.btn(text('Invia colore a Blender','Send colour to Blender'),'out',!api.material).id='bridgeSend';
+       else if(!m)d.btn(api.material?text('Chiudi','Close'):'OK',null,!api.material);
      },{w:520});
      if(v==='in')await enter(m);
      if(v==='out')await send();
+     if(v==='mesh'||v==='material')await sendMaterial(v==='mesh');
    }catch(e){if(manual||!$('#splash'))warn(e);}
    finally{busy=false;}
  }

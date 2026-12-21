@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 122,
+ "version": 123,
  "file": "index.html",
- "sha256": "a320d34d3f88782534665ff5c90b5eaac3acce815cde11496a66a11a3ab279d3",
- "note": "Compose cambia luce senza rigenerare le mappe. Bloom più leggero, riflessi più stabili e ombre più leggibili nei preset notte e interno."
+ "sha256": "f9de12d5561793484998ca5a3ca02ba64f8ec87f2df11fca64861741a182dda0",
+ "note": "Bridge invia a Blender il materiale con quattro mappe oppure una nuova mesh con le texture. Per i nuovi comandi serve il pacchetto completo PAN Studio 1.0.3."
 }
