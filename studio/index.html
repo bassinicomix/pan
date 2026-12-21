@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="114">
+<meta name="lab-version" content="117">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1026,6 +1026,8 @@ body.nomodel #ringDot{display:none}
 <style>
 /* v70: elenco dei pennelli */
 .brush{grid-template-columns:var(--bw,64px) minmax(0,1fr) auto}
+.abrThumb{position:relative;width:fit-content;line-height:0}
+.abrThumb svg{position:absolute;right:0;top:0;width:16px;height:16px;padding:1px;color:#fff;background:rgba(25,25,26,.76);border-radius:4px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;pointer-events:none}
 #brushList.tipv .brush canvas.bprev{background:var(--ink)}
 #brushList.grid .bgl{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--bt,76px),1fr));gap:4px}
 #brushList.grid .brush{grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px;padding:5px 3px 4px}
@@ -2366,7 +2368,7 @@ float patF(float a,float t,int m){
  if(m==8)return clamp(3.*a-2.*(1.-t),0.,1.); if(m==9)return clamp(a*(1.+t)-(1.-t),0.,1.); return clamp(2.*a*t,0.,1.);}
 `;
 const FS_DAB=HEAD+PATTERN_GLSL+TILE_GLSL+`uniform sampler2D uPrev0,uPrev1,uTip,uTip2,uExtraGrain;uniform int uExtra;uniform sampler2D uAlt;uniform vec3 uAltSize;
-uniform int uN,uN2,uTipMode;uniform float uHard,uLod0,uLod02,uSoft;uniform vec2 uSc,uSc2;
+uniform int uN,uN2,uTipMode,uBrushFX;uniform float uHard,uLod0,uLod02,uSoft;uniform vec2 uSc,uSc2;
 uniform vec4 uDab[${MAXP}];uniform vec4 uDabP[${MAXP}];uniform vec3 uDabC[${MAXP}];
 uniform vec4 uDual[${MAXD}];uniform vec2 uDualF[${MAXD}];uniform vec4 uDabD[${MAXP}];uniform int uPer,uBMode,uFB;uniform float uDualSize;
 uniform sampler2D uScene;uniform highp sampler2D uDepthL;uniform float uMix,uBlur,uCarry,uImpasto;uniform vec2 uRes;uniform vec2 uDabS[${MAXP}];
@@ -2375,9 +2377,17 @@ layout(location=0)out vec4 o0;layout(location=1)out vec4 o1;
 float tipAt(sampler2D t,vec2 d,float size,float ang,vec2 sc,vec2 flip,float lod0){
  float c=cos(ang),s=sin(ang);vec2 q=vec2(c*d.x+s*d.y,-s*d.x+c*d.y)/(size*sc)*flip;
  if(abs(q.x)>.5||abs(q.y)>.5)return 0.;
+ if((uBrushFX&1)!=0){
+  int level=int(clamp(floor(lod0-log2(max(size,1.))),0.,floor(log2(float(max(textureSize(t,0).x,textureSize(t,0).y))))));
+  ivec2 dim=textureSize(t,level);
+  return texelFetch(t,clamp(ivec2((q+.5)*vec2(dim)),ivec2(0),dim-1),level).r;
+ }
  return textureLod(t,q+.5,max(0.,lod0-log2(max(size,1.)))).r;}
 float bl(float a,float b){
  if(uBMode==1)return a*b; if(uBMode==2)return min(a,b); if(uBMode==3)return max(0.,a+b-1.);
+ if(uBMode==7)return clamp(a*(1.+b)-(1.-b),0.,1.);
+ if(uBMode==8)return clamp(2.*a*b,0.,1.);
+ if(uBMode==9)return b>=.999?step(.001,a):min(1.,a/(1.-b));
  if(uBMode==4)return smoothstep(1.-uSoft,1.05+uSoft,a+b); if(uBMode==5)return b<=0.?0.:max(0.,1.-(1.-a)/b);
  return a<.5?2.*a*b:1.-2.*(1.-a)*(1.-b);}
 void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 p0=texelFetch(uPrev0,ip,0);vec4 p1=texelFetch(uPrev1,ip,0);
@@ -2393,6 +2403,18 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 p0=texelFetch(uPrev0,ip,0);vec4
   vec2 fz=uDabP[i].zw;
   if(abs(fz.x)>1.5){fz.x=sign(fz.x);t=tipAt(uAlt,dd,d.z,d.w,uAltSize.xy,fz,uAltSize.z);}else if(uTipMode==0){float rad=max(d.z*.5,.75);float aa=min(1.5/rad,1.);float h=min(uHard,1.-aa);vec2 de=dd;if(abs(fz.y)>1.001){float c=cos(d.w),s=sin(d.w);de=vec2(c*dd.x+s*dd.y,(-s*dd.x+c*dd.y)*abs(fz.y));}t=1.-smoothstep(h,1.,length(de)/rad);}
   else t=tipAt(uTip,dd,d.z,d.w,uSc,fz,uLod0);
+  // Effetti sulla maschera, prima di flusso e accumulo. Rumore stabile tra impronte.
+  if((uBrushFX&1)!=0){
+   // La matita campionata usa una maschera binaria prima di applicare la pressione.
+   t=step(uTipMode==0 ? .5 : .5/255.,t);
+  }
+  if((uBrushFX&2)!=0){
+   uvec2 pixel=uvec2(floor(fc));
+   uint hash=pixel.x*1597334677u+pixel.y*3812015801u;
+   hash=(hash^(hash>>16u))*2246822519u;
+   float noise=float(hash^(hash>>13u))/4294967296.;
+   t=clamp(t+(noise-.5)*1.25*min(t,1.-t),0.,1.);
+  }
   // La trama per impronta agisce sulla copertura prima di accumulare il colore.
   if(uExtra==1)t*=textureLod(uExtraGrain,fract(dd*2./max(1.,d.z)+.5),0.).r;if(uPatOn==1&&t>0.){
    float grain=textureLod(uPat,vec2(dd.x,-dd.y)*uPatS+.5,uPatL).r;
@@ -2429,6 +2451,9 @@ void main(){int i=int(gl_FragCoord.x);vec4 d=uDab[i];vec4 c=tap(d.xy);
  o=c;}`;
 const GRAIN_BLEND=`float blend(float a,float b){
  if(uMode==1)return a*b; if(uMode==2)return min(a,b); if(uMode==3)return max(0.,a+b-1.);
+ if(uMode==7)return clamp(a*(1.+b)-(1.-b),0.,1.);
+ if(uMode==8)return clamp(2.*a*b,0.,1.);
+ if(uMode==9)return b>=.999?step(.001,a):min(1.,a/(1.-b));
  if(uMode==4)return smoothstep(1.-uSoftP*.12,1.05+uSoftP*.12,a+b); if(uMode==5)return b<=0.?0.:max(0.,1.-(1.-a)/b);
  return a<.5?2.*a*b:1.-2.*(1.-a)*(1.-b);}
 `;
@@ -3185,7 +3210,7 @@ function makeSpatula(){const w=72,h=512,c=document.createElement('canvas');c.wid
  g.putImageData(im,0,0);tips.spatula=tipFromCanvas(c);}
 
 /* ---------- pennelli ---------- */
-const DEF={tangent:false,guard:false,worldGrain:false,altTip:"",extraGrain:"",influence:null,curve:null,spring:0,pressHue:0,modelSize:false,modelRef:0,carry:1,response:1,impasto:0,grainMode:'dual',grainLock:false,grainBase:0,texEach:false,direct:false,flowJit:0,roundFade:0,roundMin:.25,angleFade:0,flowFade:0,opacityFade:0,tiltFlow:0,tiltCount:false,tiltScatter:false,dualAngle:0,dualRound:1,soft:0,hard:.8,stab:0,pSize:false,minSize:.3,pOpacity:false,pFlow:false,pgamma:1,angleMode:'fixed',angle:0,angleJit:0,dual:false,dualTip:null,dualMode:3,dualScale:1,dualSpacing:.25,dualFlip:false,dualPer:'stroke',dualScatter:0,dualFB:false,dualAmt:1,mix:0,hJit:0,sJit:0,vJit:0,scatter:0,count:1,countJit:0,falloff:0,taperIn:0,taperSize:1,taperOp:0,round:1,roundJit:0,flipX:false,flipY:false,sizeJit:0,opJit:0,spSize:0,spOp:0,tiltSize:0,tiltOp:0,minOp:0,minFlow:0,hStroke:0,sStroke:0,vStroke:0,c2Stroke:0,hPress:0,sPress:0,vPress:0,c2Press:0,c2Jit:0,tex:null,texOn:true,texDepth:1,texPx:200,texInv:false,texMode:1,texBri:0,texCon:0,scatterPerp:false,dualCount:1,dualBoth:false,pRound:0,tiltRound:0,pScatter:false,pCount:false,fade:0,fadeMin:0};
+const DEF={noise:false,pencil:false,airbrush:false,tangent:false,guard:false,worldGrain:false,altTip:"",extraGrain:"",influence:null,curve:null,spring:0,pressHue:0,modelSize:false,modelRef:0,carry:1,response:1,impasto:0,grainMode:'dual',grainLock:false,grainBase:0,texEach:false,direct:false,flowJit:0,roundFade:0,roundMin:.25,angleFade:0,flowFade:0,opacityFade:0,tiltFlow:0,tiltCount:false,tiltScatter:false,dualAngle:0,dualRound:1,soft:0,hard:.8,stab:0,pSize:false,minSize:.3,pOpacity:false,pFlow:false,pgamma:1,angleMode:'fixed',angle:0,angleJit:0,dual:false,dualTip:null,dualMode:3,dualScale:1,dualSpacing:.25,dualFlip:false,dualPer:'stroke',dualScatter:0,dualFB:false,dualAmt:1,mix:0,hJit:0,sJit:0,vJit:0,scatter:0,count:1,countJit:0,falloff:0,taperIn:0,taperSize:1,taperOp:0,round:1,roundJit:0,flipX:false,flipY:false,sizeJit:0,opJit:0,spSize:0,spOp:0,tiltSize:0,tiltOp:0,minOp:0,minFlow:0,hStroke:0,sStroke:0,vStroke:0,c2Stroke:0,hPress:0,sPress:0,vPress:0,c2Press:0,c2Jit:0,tex:null,texOn:true,texDepth:1,texPx:200,texInv:false,texMode:1,texBri:0,texCon:0,scatterPerp:false,dualCount:1,dualBoth:false,pRound:0,tiltRound:0,pScatter:false,pCount:false,fade:0,fadeMin:0};
 const PRESETS=[
  {id:'tondo',name:'Tondo base',note:'punta rotonda',tip:null,size:42,opacity:1,flow:1,spacing:.07,hard:.82,pSize:true,minSize:.35,pOpacity:true},
  {id:'spatola',name:'Spatola',note:'larga e stretta',tip:'spatula',size:96,opacity:1,flow:.85,spacing:.03,pOpacity:true,angleMode:'dir'},
@@ -3264,7 +3289,7 @@ let quick=null,Bsave=null,hold=null;
 function nrmFlat(){const l=layers[active];if(!l||!l.nrm||l.ax||l.kind>0||target!=='content'||erase||!(B.mix>0)||!NB||!NB.show||!NB.flatSrc||!NB.flatSrc())return false;if(!quick){quick='flat';Bsave=B;}B={...B,mix:0,blur:false,dual:false,dualTip:null};return true;}
 function quickEnd(){if(!quick)return;erase=tool==='eraser';if(Bsave){B=Bsave;Bsave=null;}quick=null;if(!S)strokeSub=false;}
 function holdStop(){if(hold){clearInterval(hold.timer);hold=null;}}
-function holdStart(m){holdStop();hold={x:m.x,y:m.y,t:performance.now(),fail:false,timer:setInterval(holdTick,120)};}
+function holdStart(m){holdStop();hold={x:m.x,y:m.y,t:performance.now(),fail:false,timer:setInterval(holdTick,B.airbrush?50:120)};}
 function holdMove(m){if(hold&&Math.hypot(m.x-hold.x,m.y-hold.y)>5){hold.x=m.x;hold.y=m.y;hold.t=performance.now();hold.fail=false;}}
 function rdp(P,eps){if(P.length<3)return P.slice();let mx=0,ix=0;const a=P[0],b=P[P.length-1],L=Math.hypot(b.x-a.x,b.y-a.y);for(let i=1;i<P.length-1;i++){const d=L<1e-3?Math.hypot(P[i].x-a.x,P[i].y-a.y):Math.abs((b.x-a.x)*(a.y-P[i].y)-(a.x-P[i].x)*(b.y-a.y))/L;if(d>mx){mx=d;ix=i;}}
  if(mx<=eps)return[a,b];return rdp(P.slice(0,ix+1),eps).slice(0,-1).concat(rdp(P.slice(ix),eps));}
@@ -3289,7 +3314,15 @@ function shapeDraw(pen){const sh=S.shape,st=B.stab;let q;if(sh.kind==='line')q=[
   const cs=Math.cos(r)*sc,sn=Math.sin(r)*sc;q=sh.pts.map(t=>({x:sh.c.x+(t.x-sh.c.x)*cs-(t.y-sh.c.y)*sn,y:sh.c.y+(t.x-sh.c.x)*sn+(t.y-sh.c.y)*cs}));}
  B.stab=0;clearStroke();S=Object.assign(newS(q[0].x,q[0].y,sh.p),{shape:sh});addSample(q[0].x,q[0].y,sh.p);
  for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/(3*dpr)));for(let k=1;k<=n;k++)addSample(a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n,sh.p);}B.stab=st;}
-function holdTick(){if(!hold||hold.fail||!S||S.kind||S.shape||mode!=='paint'||B.mix>0)return;{/* se il programma è rimasto bloccato (il controllo arriva in ritardo) la penna non era ferma: i movimenti sono solo in coda */const n=performance.now(),gap=n-(hold.tick||n);hold.tick=n;if(gap>300){hold.t=n;return;}}if(performance.now()-hold.t<650)return;const sh=fitShape(S.pts);if(!sh){hold.fail=true;return;}sh.h0={x:S.rx,y:S.ry};S.shape=sh;shapeDraw(null);
+function holdTick(){if(!hold||hold.fail||!S||S.kind||S.shape||mode!=='paint'||B.mix>0)return;
+ if(B.airbrush){
+  if(S.started&&S.last&&performance.now()-hold.t>=50){
+   placeP(S.fx,S.fy,S.fp);
+   if(grainKind(B)===1&&B.dualPer!=='dab')placeD(S.fx,S.fy);
+  }
+  return;
+ }
+ {/* se il programma è rimasto bloccato (il controllo arriva in ritardo) la penna non era ferma: i movimenti sono solo in coda */const n=performance.now(),gap=n-(hold.tick||n);hold.tick=n;if(gap>300){hold.t=n;return;}}if(performance.now()-hold.t<650)return;const sh=fitShape(S.pts);if(!sh){hold.fail=true;return;}sh.h0={x:S.rx,y:S.ry};S.shape=sh;shapeDraw(null);
  say('Forma: '+sh.name+'. Senza alzare la penna, trascina per '+(sh.kind==='line'?'spostarne la fine.':'ridimensionarla e ruotarla.'),4000);}
 function addSample(x,y,p,at){{const now=at??performance.now();if(S.vt===undefined){S.vt=now;S.vd=0;S.vel=0;}else{S.vd+=Math.hypot(x-S.rx,y-S.ry);if(now-S.vt>=8){S.vel+=(S.vd/(now-S.vt)-S.vel)*.35;S.vd=0;S.vt=now;}}}S.rx=x;S.ry=y;S.rp=p;let k=1-clamp(B.stab,0,.97),kp=B.direct?1:.6;
  if(S.adaptive&&at!=null){
@@ -3344,7 +3377,7 @@ function fadeValue(distance,limit,minimum=0){
 }
 function tipRotation(b,distance){return (b.angle||0)*Math.PI/180*fadeValue(distance,b.angleFade);}
 function tipRound(b,pc,jitter,distance=0,tilt=tiltDeg){
- return clamp((b.round??1)*fadeValue(distance,b.roundFade,b.roundMin??.25)*(1-jitter*(b.roundJit||0))*(1-(b.pRound||0)*(1-pc))*(1-(b.tiltRound||0)*clamp(tilt/60,0,1)),.08,1);
+ return clamp((b.round??1)*fadeValue(distance,b.roundFade,b.roundMin??.25)*(1-jitter*(b.roundJit||0))*(1-(b.pRound||0)*(1-pc))*(1-(b.tiltRound||0)*clamp(tilt/60,0,1)),.01,1);
 }
 function placeP(x,y,p){const n=strokeCount(B,p);if(B.fade>0&&!(B.fadeMin>0)&&S&&(S.len||0)/dpr>=B.fade*B.size)return;for(let i=0;i<n;i++)placeOne(x,y,p);}
 /* v70: tutte le variazioni di un colpo si decidono qui; con le opzioni a zero il risultato è quello di sempre */
@@ -3356,21 +3389,27 @@ function dabDyn(b,pc,len,vel,sz0,tilt,rnd=strokeRandom){
  if(b.taperIn>0){const tk=clamp(len/(b.taperIn*12*sz0+1),0,1),e=tk*tk*(3-2*tk);kS*=1-(b.taperSize==null?1:b.taperSize)*(1-e);kF*=1-(b.taperOp||0)*(1-e);}
  if(b.fade>0){const ft=clamp(len/(b.fade*sz0+1e-6),0,1);kS*=1-(1-(b.fadeMin||0))*ft;}
  if(b.falloff>0){const fl=(1-b.falloff)*(1-b.falloff)*5000+60;kF*=clamp(1-len/(fl*sz0/48+1),0,1);}
- if(b.sizeJit)kS*=1-rnd()*b.sizeJit;if(b.opJit)cap*=1-rnd()*b.opJit;
+ if(b.sizeJit)kS*=1-rnd()*b.sizeJit*(1-(b.abrMinSize||0));if(b.opJit)cap*=1-rnd()*b.opJit;
  if(b.spSize||b.spOp){const v=clamp(vel/1.6,0,1),f=k=>k>0?1-k*v:1+k*(1-v);kS*=f(b.spSize||0);kF*=f(b.spOp||0);}
  if(b.tiltSize||b.tiltOp){const tn=clamp(tilt/60,0,1);kS*=1+(b.tiltSize||0)*tn*1.5;kF*=1-(b.tiltOp||0)*tn;}
  return[Math.max(kS,.02),clamp(kF,0,1),clamp(cap,0,1)];}
 function dabColor(b,pc,sj,base,base2){if(!(b.hJit||b.sJit||b.vJit||b.c2Jit||b.hStroke||b.sStroke||b.vStroke||b.c2Stroke||b.hPress||b.sPress||b.vPress||b.c2Press))return null;
  const r=()=>strokeRandom()*2-1,pk=(k,v)=>k>0?v*(1-k*(1-pc)):v*(1+k*pc);
  let h=base.h+r()*(b.hJit||0)*180+sj[0]*(b.hStroke||0)*180+(b.hPress||0)*pc*120,sa=pk(b.sPress||0,base.s)+r()*(b.sJit||0)+sj[1]*(b.sStroke||0),v=pk(b.vPress||0,base.v)+r()*(b.vJit||0)+sj[2]*(b.vStroke||0);
- let c=hsv2rgb(((h%360)+360)%360,clamp(sa,0,1),clamp(v,0,1));const m2=clamp(strokeRandom()*(b.c2Jit||0)+sj[3]*(b.c2Stroke||0)+(b.c2Press||0)*pc,0,1);
+ let c=hsv2rgb(((h%360)+360)%360,clamp(sa,0,1),clamp(v,0,1));const m2=clamp(strokeRandom()*(b.c2Jit||0)+sj[3]*(b.c2Stroke||0)+(b.c2Press||0)*(b.abrForeground?1-pc:pc),0,1);
  if(m2>0){const c2=hsv2rgb(base2.h,base2.s,base2.v);c=c.map((q,i)=>q+(c2[i]-q)*m2);}return c;}
-function placeOne(x,y,p){const pc=studio.pressure(B,p);const dist=(S.len||0)/(dpr*B.size);let ang=tipRotation(B,dist);if(B.angleMode==='dir')ang+=S.dir;else if(B.angleMode==='init')ang+=S.initDir;else if(B.angleMode==='tilt')ang+=penTilt;
+// Colore caricato e acqua regolano il limite di copertura, anche dove le impronte si sovrappongono.
+function mixerCoverage(b){
+ if(b.abrTool!=='MixB'||!b.abrWet||!b.mix||erase||b.blur)return 1;
+ return 1-b.abrWet*(1-(b.abrLoad??1)*(1-b.mix));
+}
+function placeOne(x,y,p){const pc=studio.pressure(B,p);const dist=(S.len||0)/(dpr*B.size);let ang=tipRotation(B,dist);if(B.angleMode==='dir')ang+=S.dir;else if(B.angleMode==='init')ang+=S.initDir;else if(B.angleMode==='tilt')ang+=penTilt;else if(B.angleMode==='pressure')ang+=(pc-1)*Math.PI*2;
  if(B.angleJit)ang+=(strokeRandom()*2-1)*B.angleJit*Math.PI*2;
  const sj=S.cj||(S.cj=[strokeRandom()*2-1,strokeRandom()*2-1,strokeRandom()*2-1,strokeRandom()]),c=dabColor(B,pc,sj,S.ink?.hsv||hsv,S.ink?.hsv2||hsv2)||S.ink?.rgb||rgb,[kS,kF,kO]=dabDyn(B,pc,(S.len||0)/dpr,(S.vel||0)/dpr,B.size,tiltDeg);let size=sizeAt(p)*kS;
  if(B.scatter){const r=scatterRadius(B,size,pc);if(B.scatterPerp){const u=(strokeRandom()*2-1)*r;x-=Math.sin(S.dir)*u;y+=Math.cos(S.dir)*u;}else{const a=strokeRandom()*6.2832,q=Math.sqrt(strokeRandom());x+=Math.cos(a)*r*q;y+=Math.sin(a)*r*q;}}
+ if(B.abrMinSize&&B.sizeJit&&!B.fade&&!B.taperIn)size=Math.max(size,B.size*dpr*(S.scaleOnMesh||1)*B.abrMinSize);
  const rd=tipRound(B,pc,strokeRandom(),dist),mo=B.minOp||0,mf=B.minFlow||0;
- const d={x,y,size,ang,flow:B.flow*(B.pFlow?mf+(1-mf)*pc:1)*kF,cap:B.opacity*kO*(B.pOpacity?mo+(1-mo)*pc:1),c,dx:x,dy:y,dfx:1,dfy:1,fx:B.flipX&&strokeRandom()<.5?-1:1,fy:(B.flipY&&strokeRandom()<.5?-1:1)/rd,sx:S.lp?x-S.lp[0]:0,sy:S.lp?y-S.lp[1]:0};S.lp=[x,y];
+ const d={x,y,size,ang,flow:B.flow*(B.abrWet&&B.mix&&!erase&&!B.blur?1-B.abrWet*(1-B.mix):1)*(B.pFlow?mf+(1-mf)*pc:1)*kF,cap:B.opacity*mixerCoverage(B)*kO*(B.pOpacity?mo+(1-mo)*pc:1),c,dx:x,dy:y,dfx:1,dfy:1,fx:B.flipX&&strokeRandom()<.5?-1:1,fy:(B.flipY&&strokeRandom()<.5?-1:1)/rd,sx:S.lp?x-S.lp[0]:0,sy:S.lp?y-S.lp[1]:0};S.lp=[x,y];
  if(grainKind(B)===1&&B.dualPer==='dab'){const off=(strokeRandom()*2-1)*B.dualScatter*grainSize(B)*dpr*.5,f=()=>B.dualFlip&&strokeRandom()<.5?-1:1;d.dx=x-Math.sin(S.dir)*off;d.dy=y+Math.cos(S.dir)*off;d.dfx=f();d.dfy=f();}
  if(B.altTip&&tips[B.altTip])d.alternate=strokeRandom()<.5;if(B.pressHue){const v=rgb2hsv(...d.c);d.c=hsv2rgb((v.h+360+B.pressHue*(1-pc))%360,v.s,v.v);}S.prims.push(d);S.count++;}
 function placeD(x0,y0){const f=()=>B.dualFlip&&strokeRandom()<.5?-1:1,sz=grainSize(B)*dpr,n=Math.max(1,Math.min(10,Math.round(B.dualCount||1)));for(let i=0;i<n;i++){const off=(strokeRandom()*2-1)*B.dualScatter*sz*.5,al=B.dualBoth?(strokeRandom()*2-1)*B.dualScatter*sz*.5:0,x=x0-Math.sin(S.dir)*off+Math.cos(S.dir)*al,y=y0+Math.cos(S.dir)*off+Math.sin(S.dir)*al;S.duals.push({x,y,size:sz,ang:(B.dualAngle||0)*Math.PI/180,fx:f(),fy:f()/(B.dualRound||1)});}}
@@ -3407,7 +3446,7 @@ function dabPass3(pr,du,pre){ensure3();u3Used=true;uC3.fill(0);uC3d.fill(0);cons
  for(let pass=0;pass<(sym>0?2:1);pass++){const m=pass?mir:[1,1,1],mv3=a=>{if(!pass)return a;const o=new Float32Array(a);for(let i=0;i<o.length;i+=3){o[i]*=m[0];o[i+1]*=m[1];o[i+2]*=m[2];}return o;},mv4=a=>{if(!pass)return a;const o=new Float32Array(a);for(let i=0;i<o.length;i+=4){o[i]*=m[0];o[i+1]*=m[1];o[i+2]*=m[2];}return o;};
   const dst=1-u3Idx;gl.bindFramebuffer(F,ufb3[dst]);gl.viewport(0,0,R,R);gl.disable(gl.SCISSOR_TEST);gl.useProgram(q.p);
   bind(0,ut0[u3Idx],q.u.uPrev0);bind(1,ut1[u3Idx],q.u.uPrev1);bind(2,(t||tips.spatula).tex,q.u.uTip);bind(3,(t2||tips.spatula).tex,q.u.uTip2);bind(4,posT[bIdx],q.u.uPosT);bind(5,nrmT[bIdx],q.u.uNrmT);bind(6,whiteT,q.u.uScene);bind(7,whiteT,q.u.uDepthL);bind(8,whiteT,q.u.uDD);
-  gl.uniform1i(q.u.uN,pr.length);gl.uniform1i(q.u.uN2,nd);gl.uniform1i(q.u.uPer,per?1:0);gl.uniform1i(q.u.uBMode,B.dualMode);gl.uniform1i(q.u.uFB,B.dualFB?1:0);gl.uniform1f(q.u.uDualSize,grainSize(B)*dpr);gl.uniform4fv(q.u.uDabD,uDabD);gl.uniform1i(q.u.uTipMode,t?1:0);gl.uniform1f(q.u.uHard,clamp(B.hard,0,.99));
+  gl.uniform1i(q.u.uN,pr.length);gl.uniform1i(q.u.uN2,nd);gl.uniform1i(q.u.uPer,per?1:0);gl.uniform1i(q.u.uBMode,B.dualMode);gl.uniform1i(q.u.uFB,B.dualFB?1:0);gl.uniform1f(q.u.uDualSize,grainSize(B)*dpr);gl.uniform4fv(q.u.uDabD,uDabD);gl.uniform1i(q.u.uTipMode,t?1:0);gl.uniform1i(q.u.uBrushFX,(B.pencil?1:0)|(B.noise?2:0));gl.uniform1f(q.u.uHard,clamp(B.hard,0,.99));
   gl.uniform1f(q.u.uSoft,(B.soft||0)*.3);if(t){gl.uniform2fv(q.u.uSc,t.sc);gl.uniform1f(q.u.uLod0,t.lod0+(B.soft||0)*1.2);}if(t2){gl.uniform2fv(q.u.uSc2,t2.sc);gl.uniform1f(q.u.uLod02,t2.lod0+(B.soft||0)*1.2);}
   grainBind(q,'dab');patBind(q,{dab:true});gl.uniform4fv(q.u.uDab,uDab);gl.uniform4fv(q.u.uDabP,uDabP);gl.uniform3fv(q.u.uDabC,uDabC);gl.uniform4fv(q.u.uDual,uDual);gl.uniform2fv(q.u.uDualF,uDualF);gl.uniform1f(q.u.uMix,0);gl.uniform1f(q.u.uCarry,B.carry??1);gl.uniform1f(q.u.uImpasto,S?.relief||0);gl.uniform1f(q.u.uBlur,0);gl.uniform1f(q.u.uDK,0);gl.uniform2f(q.u.uRes,W,H);
   gl.uniform4fv(q.u.uC3,mv4(uC3));gl.uniform4fv(q.u.uN3,mv4(uN3));gl.uniform3fv(q.u.uT3,mv3(uT3));gl.uniform3fv(q.u.uB3,mv3(uB3));gl.uniform1i(q.u.uWrap,wrp?1:0);gl.uniform3fv(q.u.uMir3,m);gl.uniform3fv(q.u.uEye3,eye);gl.uniform3fv(q.u.uCX,camX);gl.uniform3fv(q.u.uCY,camY);gl.uniform3fv(q.u.uFw,fwd);gl.uniform2f(q.u.uPz,H/(2*Math.tan(FOV/2)),cam.ortho?cam.dist:0);gl.uniform4fv(q.u.uC3d,mv4(uC3d));gl.uniform3fv(q.u.uT3d,mv3(uT3d));gl.uniform3fv(q.u.uB3d,mv3(uB3d));gl.uniform4f(q.u.uBC,bc[0]*m[0],bc[1]*m[1],bc[2]*m[2],br);
@@ -3428,7 +3467,7 @@ function flatDabs(pr,du,W,H,st0,st1,sfbo,sIdx,sceneT,maskT,pad){
  const dst=1-sIdx,q=P.dab;gl.bindFramebuffer(F,sfbo[dst]);gl.viewport(0,0,W,H);gl.enable(gl.SCISSOR_TEST);gl.scissor(u[0],u[1],u[2]-u[0],u[3]-u[1]);gl.useProgram(q.p);
  bind(0,st0[sIdx],q.u.uPrev0);bind(1,st1[sIdx],q.u.uPrev1);const t=tips[B.tip]||null,t2=grainKind(B)===1?tips[B.dualTip]:null;
  bind(2,(t||tips.spatula).tex,q.u.uTip);bind(3,(t2||tips.spatula).tex,q.u.uTip2);
- gl.uniform1i(q.u.uN,pr.length);const per=t2&&B.dualPer==='dab';gl.uniform1i(q.u.uN2,t2&&!per?du.length:0);gl.uniform1i(q.u.uPer,per?1:0);gl.uniform1i(q.u.uBMode,B.dualMode);gl.uniform1i(q.u.uFB,B.dualFB?1:0);gl.uniform1f(q.u.uDualSize,grainSize(B)*dpr);gl.uniform4fv(q.u.uDabD,uDabD);gl.uniform1i(q.u.uTipMode,t?1:0);gl.uniform1f(q.u.uHard,clamp(B.hard,0,.99));
+ gl.uniform1i(q.u.uN,pr.length);const per=t2&&B.dualPer==='dab';gl.uniform1i(q.u.uN2,t2&&!per?du.length:0);gl.uniform1i(q.u.uPer,per?1:0);gl.uniform1i(q.u.uBMode,B.dualMode);gl.uniform1i(q.u.uFB,B.dualFB?1:0);gl.uniform1f(q.u.uDualSize,grainSize(B)*dpr);gl.uniform4fv(q.u.uDabD,uDabD);gl.uniform1i(q.u.uTipMode,t?1:0);gl.uniform1i(q.u.uBrushFX,(B.pencil?1:0)|(B.noise?2:0));gl.uniform1f(q.u.uHard,clamp(B.hard,0,.99));
  gl.uniform1f(q.u.uSoft,(B.soft||0)*.3);if(t){gl.uniform2fv(q.u.uSc,t.sc);gl.uniform1f(q.u.uLod0,t.lod0+(B.soft||0)*1.2);}if(t2){gl.uniform2fv(q.u.uSc2,t2.sc);gl.uniform1f(q.u.uLod02,t2.lod0+(B.soft||0)*1.2);}
  grainBind(q,'dab');patBind(q,{dab:true});gl.uniform4fv(q.u.uDab,uDab);gl.uniform4fv(q.u.uDabP,uDabP);gl.uniform3fv(q.u.uDabC,uDabC);gl.uniform4fv(q.u.uDual,uDual);gl.uniform2fv(q.u.uDualF,uDualF);
  bind(4,sceneT,q.u.uScene);bind(5,maskT,q.u.uDepthL);if(pad){gl.uniform1i(q.u.uStenOn,0);bind(8,whiteT,q.u.uSten);}else stBind(q);gl.uniform1f(q.u.uMix,B.mix);gl.uniform1f(q.u.uCarry,B.carry??1);gl.uniform1f(q.u.uImpasto,!pad&&S?.relief||0);gl.uniform1f(q.u.uBlur,B.blur?clamp(Math.log2(Math.max(8,B.size)/6),1,5):0);gl.uniform2f(q.u.uRes,W,H);gl.uniform2fv(q.u.uDabS,uDabS);
@@ -3814,10 +3853,10 @@ window.addEventListener('blur',()=>{vHeld=false;pickEnd();});
 const pct=v=>Math.round(v*100)+'%';
 const GROUPS=[
  ['',[['size','Dimensione',2,600,1,v=>v+' px'],['opacity','Opacità',.02,1,.01,pct],['flow','Flusso',.02,1,.01,pct]],'#quick'],
- ['Tratto',[['spacing','Spaziatura',.01,2,.01,pct],['hard','Durezza',0,.99,.01,pct,b=>!b.tip],['soft','Morbidezza',0,1,.01,pct,b=>!!b.tip],['stab','Stabilizzazione',0,.95,.01,pct],['chips',[['modelSize',LANG==='it'?'Dimensione sul modello':'Size on model']]],['response',LANG==='it'?'Adattività':'Speed response',0,1,.01,pct,b=>!b.direct],['chips',[['direct',LANG==='it'?'Risposta diretta':'Direct response']]]]],
+ ['Tratto',[['spacing','Spaziatura',.01,2,.01,pct],['hard','Durezza',0,.99,.01,pct,b=>!b.tip],['soft','Morbidezza',0,1,.01,pct,b=>!!b.tip],['stab','Stabilizzazione',0,.95,.01,pct],['chips',[['noise',LANG==='it'?'Rumore':'Noise'],['pencil',LANG==='it'?'Matita':'Pencil'],['airbrush',LANG==='it'?'Aerografo':'Airbrush']]],['chips',[['modelSize',LANG==='it'?'Dimensione sul modello':'Size on model']]],['response',LANG==='it'?'Adattività':'Speed response',0,1,.01,pct,b=>!b.direct],['chips',[['direct',LANG==='it'?'Risposta diretta':'Direct response']]]]],
  ['Pressione della penna',[['chips',[['pSize','Dimensione'],['pOpacity','Opacità'],['pFlow','Flusso']]],['minSize','Minimo',0,1,.01,pct,b=>b.pSize],['pgamma','Curva',.3,3,.05,v=>v<.95?'morbida':v>1.05?'dura':'lineare']]],
- ['Angolo della punta',[['sel','angleMode','Orientamento',[['fixed','Fisso'],['tilt','Inclinazione della penna'],['dir','Segue il tratto'],['init','Direzione iniziale']],b=>!!b.tip||b.round<1||b.roundJit>0||b.pRound>0||b.tiltRound>0],['angle','Angolo',0,359,1,v=>v+'°',b=>!!b.tip||b.round<1||b.roundJit>0||b.pRound>0||b.tiltRound>0],['angleJit','Variazione',0,.5,.01,pct,b=>!!b.tip||b.round<1||b.roundJit>0||b.pRound>0||b.tiltRound>0]]],
- ['Seconda punta',[['chips',[['dual','Attiva']],b=>!!b.dualTip],['sel','dualMode','Metodo',[[1,'Moltiplica'],[2,'Scurisci'],[3,'Brucia lineare'],[4,'Miscela dura'],[5,'Colore brucia'],[6,'Sovrapponi']],b=>b.dualTip&&b.dual],
+ ['Angolo della punta',[['sel','angleMode','Orientamento',[['fixed','Fisso'],['pressure',LANG==='it'?'Pressione della penna':'Pen pressure'],['tilt','Inclinazione della penna'],['dir','Segue il tratto'],['init','Direzione iniziale']],b=>!!b.tip||b.round<1||b.roundJit>0||b.pRound>0||b.tiltRound>0],['angle','Angolo',0,359,1,v=>v+'°',b=>!!b.tip||b.round<1||b.roundJit>0||b.pRound>0||b.tiltRound>0],['angleJit','Variazione',0,.5,.01,pct,b=>!!b.tip||b.round<1||b.roundJit>0||b.pRound>0||b.tiltRound>0]]],
+ ['Seconda punta',[['chips',[['dual','Attiva']],b=>!!b.dualTip],['sel','dualMode','Metodo',[[1,'Moltiplica'],[2,'Scurisci'],[3,'Brucia lineare'],[4,'Miscela dura'],[5,'Colore brucia'],[6,'Sovrapponi'],[7,'Altezza lineare'],[8,'Altezza'],[9,'Colore scherma']],b=>b.dualTip&&b.dual],
   ['dualScale','Scala',.2,5,.01,v=>'×'+v.toFixed(2),b=>b.dualTip&&b.dual],['dualSpacing','Spaziatura',.01,1.5,.01,pct,b=>b.dualTip&&b.dual&&(b.grainMode!=='dual'||b.dualPer!=='dab')],['dualScatter','Dispersione',0,5,.01,pct,b=>b.dualTip&&b.dual],['dualAngle',LANG==='it'?'Angolo grana':'Grain angle',-360,360,1,v=>v+'°',b=>b.dualTip&&b.dual&&(b.grainMode!=='dual'||b.dualPer!=='dab')],['dualRound',LANG==='it'?'Rotondità grana':'Grain roundness',.08,1,.01,pct,b=>b.dualTip&&b.dual&&(b.grainMode!=='dual'||b.dualPer!=='dab')],['dualAmt','Intensità',0,1,.01,pct,b=>b.dualTip&&b.dual&&(b.grainMode!=='dual'||b.dualPer!=='dab')]]],
  ['Variazione del colore',[['hJit','Tonalità',0,.3,.01,pct],['sJit','Saturazione',0,.5,.01,pct],['vJit','Luminosità',0,.5,.01,pct]]]
 ];
@@ -4453,7 +4492,7 @@ function elx(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className
 function dlg(title,build,opt){opt=opt||{};return new Promise(done=>{const w=elx('div','dlgw'),d=elx('div','dlg'),hd=elx('header'),h=elx('h2','',title),x=elx('button','ib'),body=elx('div','dbody'),ft=elx('footer');
  if(opt.cls)w.classList.add(opt.cls);d.setAttribute('role','dialog');d.setAttribute('aria-label',title);if(opt.w)d.style.setProperty('--w',opt.w+'px');x.type='button';x.title='Chiudi';x.setAttribute('aria-label','Chiudi');x.appendChild(icon('i-close'));hd.append(h,x);d.append(hd,body,ft);w.appendChild(d);
  const key=e=>{if(e.key==='Escape'){const all=document.querySelectorAll('.dlgw');if(all[all.length-1]!==w)return;e.stopImmediatePropagation();api.close(null);}};if(opt.id)w.id=opt.id;
- const api={body,footer:ft,head:hd,close(v){if(!w.isConnected)return;w.remove();window.removeEventListener('keydown',key,true);done(v);},
+ const api={body,footer:ft,head:hd,close(v){if(api.locked||!w.isConnected)return;w.remove();window.removeEventListener('keydown',key,true);done(v);},
   btn(label,v,primary){const b=elx('button','btn'+(primary?' primary':''),label);b.type='button';b.addEventListener('click',()=>{if(typeof v==='function')v(b);else api.close(v);});ft.appendChild(b);return b;}};
  x.addEventListener('click',()=>api.close(null));w.addEventListener('pointerdown',e=>{if(e.target===w&&!opt.modal)api.close(null);});window.addEventListener('keydown',key,true);
  closeMenus();build(api);document.body.appendChild(w);(ft.querySelector('.primary')||x).focus();});}
@@ -4570,11 +4609,26 @@ const isPreset=b=>PRESETS.some(p=>p.id===b.id),isAbr=b=>abrLib.brushes.some(x=>x
 const grpOf=b=>mine.groupOf[b.id]||b.group||(b.custom?G_MINE:isPreset(b)?G_BASE:G_PS);
 function saveMine(){clearTimeout(mineT);mineT=setTimeout(()=>{const out={brushes:brushes.filter(b=>b.custom).map(b=>({...b})),tips:mine.tips,groupOf:mine.groupOf};idbSet('pennelliMiei',out).catch(()=>{});},500);}
 let shutG=new Set();try{shutG=new Set(JSON.parse(localStorage.getItem('pan-bgroups')||'[]'));}catch(err){}
+// In entrambe le viste il simbolo identifica lo strumento salvato nel preset.
+function brushThumbnail(c,b){
+ const icons={
+  MixB:['Pennello miscela colori','Mixer Brush','M3 17q4 1 4-4l4 4q-1 5-9 4z M8 12 17 3q3-2 4 1l-9 12z M18 12q-6 8 0 9 6-1 0-9z'],
+  PcTl:['Matita','Pencil','M3 21l1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20z M14 6l4 4 M4 16l4 4'],
+  SmTl:['Sfumino','Smudge Tool','M5 19l-2-6q0-3 3-2l3 3 6-11q2-2 3 1l-4 8 4-1q4 1 2 5l-4 5H8z']
+ };
+ const icon=Object.hasOwn(icons,b.abrTool)&&icons[b.abrTool];
+ if(!icon)return c;
+ const box=elx('div','abrThumb'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const path=document.createElementNS(svg.namespaceURI,'path');
+ path.setAttribute('d',icon[2]);svg.setAttribute('viewBox','0 0 24 24');svg.append(path);
+ box.title=icon[LANG==='it'?0:1];svg.setAttribute('role','img');svg.setAttribute('aria-label',box.title);
+ box.append(c,svg);return box;
+}
 function buildBrushes2(){window.__bs?.resetList();const root=$('#brushList');root.textContent='';const order=[];brushes.forEach(b=>{if(b.id==='sfumino')return;const g=grpOf(b);if(!order.includes(g))order.push(g);});
  order.forEach(gn=>{const box=elx('div','bgrp'),hd=elx('button','bgh'),list=elx('div','bgl');hd.type='button';hd.append(icon('i-caret'),elx('span','',gn));hd.setAttribute('aria-expanded',!shutG.has(gn));box.classList.toggle('shut',shutG.has(gn));
   hd.addEventListener('click',()=>{shutG.has(gn)?shutG.delete(gn):shutG.add(gn);try{localStorage.setItem('pan-bgroups',JSON.stringify([...shutG]));}catch(err){}buildBrushes2();});
   brushes.forEach((b,i)=>{if(b.id==='sfumino'||grpOf(b)!==gn)return;const el=elx('button','brush'),c=elx('canvas','bprev'),tx=elx('span'),kb=elx('kbd');el.type='button';el.id='brush_'+b.id;el.setAttribute('aria-pressed',b===paintB?'true':'false');bprevSize(c);
-   tx.append(elx('b','',b.name),elx('small','',b.note||''));kb.textContent=i<9?'⇧'+(i+1):'';kb.title=i<9?'Maiusc+'+(i+1):'';el.append(c,tx,kb);el.addEventListener('click',()=>selectBrush(i));el.addEventListener('dblclick',()=>{selectBrush(i);togglePop(true);});list.appendChild(el);bprev(c,b);});
+   const thumb=brushThumbnail(c,b);tx.append(elx('b','',b.name),elx('small','',thumb.title||b.note||''));kb.textContent=i<9?'⇧'+(i+1):'';kb.title=i<9?'Maiusc+'+(i+1):'';el.append(thumb,tx,kb);el.addEventListener('click',()=>selectBrush(i));el.addEventListener('dblclick',()=>{selectBrush(i);togglePop(true);});list.appendChild(el);bprev(c,b);});
   box.append(hd,list);root.appendChild(box);});}
 /* pannello delle opzioni: anteprima in alto, nome e gruppo, sezioni che si aprono e si chiudono */
 const popTop=elx('div','ptop'),nameIn=elx('input'),grpSel=elx('select'),tipBox=elx('div','tipgrid'),acts=elx('div','pacts');
@@ -5126,7 +5180,7 @@ let rotateCursor=localStorage.getItem('pan-rotate-cursor')==='on';
 // Solo per il cursore. La pittura calcola l’angolo di ogni impronta in placeOne.
 function cursorAngle(distance){
  if(!rotateCursor)return tipRotation(B,0);
- const extra=B.angleMode==='tilt'?penTilt:B.angleMode==='dir'?S?.dir:B.angleMode==='init'?S?.initDir:0;
+ const extra=B.angleMode==='pressure'&&S?.fp!=null?(studio.pressure(B,S.fp)-1)*Math.PI*2:B.angleMode==='tilt'?penTilt:B.angleMode==='dir'?S?.dir:B.angleMode==='init'?S?.initDir:0;
  return tipRotation(B,distance)+(extra||0);
 }
 rotateButton.onclick=()=>{
@@ -5794,14 +5848,14 @@ function selHideSet(v){selHide=!!v&&hasSel;const mi=document.getElementById('miS
  GROUPS.push(
   ['Dispersione',[['scatter','Dispersione',0,2,.01,pct],['count','Colpi per passo',1,8,1,v=>String(Math.round(v))],['countJit','Variazione dei colpi',0,1,.01,pct,b=>b.count>1],['falloff','Dissolvenza',0,1,.01,pct]]],
   ['Inizio del tratto',[['taperIn','Lunghezza',0,1,.01,pct],['taperSize','Assottiglia',0,1,.01,pct,b=>b.taperIn>0],['taperOp','Sfuma',0,1,.01,pct,b=>b.taperIn>0]]],
-  ['Rotondità',[['round','Rotondità',.1,1,.01,pct],['roundJit','Variazione',0,.9,.01,pct],['chips',[['flipX','Specchia a caso ↔'],['flipY','Specchia a caso ↕']],b=>!!b.tip]]],
+  ['Rotondità',[['round','Rotondità',.01,1,.01,pct],['roundJit','Variazione',0,.9,.01,pct],['chips',[['flipX','Specchia a caso ↔'],['flipY','Specchia a caso ↕']],b=>!!b.tip]]],
   ['Variazione casuale',[['sizeJit','Dimensione',0,1,.01,pct],['opJit','Opacità',0,1,.01,pct],['flowJit','Flusso',0,1,.01,pct]]],
   ['Velocità del tratto',[['spSize','Dimensione',-1,1,.01,spct],['spOp','Opacità',-1,1,.01,spct]]],
   ['Inclinazione della penna',[['tiltSize','Dimensione',0,1,.01,pct],['tiltOp','Opacità',0,1,.01,pct]]],
   ['Minimi con la pressione',[['minOp','Opacità minima',0,1,.01,pct,b=>b.pOpacity],['minFlow','Flusso minimo',0,1,.01,pct,b=>b.pFlow]]],
   ['Colore dell’intero tratto',[['hStroke','Tonalità',0,.3,.01,pct],['sStroke','Saturazione',0,.5,.01,pct],['vStroke','Luminosità',0,.5,.01,pct],['c2Stroke','Verso il secondario',0,1,.01,pct]]],
   ['Colore con la pressione',[['hPress','Tonalità',-1,1,.01,spct],['sPress','Saturazione',-1,1,.01,spct],['vPress','Luminosità',-1,1,.01,spct],['c2Press','Verso il secondario',0,1,.01,pct]]],
-  ['Mescolanza',[['mix',LANG==='it'?'Mescola colore':'Colour mix',0,.9,.01,pct,b=>b.id!=='sfumino'],['carry',LANG==='it'?'Trascina colore':'Colour drag',0,2,.01,pct,b=>b.mix>0&&!b.blur],['impasto',LANG==='it'?'Spessore Normal':'Normal thickness',0,1,.01,pct,b=>!b.mix]]]);
+  ['Mescolanza',[['mix',LANG==='it'?'Mescola colore':'Colour mix',0,1,.01,pct,b=>b.id!=='sfumino'],['carry',LANG==='it'?'Trascina colore':'Colour drag',0,2,.01,pct,b=>b.mix>0&&!b.blur],['impasto',LANG==='it'?'Spessore Normal':'Normal thickness',0,1,.01,pct,b=>!b.mix]]]);
  /* i pennelli salvati o importati prima di questa versione prendono i valori predefiniti delle opzioni nuove */
  refreshers.unshift(()=>{for(const k in DEF)if(B[k]===undefined)B[k]=DEF[k];});}
 /* ===== v70 (a): elenco dei pennelli — come mostrare l'anteprima e quanto grandi i tasti ===== */
@@ -6073,6 +6127,8 @@ function nextMini(){
   if(mini&&mini.w!==w){disposeSurface(mini);mini=null;}
   const g=mini||(mini=makeSurface(w,h));
   B={...b,size:b.size*scale,grainBase:b.grainBase*scale,texPx:(b.texPx||200)*scale};
+  // Sul fondo vuoto della miniatura mostriamo la forma dello strumento.
+  if(b.abrTool==='SmTl'||b.abrTool==='MixB')B.mix=0;
   const points=Array.from({length:65},(_,i)=>{
    const t=i/64;
    return {x:.15+.70*t,y:.5+.17*Math.sin(2*Math.PI*t),p:.2+.8*Math.pow(Math.sin(Math.PI*t),.55),tilt:25,angle:.38,time:i*4};
@@ -8311,7 +8367,7 @@ function grayCanvas(raw,w,h,fx,fy,pad,cap){const c=document.createElement('canva
 function smallCanvas(c,cap){const m=Math.max(c.width,c.height);if(m<=cap)return c;const k=cap/m,s=document.createElement('canvas');s.width=Math.max(1,Math.round(c.width*k));s.height=Math.max(1,Math.round(c.height*k));const g=s.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,0,0,s.width,s.height);return s;}
 function patFromRaw(p){const c=grayCanvas(p.raw,p.w,p.h,false,false,0,0),t=gl.createTexture();gl.bindTexture(T2,t);gl.texImage2D(T2,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,c);gl.generateMipmap(T2);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(T2,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(T2,gl.TEXTURE_WRAP_T,gl.REPEAT);
  return{tex:t,w:p.w,h:p.h,name:p.name||'',canvas:smallCanvas(c,256)};}
-const texOn=b=>!!(b&&b.tex&&b.texOn!==false&&pats&&pats[b.tex]&&!(b.mix>0)&&b.texDepth>0);
+const texOn=b=>!!(b&&b.tex&&b.texOn!==false&&pats&&pats[b.tex]&&b.texDepth>0);
 /* uniformi della trama per la proiezione */
 function patBind(q,o){const b=B,on=!!b.texEach===!!o.dab&&!o.raw&&!o.plain&&!(o.s0&&o.raw)&&texOn(b);gl.uniform1i(q.u.uPatOn,on?1:0);gl.activeTexture(gl.TEXTURE10);gl.bindTexture(T2,on?pats[b.tex].tex:whiteT);gl.uniform1i(q.u.uPat,10);if(!on)return;const p=pats[b.tex],tw=Math.max(4,(b.texPx||200)*dpr),th=tw*p.h/p.w;
  gl.uniform2f(q.u.uPatS,1/tw,1/th);gl.uniform1f(q.u.uPatL,Math.max(0,Math.log2(p.w/tw)));gl.uniform1i(q.u.uPatM,b.texMode||1);gl.uniform4f(q.u.uPatP,clamp(b.texDepth==null?1:b.texDepth,0,1),b.texInv?1:0,b.texBri||0,b.texCon||0);}
@@ -8319,11 +8375,11 @@ function patBind(q,o){const b=B,on=!!b.texEach===!!o.dab&&!o.raw&&!o.plain&&!(o.
 function parseABR(buf,fname){const d=new Uint8Array(buf),dv=new DataView(buf),chr=(o,n)=>{let t='';for(let i=0;i<n;i++)t+=String.fromCharCode(d[o+i]);return t;};
  if(d.length<16||dv.getUint16(0)<6)throw new Error('Questo .abr è in un formato vecchio: salvalo di nuovo da una versione recente di Photoshop.');
  const sub=dv.getUint16(2),blocks={};let o=4;while(o+12<=d.length&&chr(o,4)==='8BIM'){const ln=dv.getUint32(o+8);blocks[chr(o+4,4)]=[o+12,ln];o+=12+ln+((4-ln%4)%4);}
- if(!blocks.samp||!blocks.desc)throw new Error('Nel file non ho trovato pennelli.');
+ if(!blocks.desc)throw new Error('Nel file non ho trovato pennelli.');
  const unpack=(q,e,row)=>{let i=q,n=0;while(n<row.length&&i<e){const hd=d[i++];if(hd<128){for(let k=0;k<=hd&&n<row.length;k++)row[n++]=d[i++];}else if(hd>128){const v=d[i++];for(let k=0;k<257-hd&&n<row.length;k++)row[n++]=v;}}};
  /* un canale: larghezza, altezza, byte per valore, compressione, inizio dei dati -> un byte per punto */
  const plane=(q,w,h,bpp,comp)=>{const raw=new Uint8Array(w*h);if(comp===0){for(let i=0;i<w*h;i++)raw[i]=d[q+i*bpp];}else{const lens=[];for(let y=0;y<h;y++)lens.push(dv.getUint16(q+y*2));q+=2*h;const row=new Uint8Array(w*bpp);for(let y=0;y<h;y++){row.fill(0);unpack(q,q+lens[y],row);for(let x=0;x<w;x++)raw[y*w+x]=row[x*bpp];q+=lens[y];}}return raw;};
- const samples={};let p=blocks.samp[0];const end=p+blocks.samp[1];
+ blocks.samp??=[0,0];const samples={};let p=blocks.samp[0];const end=p+blocks.samp[1];
  while(p+4<=end){const ln=dv.getUint32(p),body=p+4,id=chr(body+1,d[body]);let q=body+(sub===1?47:301);const top=dv.getInt32(q),left=dv.getInt32(q+4),h=dv.getInt32(q+8)-top,w=dv.getInt32(q+12)-left;q+=16;const bpp=dv.getUint16(q)/8,comp=d[q+2];q+=3;
   if(w>0&&h>0&&w<=8192&&h<=8192&&(bpp===1||bpp===2))samples[id]={w,h,q,bpp,comp};p=body+ln+((4-ln%4)%4);}
  /* i motivi: si leggono solo quelli che un pennello usa */
@@ -8336,13 +8392,13 @@ function parseABR(buf,fname){const d=new Uint8Array(buf),dv=new DataView(buf),ch
  function desc(){ustr();const r={_class:key()},n=r32();for(let i=0;i<n;i++){const k=key();r[k]=item();}return r;}
  function item(){const t=chr(pos,4);pos+=4;if(t==='Objc'||t==='GlbO')return desc();if(t==='VlLs'){const n=r32(),a=[];for(let i=0;i<n;i++)a.push(item());return a;}
   if(t==='doub'){pos+=8;return dv.getFloat64(pos-8);}if(t==='UntF'){pos+=12;return dv.getFloat64(pos-8);}if(t==='TEXT')return ustr();if(t==='enum'){key();return key();}
-  if(t==='long'){pos+=4;return dv.getInt32(pos-4);}if(t==='comp'){pos+=8;return 0;}if(t==='bool')return d[pos++]!==0;if(t==='tdta'){pos+=r32();return null;}throw new Error('Nel file c’è un dato che non so leggere.');}
+  if(t==='long'){pos+=4;return dv.getInt32(pos-4);}if(t==='comp'){pos+=8;return 0;}if(t==='bool')return d[pos++]!==0;if(t==='tdta'){const len=r32();pos+=len;return null;}throw new Error('Nel file c’è un dato che non so leggere.');}
  r32();const root=desc(),out=[],usedT={},usedP={},patOut={},stamp=Date.now().toString(36),grp=(fname||'').replace(/\.abr$/i,'').trim().slice(0,40)||'Photoshop',stat={tex:0,dual:0,scatter:0,skip:0};
  const tipKey=t=>{if(!t||t._class!=='sampledBrush'||!samples[t.sampledData])return null;const k='abr_'+t.sampledData+(t.flipX?'_x':'')+(t.flipY?'_y':'');usedT[k]={id:t.sampledData,fx:!!t.flipX,fy:!!t.flipY};return k;},pc=(v,d0)=>(v==null?d0:v)/100;
- (root.Brsh||[]).forEach((pz,i)=>{const t=pz.Brsh||{},D0=Math.max(1,t.Dmtr||40),b={id:'abr'+stamp+i,name:(pz.Nm||t.Nm||'Pennello').trim()||'Pennello',note:'da Photoshop',group:grp,opacity:1,flow:1,size:clamp(Math.round(D0),2,600),spacing:clamp(pc(t.Spcn,25),.01,2),angle:((Math.round(t.Angl||0)%360)+360)%360,round:clamp(pc(t.Rndn,100),.1,1)};
+ (root.Brsh||[]).forEach((pz,i)=>{const t=pz.Brsh||{},D0=Math.max(1,t.Dmtr||40),b={id:'abr'+stamp+i,name:(pz.Nm||t.Nm||'Pennello').trim()||'Pennello',note:'da Photoshop',group:grp,opacity:1,flow:1,size:clamp(Math.round(D0),2,600),spacing:t.Intr===false ? .01 : clamp(pc(t.Spcn,25),.01,2),angle:((Math.round(t.Angl||0)%360)+360)%360,round:clamp(pc(t.Rndn,100),.01,1)};
   if(t._class==='sampledBrush'){const k=tipKey(t);if(!k){stat.skip++;return;}b.tip=k;}else if(t._class==='computedBrush'){b.tip=null;b.hard=clamp(pc(t.Hrdn,100),0,.99);}else{stat.skip++;return;}
   if(pz.useTipDynamics){const sz=pz.szVr||{},an=pz.angleDynamics||{},rn=pz.roundnessDynamics||{};if(sz.bVTy===2){b.pSize=true;b.minSize=clamp(pc(pz.minimumDiameter,0),0,1);}else if(sz.bVTy===3)b.tiltSize=.5;b.sizeJit=clamp(pc(sz.jitter,0),0,1);
-   b.angleMode=an.bVTy===6?'dir':an.bVTy===5?'init':an.bVTy===3?'tilt':'fixed';b.angleJit=clamp(pc(an.jitter,0)/2,0,.5);b.roundJit=clamp(pc(rn.jitter,0),0,.9);b.flipX=!!pz.flipX;b.flipY=!!pz.flipY;
+   b.angleMode=an.bVTy===2?'pressure':an.bVTy===6?'dir':an.bVTy===5?'init':an.bVTy===3?'tilt':'fixed';b.angleJit=clamp(pc(an.jitter,0)/2,0,.5);b.roundJit=clamp(pc(rn.jitter,0),0,.9);b.flipX=!!pz.flipX;b.flipY=!!pz.flipY;
    {const mr=clamp(1-pc(pz.minimumRoundness,25),0,.95);if(rn.bVTy===2)b.pRound=mr;else if(rn.bVTy===3)b.tiltRound=mr;}
    if(rn.bVTy===1&&rn.fStp>0){b.roundFade=rn.fStp*b.spacing;b.roundMin=clamp(pc(pz.minimumRoundness,25),0,1);}
    if(an.bVTy===1&&an.fStp>0)b.angleFade=an.fStp*b.spacing;
@@ -8350,15 +8406,49 @@ function parseABR(buf,fname){const d=new Uint8Array(buf),dv=new DataView(buf),ch
   if(pz.useScatter){b.scatter=clamp(pc((pz.scatterDynamics||{}).jitter,0)/2,0,5);b.scatterPerp=!pz.bothAxes;b.count=clamp(Math.round(pz.Cnt||1),1,16);b.countJit=clamp(pc((pz.countDynamics||{}).jitter,0),0,1);if((pz.scatterDynamics||{}).bVTy===2&&b.scatter>0)b.pScatter=true;if((pz.countDynamics||{}).bVTy===2&&b.count>1)b.pCount=true;b.tiltScatter=pz.scatterDynamics?.bVTy===3;b.tiltCount=pz.countDynamics?.bVTy===3;if(b.scatter>0||b.count>1)stat.scatter++;}
   if(pz.useTexture&&pz.Txtr&&patIdx[pz.Txtr.Idnt]){const id=pz.Txtr.Idnt,k='pat_'+id;if(!(k in patOut)){let pt=null;try{pt=patGray(patIdx[id]);}catch(err){}patOut[k]=pt;}const pt=patOut[k];
    if(pt){usedP[k]=1;Object.assign(b,{tex:k,texOn:true,texDepth:clamp(pc(pz.textureDepth,100),0,1),texInv:!!pz.InvT,texMode:TEXMODES[pz.textureBlendMode]||1,texBri:clamp((pz.textureBrightness||0)/150,-1,1),texCon:clamp((pz.textureContrast||0)/100,-.5,1),texPx:clamp(Math.round(pt.w0*pc(pz.textureScale,100)*b.size/D0),8,6000),texEach:!!pz.TxtC});stat.tex++;}}
-  const du=pz.dualBrush;if(du&&du.useDualBrush&&du.Brsh){const k=tipKey(du.Brsh);if(k){Object.assign(b,{dual:true,dualTip:k,dualAngle:du.Brsh.Angl||0,dualRound:clamp(pc(du.Brsh.Rndn,100),.08,1),dualMode:{Mltp:1,Drkn:2,linearBurn:3,Sbtr:3,hardMix:4,linearHeight:4,Hght:4,CBrn:5,Ovrl:6,CDdg:6}[du.BlnM]||1,dualScale:clamp((du.Brsh.Dmtr||D0)/D0,.2,5),dualSpacing:clamp(pc(du.Brsh.Spcn,25),.01,1.5),dualFlip:!!du.Flip,
+  const du=pz.dualBrush;if(du&&du.useDualBrush&&du.Brsh){const k=tipKey(du.Brsh);if(k){Object.assign(b,{dual:true,dualTip:k,dualAngle:du.Brsh.Angl||0,dualRound:clamp(pc(du.Brsh.Rndn,100),.08,1),dualMode:{Mltp:1,Drkn:2,linearBurn:3,Sbtr:3,hardMix:4,linearHeight:7,Hght:8,CBrn:5,Ovrl:6,CDdg:9}[du.BlnM]||1,dualScale:clamp((du.Brsh.Dmtr||D0)/D0,.2,5),dualSpacing:du.Brsh.Intr===false ? .01 : clamp(pc(du.Brsh.Spcn,25),.01,1.5),dualFlip:!!du.Flip,
     dualScatter:du.useScatter?clamp(pc((du.scatterDynamics||{}).jitter,0),0,5):0,dualBoth:!!du.bothAxes,dualCount:clamp(Math.round(du.Cnt||1),1,10)});stat.dual++;}}
   if(pz.usePaintDynamics){const op=pz.opVr||{},fl=pz.prVr||{};if(op.bVTy===2){b.pOpacity=true;b.minOp=clamp(pc(op.Mnm,0),0,1);}else if(op.bVTy===3)b.tiltOp=.5;if(fl.bVTy===2){b.pFlow=true;b.minFlow=clamp(pc(fl.Mnm,0),0,1);}b.opJit=clamp(pc(op.jitter,0),0,1);b.flowJit=clamp(pc(fl.jitter,0),0,1);
    if(fl.bVTy===3)b.tiltFlow=.5;
    if(fl.bVTy===2)b.minFlow=clamp(pc(fl.Mnm??pz.minimumFlow,0),0,1);if(op.bVTy===2)b.minOp=clamp(pc(op.Mnm??pz.minimumOpacity,0),0,1);if(op.bVTy===1&&op.fStp>0){b.opacityFade=op.fStp*b.spacing;b.minOp=clamp(pc(op.Mnm,0),0,1);}
    if(fl.bVTy===1&&fl.fStp>0){b.flowFade=fl.fStp*b.spacing;b.minFlow=clamp(pc(fl.Mnm,0),0,1);}}
   if(pz.useColorDynamics){
-   if(pz.clVr?.bVTy===2)b.c2Press=1-clamp(pc(pz.clVr.Mnm,0),0,1);
+   if(pz.clVr?.bVTy===2){b.abrForeground=true;b.c2Press=1-clamp(pc(pz.clVr.Mnm,0),0,1);}
    const h=clamp(pc(pz.H,0),0,1),s=clamp(pc(pz.Strt,0),0,1),v=clamp(pc(pz.Brgh,0),0,1),c2=clamp(pc((pz.clVr||{}).jitter,0),0,1);if(pz.colorDynamicsPerTip===false){b.hStroke=h;b.sStroke=s;b.vStroke=v;b.c2Stroke=c2;}else{b.hJit=h;b.sJit=s;b.vJit=v;b.c2Jit=c2;}}
+  // Le opzioni dello strumento sono separate dalla descrizione della punta.
+  const opt=pz.toolOptions||{},pctOpt=(v,def=100)=>clamp(pc(v,def),0,1);
+  b.abrVersion=4;b.abrIndex=i;
+  if(['MixB','PcTl','SmTl'].includes(opt._class))b.abrTool=opt._class;
+  // Una punta stretta può avere file di setole distanti tra loro. Limita il passo lungo la corsa.
+  const source=samples[t.sampledData];
+  if(source&&b.angleMode==='dir'&&source.w>2*source.h&&b.angle===0)
+   b.spacing=Math.min(b.spacing,Math.max(.01,source.h/source.w*.15));
+  if(source&&b.angleMode!=='dir'&&b.angleMode!=='init'){
+   const aspect=Math.min(source.w,source.h)/Math.max(source.w,source.h);
+   if(aspect<.12)b.spacing=Math.min(b.spacing,Math.max(.01,aspect*.25));
+  }
+  if(pz.useTipDynamics)b.abrMinSize=pctOpt(pz.minimumDiameter,0);
+  b.noise=!!pz.Nose;b.airbrush=!!pz.Rpt;
+  b.opacity=pctOpt(opt.Opct);b.flow=pctOpt(opt.flow??opt.Flw);
+  if(opt.smoothing&&opt.smoothingValue>0)b.stab=Math.min(.95,pctOpt(opt.smoothingValue));
+  if(opt.usePressureOverridesSize&&!b.pSize){b.pSize=true;b.minSize=0;}
+  if(opt.usePressureOverridesOpacity&&!b.pOpacity){b.pOpacity=true;b.minOp=0;}
+  if(opt._class==='PcTl'){
+   b.pencil=true;
+   // Matita con altezza lineare: la maschera secondaria separerebbe le impronte.
+   // Manteniamo punta e parametri per poterla riattivare nell'editor.
+   if(b.dual&&du.BlnM==='linearHeight'&&b.dualSpacing>1)b.dual=false;
+  }
+  if(opt._class==='SmTl'){
+   b.mix=1;b.flow=pctOpt(opt.Prs);b.carry=1;
+  }else if(opt._class==='MixB'){
+   // PAN campiona il colore già presente. A secco resta solo il colore caricato.
+   const wet=pctOpt(opt.wetness,0);
+   b.mix=wet>0?pctOpt(opt.mix,0):0;
+   b.carry=2*wet;
+   b.abrWet=wet;b.abrLoad=pctOpt(opt.dryness);
+   if(wet>0&&b.texMode===2)b.texDepth*=1-wet*.85;
+  }
   out.push(b);});
  const tp={};Object.keys(usedT).forEach(k=>{const u=usedT[k],s=samples[u.id],raw=plane(s.q,s.w,s.h,s.bpp,s.comp);tp[k]={w:s.w,h:s.h,raw,fx:u.fx,fy:u.fy};});
  const pp={};Object.keys(usedP).forEach(k=>{const q=patOut[k];pp[k]={w:q.w,h:q.h,raw:q.raw,name:q.name};});return{brushes:out,tips:tp,pats:pp,group:grp,stat};}
@@ -8367,7 +8457,17 @@ function addAbr(pack){Object.keys(pack.tips||{}).forEach(nm=>{if(tips[nm])return
  (pack.brushes||[]).forEach(b=>{if(!brushes.some(x=>x.id===b.id))brushes.push({...DEF,...b});});buildBrushes();}
 async function abrImport(e){const f=e.target.files[0];e.target.value='';if(!f||S)return;say('Leggo i pennelli…',0);await new Promise(r=>setTimeout(r,30));
  try{const pack=parseABR(await f.arrayBuffer(),f.name);if(!pack.brushes.length){say('Nel file non ho trovato pennelli che so usare.',6000);return;}
-  addAbr(pack);abrLib.brushes.push(...pack.brushes);abrLib.tips=Object.assign(abrLib.tips||{},pack.tips);abrLib.pats=Object.assign(abrLib.pats||{},pack.pats);selectBrush(brushes.findIndex(b=>b.id===pack.brushes[0].id));setTool('brush');
+  // Mantiene gli ID usati da preferiti e scorciatoie. Le copie personali sono in un'altra libreria.
+  const old=abrLib.brushes.filter(x=>x.group===pack.group),fresh=[];
+  for(const b of pack.brushes){
+   const j=old.findIndex(x=>x.name===b.name&&x.tip===b.tip&&(x.abrIndex==null||x.abrIndex===b.abrIndex));
+   if(j<0){fresh.push(b);continue;}
+   const prev=old.splice(j,1)[0],idx=brushes.findIndex(x=>x.id===prev.id);
+   b.id=prev.id;
+   abrLib.brushes[abrLib.brushes.indexOf(prev)]=b;
+   if(idx>=0)brushes[idx]={...DEF,...b};
+  }
+  addAbr(pack);abrLib.brushes.push(...fresh);abrLib.tips=Object.assign(abrLib.tips||{},pack.tips);abrLib.pats=Object.assign(abrLib.pats||{},pack.pats);selectBrush(brushes.findIndex(b=>b.id===pack.brushes[0].id));setTool('brush');
   const n=pack.brushes.length,st=pack.stat;say(LANG==='it'?'Importati '+n+' pennelli nel gruppo «'+pack.group+'»: '+st.tex+' con trama, '+st.dual+' con grana, '+st.scatter+' con dispersione.'+(st.skip?' '+st.skip+' non li so leggere.':''):'Imported '+n+' brushes into the group “'+pack.group+'”: '+st.tex+' with texture, '+st.dual+' with grain, '+st.scatter+' with scatter.'+(st.skip?' '+st.skip+' could not be read.':''),9000);
   try{await idbSet('pennelli',abrLib);}catch(err){say('Pennelli importati, ma non sono riuscito a tenerli per la prossima apertura: sono troppi per lo spazio che il sistema concede.',9000);}}catch(err){console.error(err);say(err.message||'Non riesco a leggere questo file .abr.',7000);}}
 /* togliere i pennelli importati: punte e trame che un pennello rimasto usa ancora restano, le altre vengono liberate */
@@ -8408,7 +8508,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('La rotazione attorno all’ultimo tratto è attiva per impostazione predefinita. Puoi disattivarla dal menu Vista. PAN conserva le scelte già salvate.','Rotate around the last stroke is on by default. Turn it off in View. PAN keeps your saved preference.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Pennelli ABR migliorati, icone degli strumenti e salvataggio prima degli aggiornamenti. Reimporta i file ABR per aggiornare i preset.','Improved ABR brushes, tool icons and saving before updates. Reimport ABR files to refresh presets.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -8419,36 +8519,51 @@ async function openUpdates(){
   }
   api.body.append(msg,note);
   let available=false;
-  const local=api.btn(tr('Da file…','From file…'),async()=>{
-   if(!canReload())return;
-   local.disabled=action.disabled=true;
-   try{await window.labApp.installFile();}finally{local.disabled=action.disabled=false;}
-  });
+  const nativeRestart=typeof window.labApp.restartUpdate==='function';
   const checkLabel=tr('Cerca aggiornamenti','Check for updates');
-  const action=api.btn(checkLabel,async()=>{
-   if(available&&!canReload())return;
+  const local=api.btn(tr('Da file…','From file…'),async()=>{
+   if(!await prepare())return;
+   try{await window.labApp.installFile();}finally{lock(false);}
+  });
+  const later=api.btn(tr('Più tardi','Later'),null);
+  const action=api.btn(checkLabel,run,true);
+  function lock(value){
+   api.locked=value;
+   for(const el of [action,local,later,api.head.querySelector('button')])el.disabled=value;
+   msg.classList.toggle('pending',value);
+  }
+  async function prepare(){
+   if(S||fileBusy||autoBusy){msg.textContent=tr('Salvataggio o tratto in corso. Riprova tra poco.','Saving or painting in progress. Try again shortly.');return false;}
+   lock(true);
+   if(!fileDirty)return true;
+   msg.textContent=tr('Salvo il progetto…','Saving project…');
+   let saved=false;
+   try{saved=projHandle?await fileSave(false):canPick()&&await fileSaveAs()==='ok';}
+   catch{saved=false;}
+   if(saved&&!fileDirty&&!S&&!fileBusy)return true;
+   msg.textContent=tr('Salvataggio annullato o non riuscito. Il progetto resta aperto.','Save cancelled or failed. The project is still open.');
+   lock(false);return false;
+  }
+  async function run(){
    const installing=available;
-   local.disabled=action.disabled=true;msg.classList.add('pending');note.textContent='';
+   if(installing&&!await prepare())return;
+   if(installing&&!api.body.isConnected)return;
+   if(installing)lock(true);
+   else{local.disabled=action.disabled=true;msg.classList.add('pending');}
+   note.textContent='';
    msg.textContent=installing?tr('Verifica del pacchetto…','Verifying package…'):tr('Controllo in corso…','Checking…');
    let result;
-   try{result=await (installing?window.labApp.applyUpdate():window.labApp.check());}
+   try{result=await (installing?(nativeRestart?window.labApp.restartUpdate():window.labApp.applyUpdate()):window.labApp.check());}
    catch{result={state:'offline'};}
-   finally{msg.classList.remove('pending');local.disabled=action.disabled=false;}
+   if(result.state!=='installed')lock(false);
    available=result.state==='available';
-   action.textContent=available?tr('Installa e ricarica','Install and reload'):checkLabel;
-   msg.textContent=available?tr('Disponibile la versione ','Version available ')+result.version:status[result.state]||status.invalid;
+   action.textContent=available?(nativeRestart?tr('Salva, installa e riavvia','Save, install and restart'):tr('Salva, installa e ricarica','Save, install and reload')):checkLabel;
+   msg.textContent=available?tr('Vuoi installare PAN Studio v','Install PAN Studio v')+result.version+'?':status[result.state]||status.invalid;
    note.textContent=result.note||'';
-  },true);
-  function canReload(){
-   if(!fileDirty)return true;
-   msg.textContent=tr('Salva il progetto prima di aggiornare. L’installazione ricarica PAN.','Save your project before updating. Installation reloads PAN.');
-   if(!api.footer.querySelector('.saveFirst')){
-    const save=api.btn(tr('Salva progetto…','Save project…'),()=>{api.close();$('#saveBtn').click();});
-    save.classList.add('saveFirst');api.footer.prepend(save);
-   }
-   return false;
+   if(available)later.focus();
   }
- },{id:'updatesPanel',w:472});
+  run();
+ },{id:'updatesPanel',w:550});
 }
 
 /*MIT License
@@ -11221,7 +11336,7 @@ function initBridge(){
    finally{busy=false;}
  }
  setInterval(()=>menu(false),1200);
- if(!window.labApp.mac)return;
+ if(!window.labApp.mac && !window.labApp.tablet)return;
  const strip=elx('div','padStrip isl');strip.hidden=true;document.body.appendChild(strip);
  // Una preferenza per schermo, così la rotella sul Mac mantiene lo zoom.
  const displayKey=()=>{const s=window.screen;return 'pan-ipad-nav-'+[s.availLeft,s.availTop,s.width,s.height].join('_')};
@@ -11280,10 +11395,11 @@ function initBridge(){
        const select=elx('select');for(const net of nets)select.add(new Option(net.name+' · '+net.address,net.address));
        select.onchange=()=>address=select.value;d.body.append(select);
      }
-     if(!wifiOn&&!address)d.body.append(elx('p','hint',text('Collega il Mac a una rete privata IPv4.','Connect your Mac to a private IPv4 network.')));
+     if(!wifiOn&&!address)d.body.append(elx('p','hint',text('Collega il computer a una rete privata IPv4.','Connect your computer to a private IPv4 network.')));
      const button=action('wifiBtn',wifiOn?text('Scollega iPad','Disconnect iPad'):text('Mostra codice QR','Show QR code'),d.body,()=>d.close(wifiOn?'stop':'wifi'));
      button.disabled=!wifiOn&&!address;button.classList.add('primary');
-     d.body.append(elx('h3','','Sidecar · Apple Pencil'),elx('p','hint',text('Estendi lo schermo del Mac per disegnare sull’iPad o spostare la finestra dei comandi.','Extend the Mac display to draw on iPad or move the keypad window.')));
+     if(window.labApp.mac)d.body.append(elx('h3','','Sidecar · Apple Pencil'),elx('p','hint',text('Estendi lo schermo del Mac per disegnare sull’iPad o spostare la finestra dei comandi.','Extend the Mac display to draw on iPad or move the keypad window.')));
+     else d.body.append(elx('h3','',text('Comandi e navigazione','Controls and navigation')));
      const label=elx('label','chk'),cb=elx('input');
      cb.id='ipadNavigation';cb.type='checkbox';cb.checked=!!ipadGesture;
      label.append(cb,elx('span','',text('Navigazione iPad su questo schermo','iPad navigation on this display')));
@@ -11299,7 +11415,7 @@ function initBridge(){
   }catch(e){warn(e);}
  });
  setInterval(async()=>{if(wifiOn)indicator(await api.wireless('status'));},2500);
- ipad.title='Wi-Fi · Sidecar';
+ ipad.title=window.labApp.mac?'Wi-Fi · Sidecar':'Wi-Fi · iPad';
  const buttons={},gestureBar=elx('div','padStrip isl'),gestureButtons={};
  gestureBar.id='ipadGestures';gestureBar.hidden=true;document.body.append(gestureBar);
  for(const [k,label] of [['orbit',text('Ruota','Orbit')],['pan',text('Sposta','Pan')]]){

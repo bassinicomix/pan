@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 114,
+ "version": 117,
  "file": "index.html",
- "sha256": "19a6383d4c3cd1ae0be3b7a909e546a1e42925b0c0400a2aea2083e8bc2e3d89",
- "note": "La rotazione attorno all’ultimo tratto è attiva per impostazione predefinita. Puoi disattivarla dal menu Vista. PAN conserva le scelte già salvate."
+ "sha256": "5f59b74554b449ec0e722aaaeac80f3cd136e43fff30cef0fc94911879dacd34",
+ "note": "Pennelli ABR migliorati, strumenti riconoscibili dalle miniature e salvataggio prima degli aggiornamenti. Reimporta i file ABR per aggiornare i preset. Il riavvio completo richiede PAN Studio per Windows 1.0.1."
 }
