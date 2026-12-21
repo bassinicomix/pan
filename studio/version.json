@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 130,
+ "version": 131,
  "file": "index.html",
- "sha256": "c7abca7a4071d5f14a11b497803fc89111d45d5058972410c0614b388d410b3f",
- "note": "Filtro globale con cinque tipi di rumore, scala, contrasto e seme salvati nei preset."
+ "sha256": "3d2eb9b631319dc0a88e75cfb2700e5230c6c58f82522569c254ae86f1fced91",
+ "note": "Nuovo progetto con texture per materiale. Bridge selettivo e invio delle sole modifiche con la nuova app 1.0.7."
 }
