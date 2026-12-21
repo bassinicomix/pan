@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 108,
+ "version": 109,
  "file": "index.html",
- "sha256": "6e154d75ac1afa68f7967ad49e85303b155ebe4790d09b36fd02e25ef75ec9c0",
- "note": "Trasparenze sovrapposte in 3D e nelle anteprime. PAN ordina fino a otto superfici per pixel, anche quando i piani si incrociano."
+ "sha256": "6dd308891b526a667edc31d737428e241226efcbac54354eac913496fd3b689f",
+ "note": "Lazo poligonale con vertici a clic e tratti a mano libera. Il secchiello ora riempie un modello intero o tutti quelli visibili e sbloccati."
 }
