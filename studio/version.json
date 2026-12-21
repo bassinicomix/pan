@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 128,
+ "version": 129,
  "file": "index.html",
- "sha256": "201e7298affbcf715c94baafffbd09ce8fa5f5ee6cbed0b0588f7caccc6defb6",
- "note": "Il contagocce segue la mappa visualizzata in Compose. Per il nuovo controllo aggiornamenti basato sul commit GitHub installa PAN Studio 1.0.6."
+ "sha256": "f37ed08cfb1d26091cbb0dabb1b33f1d2a8f67eebfef4493524a21e1ad961814",
+ "note": "Pittura isolata per Normali, Offset e canali Specular, Roughness e Tint. Cerotto migliorato su bordi e trame. Maps → Bake → Normals → PAN final include il rilievo dipinto."
 }
