@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 123,
+ "version": 124,
  "file": "index.html",
- "sha256": "f9de12d5561793484998ca5a3ca02ba64f8ec87f2df11fca64861741a182dda0",
- "note": "Bridge invia a Blender il materiale con quattro mappe oppure una nuova mesh con le texture. Per i nuovi comandi serve il pacchetto completo PAN Studio 1.0.3."
+ "sha256": "7cb335bce66149a604b117c5fd7f383464f4061e2d834e14255e107690c67524",
+ "note": "Bridge aggiorna in Blender lo stesso oggetto esportato da PAN. Scegli mesh e texture oppure solo texture. Richiede PAN Studio 1.0.4 e il componente incluso."
 }
