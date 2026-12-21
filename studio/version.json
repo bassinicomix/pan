@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 127,
+ "version": 128,
  "file": "index.html",
- "sha256": "2e7fc62cb7587b362ae31ad3621687e6597ac31f64621a73f9d9f139ac93efe1",
- "note": "Ridimensionamento più fluido del pennello e Cerotto in scala di grigi su Offset, Specular, Roughness e Tint in Compose."
+ "sha256": "201e7298affbcf715c94baafffbd09ce8fa5f5ee6cbed0b0588f7caccc6defb6",
+ "note": "Il contagocce segue la mappa visualizzata in Compose. Per il nuovo controllo aggiornamenti basato sul commit GitHub installa PAN Studio 1.0.6."
 }

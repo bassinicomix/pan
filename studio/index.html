@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="127">
+<meta name="lab-version" content="128">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -3843,7 +3843,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  const envOn=cmOn&&!flatUV&&!toTex&&Object.hasOwn(studioLooks,CM.bl?.profile);
  environmentUniforms(q.u,envOn);bind(0,comp[cIdx],q.u.uLayer);bind(1,sel.tex,q.u.uSel);gl.uniform1i(q.u.uHasSel,hasSel&&!mini&&!toTex&&!selHide?1:0);
  const vm0=toTex?2:cmOn?(flatUV?2:1):nbOn?(normalStyle==='map'||flatUV?3:1):displayMode===1&&flatUV?2:displayMode,vm=vm0===4||vm0===10?1:vm0,bm=mini?.sampleMap|| (vm>4?bakeMap[MAP_KEYS[vm-5]]:null),nmT=nbOn?(cmOn&&CM.tx&&!CM.tx.n?null:NB.tex):nmapT;bind(2,nmT||whiteT,q.u.uNm);bind(3,bm?bm.tex:whiteT,q.u.uMap);gl.uniform1i(q.u.uView,vm>4&&!bm?2:vm);gl.uniform1i(q.u.uHasNm,nmT?1:0);
- {const cm=(cmOn||axV)&&CM.a?CM:null;gl.uniform1i(q.u.uCm,cm?(axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
+ {const cm=(cmOn||axV)&&CM.a?CM:null;gl.uniform1i(q.u.uCm,cm?(axV==='visible'?cmShowN():axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV&&axV!=='visible'?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
  {const o=scene.other,on=!!(o&&o.tex);bind(4,on?o.tex:whiteT,q.u.uOther);gl.uniform1i(q.u.uOtherOn,on?(uvPos(o.set)>uvPos(scene.uvPaint)?2:1):0);gl.uniform1i(q.u.uOtherPm,on&&o.snap?1:0);gl.uniform1f(q.u.uRep,on?o.rep:1);gl.uniform3fv(q.u.uBase,BASE_COL);}
  {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const D=(NB.light.d2||1.6)*bb.r;gl.uniform3f(q.u.uP2,bb.c[0]+L2[0]*D,bb.c[1]+L2[1]*D,bb.c[2]+L2[2]*D);gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);gl.uniform3fv(q.u.uEyeF,eye);if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,envOn?l.k:1.2);{const k1=typeof l.k==='number'?l.k:1;if(envOn)gl.uniform3fv(q.u.uLc,c1.map(c=>(c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4))*k1));
@@ -3856,7 +3856,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  if(!toTex){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
  drawMesh(q,mini?.vao,mini?.state);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
 }
-function drawScene0(toTex,blm){if(NB&&NB.show&&!toTex&&!noModel)nbTick();const nbOn=!!(NB&&NB.show&&NB.tex&&!toTex),cmOn=!!(nbOn&&CM&&CM.on),axV=toTex&&CM&&CM.on&&ax&&mesh&&!noModel?(lyMode()?.iso||layers[active]?.ax||''):'';if(cmOn||axV)cmTick();updateVP();if(nbOn)nbOppSync();shdDummy();const shM=nbOn&&!uvMode&&!noModel&&NB.light.sh?shadowPass(nbLight()):null;axesTick();gl.bindFramebuffer(F,toTex?scfbo:(blm&&BLM?BLM.ms:null));gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(STAGE[0],STAGE[1],STAGE[2],toTex?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!toTex)bgDraw();if(noModel){gl.disable(gl.DEPTH_TEST);return;}
+function drawScene0(toTex,blm,sampleVisible=false){if(NB&&NB.show&&!toTex&&!noModel)nbTick();const nbOn=!!(NB&&NB.show&&NB.tex&&!toTex),cmOn=!!(nbOn&&CM&&CM.on),axV=toTex&&CM&&CM.on&&ax&&mesh&&!noModel?(sampleVisible&&CM.show!=='all'?'visible':lyMode()?.iso||layers[active]?.ax||''):'';if(cmOn||axV)cmTick();updateVP();if(nbOn)nbOppSync();shdDummy();const shM=nbOn&&!uvMode&&!noModel&&NB.light.sh?shadowPass(nbLight()):null;axesTick();gl.bindFramebuffer(F,toTex?scfbo:(blm&&BLM?BLM.ms:null));gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(STAGE[0],STAGE[1],STAGE[2],toTex?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!toTex)bgDraw();if(noModel){gl.disable(gl.DEPTH_TEST);return;}
  drawModel(toTex,nbOn,cmOn,axV,shM,null,toTex?scfbo:(blm&&BLM?BLM.ms:null));
  if(wire&&!toTex&&wireOn()){const w=P.line;if(!uvMode){gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);}gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.useProgram(w.p);bind(7,stateT,w.u.uState);gl.uniformMatrix4fv(w.u.uVP,false,VP);gl.uniform1f(w.u.uBias,uvMode?0:.0006);
   {const wc=wireCol();gl.uniform4f(w.u.uCol,wc[0],wc[1],wc[2],wc[3]);}gl.bindVertexArray(wire.vao);gl.drawArrays(gl.LINES,0,wire.n);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);}}
@@ -3871,7 +3871,7 @@ function hit(m){if(noModel)return false;if(depthDirty)renderDepth();const px=new
 var pickOld=null,pickP=0,pickOn=false;
 function pickMove(m){if(!pickOn)return;pickRing.style.transform='translate('+(m.x-23)+'px,'+(m.y-23)+'px)';}
 function pickEnd(){if(!pickOn)return;pickOn=false;pickOld=null;pickRing.hidden=true;}
-function pick(m){if(!hit(m))return;if(!pickOn){pickOn=true;pickOld=toHex(rgb);pickRing.hidden=false;}drawScene(true);const px=new Uint8Array(4);gl.bindFramebuffer(F,scfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);if(!px[3])return;setRGB([px[0]/255,px[1]/255,px[2]/255]);{const c=toHex([px[0]/255,px[1]/255,px[2]/255]);pickRing.style.borderColor=c;pickRing.style.borderBottomColor=pickOld||c;pickMove(m);}}
+function pick(m){if(!hit(m))return;if(!pickOn){pickOn=true;pickOld=toHex(rgb);pickRing.hidden=false;}drawScene0(true,false,true);const px=new Uint8Array(4);gl.bindFramebuffer(F,scfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);if(!px[3])return;setRGB([px[0]/255,px[1]/255,px[2]/255]);{const c=toHex([px[0]/255,px[1]/255,px[2]/255]);pickRing.style.borderColor=c;pickRing.style.borderBottomColor=pickOld||c;pickMove(m);}}
 
 /* ---------- input ---------- */
 let hoverM=null,vHeld=false;
@@ -9116,7 +9116,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Ridimensionamento più fluido del pennello. In Compose isola Offset, Specular, Roughness o Tint e usa il Cerotto in scala di grigi.','Smoother brush resizing. In Compose, isolate Offset, Specular, Roughness or Tint to use Healing in grayscale.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Il contagocce segue la mappa isolata in Compose. Con l’app completa 1.0.6 il controllo aggiornamenti usa il commit di GitHub per evitare risposte obsolete.','The eyedropper follows the isolated Compose map. The full 1.0.6 app checks the GitHub commit to avoid outdated update results.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
