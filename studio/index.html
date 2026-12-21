@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="118">
+<meta name="lab-version" content="119">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -8761,7 +8761,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Personalizza i movimenti, la rotella e i tasti in Aiuto → Scorciatoie. Il pulsante + dei pennelli permette anche di importare file ABR.','Customize navigation, wheel and keyboard bindings in Help → Shortcuts. The brush + button also imports ABR files.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Bridge verifica Blender e installa il componente incluso nell’app completa 1.0.2. Scorciatoie personalizzabili e importazione ABR dal pulsante +.','Bridge checks Blender and installs the add-on bundled in the full app 1.0.2. Custom shortcuts and ABR import from the + button.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -11578,7 +11578,33 @@ function initBridge(){
        return;
      }
      const v=await dlg('Blender ↔ PAN',d=>{
-       d.body.append(elx('p','',scene.bridge?scene.bridge.name+' · '+scene.bridge.uv:text('In Blender seleziona la mesh, poi N → PAN → Invia a PAN.','In Blender select a mesh, then N → PAN → Invia a PAN.')));
+       const state=elx('p','hint');state.id='bridgeBlenderStatus';state.setAttribute('role','status');
+       d.body.append(state);
+       if(api.blender){
+        const choose=action('bridgeLocate',text('Scegli Blender…','Choose Blender…'),d.body,()=>check(true));
+        async function check(pick){
+         const old=state.textContent;
+         state.textContent=text('Controllo Blender e il componente PAN Studio…','Checking Blender and the PAN Studio add-on…');
+         choose.disabled=true;
+         let result;
+         try{result=await api.blender(pick);}catch{result={state:'error'};}
+         choose.disabled=false;
+         const msg={
+          ready:text('Componente PAN Studio attivo.','PAN Studio add-on enabled.'),
+          installed:text('Componente PAN Studio installato e attivato.','PAN Studio add-on installed and enabled.'),
+          enabled:text('Componente PAN Studio attivato.','PAN Studio add-on enabled.'),
+          missing:text('Blender non trovato. Scegli la tua installazione di Blender 4.2 o successivo.','Blender not found. Choose Blender 4.2 or newer.'),
+          unsupported:text('Occorre Blender 4.2 o successivo.','Blender 4.2 or later is required.'),
+          external:text('È già presente una copia diversa del componente. L’ho lasciata intatta. Verifica che sia attiva nelle preferenze di Blender.','A different add-on copy was found and preserved. Check its status in Blender preferences.'),
+          invalid:text('Scegli l’applicazione Blender.','Choose the Blender application.'),
+          error:text('Controllo non riuscito. Verifica i permessi di Blender o scegli un’altra installazione.','Check failed. Verify Blender permissions or choose another installation.')
+         };
+         const restart=['installed','enabled'].includes(result.state)?text(' Se Blender è aperto, salvalo e riaprilo.',' If Blender is running, save your work and reopen it.'):'';
+         state.textContent=result.state==='cancel'?old:(result.version?'Blender '+result.version+' · ':'')+(msg[result.state]||msg.error)+restart;
+        }
+        check(false);
+       }else state.textContent=text('Per installare il componente da Bridge serve l’app completa PAN Studio 1.0.2 o successiva. I collegamenti esistenti restano utilizzabili.','Automatic installation requires the full PAN Studio app 1.0.2 or newer. Existing connections still work.');
+       d.body.append(elx('p','',scene.bridge?scene.bridge.name+' · '+scene.bridge.uv:text('In Blender seleziona la mesh, poi N → PAN Studio → Invia a PAN.','In Blender select a mesh, then N → PAN Studio → Invia a PAN.')));
        if(m)d.btn(text('Ricevi · ','Receive · ')+m.name,'in').id='bridgeReceive';
        if(scene.bridge&&!noModel)d.btn(text('Invia colore a Blender','Send colour to Blender'),'out',true).id='bridgeSend';
        else if(!m)d.btn('OK',null,true);

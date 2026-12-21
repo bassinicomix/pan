@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 118,
+ "version": 119,
  "file": "index.html",
- "sha256": "63e8d3aeb4ab513f404766d383880909e4ffae1b81677729dce2f00d939e340c",
- "note": "Scorciatoie con ricerca, tasti e gesti personalizzabili per zoom, rotazione, spostamento e dimensione del pennello. Configura rotella, assi e sensibilità in Aiuto → Scorciatoie. Dal pulsante + puoi creare un pennello o importare un file ABR."
+ "sha256": "8bbd4e011deeb61cd07dda9b09f00291c1d0a9adc4c3f2f05ce197042a155c7c",
+ "note": "Bridge rileva Blender e installa il componente PAN Studio se manca. Per l’installazione automatica occorre l’app completa 1.0.2. Sono inclusi i nuovi comandi della viewport e l’importazione ABR dal pulsante +."
 }
