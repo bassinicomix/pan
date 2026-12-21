@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 111,
+ "version": 112,
  "file": "index.html",
- "sha256": "92cb1c7f70c60727fe5972f9a91de356576306ede81f31789567dea59f133145",
- "note": "Navigazione iPad facoltativa su Sidecar. Scegli Ruota o Sposta per lo scorrimento, pizzica per lo zoom e continua a dipingere con Apple Pencil."
+ "sha256": "bd8786c5f58ea9736c3ca2eb172c1a485d275d92c99d6941ba4fb228015fbca2",
+ "note": "Il cursore mantiene l’angolo di base del pennello. Per farlo ruotare di nuovo, attiva Pittura → Ruota il cursore del pennello. Il tratto resta invariato."
 }

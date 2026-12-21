@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="111">
+<meta name="lab-version" content="112">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -313,6 +313,7 @@ body:has(.dlgw) #restore{display:none}
         <button class="mi" type="button" id="filmMenu">Time-lapse…</button>
         <hr>
         <button class="mi" type="button" id="projectCursor" role="menuitemcheckbox"></button>
+        <button class="mi" type="button" id="rotateCursor" role="menuitemcheckbox"></button>
         <button class="mi" type="button" id="penSpeed" role="menuitemcheckbox"></button>
         <button class="mi" type="button" data-chk="#optB3">Pennello sulla superficie (3D)</button>
         <button class="mi" type="button" data-chk="#optWrap">Avvolge spigoli, bordi e rilievi</button>
@@ -3731,7 +3732,7 @@ function moveRing(m){if(wantsPreview()||previewDrawn)dirty=true;pickMove(m);if(t
  if(ringLast){const dx=m.x-ringLast.x,dy=m.y-ringLast.y;if(dx*dx+dy*dy>16)ringLast=m;}else ringLast=m;
  const cur=tool!=='particles'&&B.tip?tipCursor(B.tip):'';if(cur!==ringTip){ringTip=cur;ring.style.backgroundImage=cur?'url('+cur+')':'none';ring.classList.toggle('tip',!!cur);}
  const dist=(S?.len||0)/(dpr*B.size);const rd=tool==='particles'?1:tipRound(B,pc,0,dist);
- const a=cur||rd<1?-tipRotation(B,dist)-(B.angleMode==='tilt'?penTilt:B.angleMode==='dir'&&S?S.dir:B.angleMode==='init'&&S?S.initDir:0):0;
+ const a=cur||rd<1?-cursorAngle(dist):0;
  ring.classList.toggle('busy',mode==='paint');ring.style.transform='translate('+(m.x-d/2)+'px,'+(m.y-d/2)+'px) rotate('+a.toFixed(3)+'rad) scaleY('+rd.toFixed(3)+')';}
 canvas.addEventListener('pointerdown',e=>{if(S?.kind==='polygon')return;if(NAVS&&NAVS.cs){camSnap();if(depthDirty)renderDepth();}lastPT=e.pointerType;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){ }if(polygonLasso.down(e))return;if(kdrag&&!kWant(e))kEnd();if((rdrag||kdrag)&&mode){hud(e,true);return;}if(e.button===0&&e.pointerType!=='touch'&&kWant(e)){kdrag=true;kset(kWant(e),e);hud(e,true);return;}readTilt(e);const m=pos(e);hoverM=m;hud(e,true);moveRing(m);
  cam.ry=cam.yaw;cam.rp=cam.pitch;
@@ -5105,8 +5106,23 @@ function surfaceClick(m,op){
 
 // Disegno dopo la cattura del time-lapse. La profondità esclude le superfici nascoste.
 let showTip=localStorage.getItem('pan-tip-preview')==='on',lastFace=null;
-const previewButton=$('#projectCursor');
+const previewButton=$('#projectCursor'),rotateButton=$('#rotateCursor');
+let rotateCursor=localStorage.getItem('pan-rotate-cursor')==='on';
+// Solo per il cursore. La pittura calcola l’angolo di ogni impronta in placeOne.
+function cursorAngle(distance){
+ if(!rotateCursor)return tipRotation(B,0);
+ const extra=B.angleMode==='tilt'?penTilt:B.angleMode==='dir'?S?.dir:B.angleMode==='init'?S?.initDir:0;
+ return tipRotation(B,distance)+(extra||0);
+}
+rotateButton.onclick=()=>{
+ rotateCursor=!rotateCursor;
+ try{localStorage.setItem('pan-rotate-cursor',rotateCursor?'on':'off')}catch{}
+ labelPreview();closeMenus();dirty=true;
+ if(hoverM)moveRing(hoverM);
+};
 function labelPreview(){
+ rotateButton.textContent=LANG==='it'?'Ruota il cursore del pennello':'Rotate brush cursor';
+ rotateButton.setAttribute('aria-checked',String(rotateCursor));rotateButton.classList.toggle('on',rotateCursor);
  previewButton.textContent=LANG==='it'?'Anteprima punta sulla superficie':'Surface tip preview';
  previewButton.setAttribute('aria-checked',String(showTip));previewButton.classList.toggle('on',showTip);
 }
@@ -5181,7 +5197,7 @@ function surfacePreview(){
   gl.uniform4fv(u.center,c,0,4);gl.uniform4f(u.normal,n[0],n[1],n[2],is3()?n[3]*size/depthBatch[2]:1e6);
   gl.uniform3fv(u.tx,x,0,3);gl.uniform3fv(u.ty,y,0,3);gl.uniform2f(u.mouse,m.gx,m.gy);
   gl.uniform1f(u.diam,size);gl.uniform1i(u.tangent,local?1:0);gl.uniform1i(u.custom,tip?1:0);
-  gl.uniform2fv(u.scale,tip?.sc||[1,1]);gl.uniform1f(u.angle,tipRotation(B,0)+(B.angleMode==='tilt'?penTilt:0));
+  gl.uniform2fv(u.scale,tip?.sc||[1,1]);gl.uniform1f(u.angle,cursorAngle(0));
   gl.uniform1f(u.roundness,tipRound(B,1,0,0));gl.drawArrays(gl.TRIANGLES,0,mesh.n);
   ring.hidden=true;
  }
@@ -8079,6 +8095,7 @@ const GUIDE=[
  ['Trascina il titolo per unire o separare la scheda. Ridimensionala dai bordi della finestra flottante. **Vista → Pannelli** permette di riposizionarla. Vedi [[panels]].','Drag the title to dock or detach the tab. Drag the edges of a floating window to resize. Reposition it in **View → Panels**. See [[panels]].']);
  topic('feel','Dimensione, penna e mescolanza','Size, pen and mixing','zoom miscela mix sfumino stabilizzazione punta proiezione secco pigmento smudge pressure',{menu:'[data-click="#brushOpt"]'},
  ['In **Opzioni del pennello → Tratto**, attiva **Dimensione sul modello** alla distanza di lavoro che preferisci. Avvicinati e la punta cresce sullo schermo. Disattiva per tornare ai pixel dello schermo. In vista UV la misura resta in pixel.','Under **Brush options → Stroke**, enable **Size on model** at your preferred zoom. Zooming in enlarges the tip on screen. Switch it off for screen pixels. UV view always uses pixels.'],
+ ['**Pittura → Ruota il cursore del pennello** è disattivato all’inizio. Il cursore mantiene l’angolo di base della punta. Attiva la voce per vedere il cursore seguire anche le variazioni di angolo del pennello. La scelta si conserva tra le sessioni e non modifica il tratto.','**Paint → Rotate brush cursor** is off by default. The cursor keeps the tip’s base angle. Enable this to show changes in brush angle. PAN remembers your choice between sessions. Painted strokes are unaffected.'],
  ['**Pittura → Anteprima punta sulla superficie** mostra in azzurro la forma prima del tratto. Per seguirne l’inclinazione attiva il pennello 3D e disattiva Avvolge. La grana, la dispersione casuale e la pressione cambiano il segno finale.','**Painting → Surface tip preview** shows the tip in blue before painting. To follow the slope enable the 3D brush and disable Wrap. Grain, random scatter and pressure affect the final mark.'],
  ['**Stabilizzazione** attenua le oscillazioni. Con **Pittura → Risposta adattiva della penna**, alza **Adattività** per seguire più da vicino i gesti veloci. **Risposta diretta** ha la precedenza.','**Stabilisation** smooths jitter. With **Adaptive pen response** enabled, increase **Speed response** to track fast gestures more closely. **Direct response** overrides it.'],
  ['In **Mescolanza**, lascia **Mescola colore** a zero per stendere il colore puro. Alzalo per raccogliere quello visibile. **Trascina colore** regola quanto lontano lo porti, anche con lo Sfumino. Il mix usa la proiezione dalla vista e fissa la scala a inizio tratto.','Under **Mixing**, leave **Colour mix** at zero for clean paint. Raise it to pick up visible colour. **Colour drag** controls how far pigment travels, including with Smudge. Mixing projects from the view and sets scale at stroke start.']);
@@ -8366,7 +8383,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Navigazione iPad facoltativa su Sidecar. Scegli Ruota o Sposta per lo scorrimento, pizzica per lo zoom e continua a dipingere con Apple Pencil.','Optional iPad navigation on Sidecar. Choose Orbit or Pan for scrolling, pinch to zoom and keep painting with Apple Pencil.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Il cursore mantiene l’angolo di base del pennello. Per farlo ruotare di nuovo, attiva Pittura → Ruota il cursore del pennello. Il tratto resta invariato.','The cursor keeps the base brush angle. Enable Paint → Rotate brush cursor to restore rotation. Painted strokes are unaffected.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
