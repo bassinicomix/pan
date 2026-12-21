@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 125,
+ "version": 126,
  "file": "index.html",
- "sha256": "f11530951c0fb0692ea5e70a25a3fe2075fded6754e34872e2f926a1df364160",
- "note": "Bridge bidirezionale con un clic per modello collegato, forma e UV da Blender, annulla in PAN. Installa la versione completa 1.0.5 per il nuovo plugin e la scelta della cartella."
+ "sha256": "6d47e9c54a34dc769b967fcf98431473a57fdebd807bba9715189615d5ae1774",
+ "note": "Stella sui pennelli in elenco e griglia, cartella Preferiti automatica e avviso vicino a Help quando è disponibile un aggiornamento."
 }
