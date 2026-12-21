@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 120,
+ "version": 121,
  "file": "index.html",
- "sha256": "77526b6113681f7364a2429bd35ac5466bdf31e09cee1b52a98449a702bc5f9b",
- "note": "Vista → Pennelli e rotazione sotto il pennello. Regolazioni sulla mappa visibile dentro la selezione e filtro UV a distanza. Per installare il plugin Blender da Bridge serve l’app completa 1.0.2."
+ "sha256": "f9e6e8f41f42c182da84e8b6fa9b0a0949f83c6856514a0e3dcc9e0f8e854160",
+ "note": "Compose aggiunge Neutro, Esterno giorno, Esterno notte e Interno caldo. Nuova risposta dei materiali alla luce, controluce e soglia del bloom. I progetti conservano il profilo scelto."
 }
