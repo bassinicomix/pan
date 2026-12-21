@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 117,
+ "version": 118,
  "file": "index.html",
- "sha256": "5f59b74554b449ec0e722aaaeac80f3cd136e43fff30cef0fc94911879dacd34",
- "note": "Pennelli ABR migliorati, strumenti riconoscibili dalle miniature e salvataggio prima degli aggiornamenti. Reimporta i file ABR per aggiornare i preset. Il riavvio completo richiede PAN Studio per Windows 1.0.1."
+ "sha256": "63e8d3aeb4ab513f404766d383880909e4ffae1b81677729dce2f00d939e340c",
+ "note": "Scorciatoie con ricerca, tasti e gesti personalizzabili per zoom, rotazione, spostamento e dimensione del pennello. Configura rotella, assi e sensibilità in Aiuto → Scorciatoie. Dal pulsante + puoi creare un pennello o importare un file ABR."
 }

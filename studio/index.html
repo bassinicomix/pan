@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="117">
+<meta name="lab-version" content="118">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1177,7 +1177,30 @@ body:not(.noanim) .nbpop:not([hidden]){animation:panSide .16s ease-out}
 </style>
 <style>
 /* v74: scorciatoie e movimenti */
-#keysDlg .dbody{max-height:min(72vh,760px);overflow:auto}
+#keysDlg .dbody{display:flex;flex-direction:column;overflow:hidden;padding-top:10px;height:min(70vh,680px)}
+#keysDlg .kdbar{flex:none;padding-bottom:8px;border-bottom:1px solid var(--line)}
+#keysDlg .kdsearch{box-sizing:border-box;width:100%;padding:8px 12px;color:var(--text);background:var(--ink);border:1px solid var(--line);border-radius:7px;outline:none}
+#keysDlg .kdsearch:focus{border-color:var(--accent)}
+.kdtabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.kdtab{border:0;border-radius:6px;padding:7px 12px;font:inherit;color:var(--muted);background:transparent}
+.kdtab:hover,.kdtab[aria-pressed=true]{color:var(--text);background:var(--raise)}
+.kdtab[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
+.kdarea{overflow:auto;min-height:0;padding:0 10px 12px 0;scrollbar-gutter:stable}
+.kdarea section[hidden],.kditem[hidden]{display:none!important}
+#keysDlg .kdg{font-size:14px;color:var(--text);margin:16px 0 6px}
+.kdarea .hint{margin:6px 0 10px}
+.kditem{display:flex;gap:12px;align-items:center;min-height:39px;border-bottom:1px solid color-mix(in srgb,var(--line) 54%,transparent)}
+#keysDlg .kdname{flex:1;white-space:normal;line-height:1.3}
+#keysDlg .kdpair{flex:0 1 415px;justify-content:flex-end}
+#keysDlg .kdpair select{flex:0 1 188px;min-width:0;width:100%;height:28px}
+#keysDlg .kdkey{min-width:150px}
+#keysDlg .kdrecord{min-width:30px;font-size:16px;padding:0 4px}
+#keysDlg .kdrecord.rec{font-size:11px;min-width:96px}
+#keysDlg output{min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+#keysDlg input[type=range]{width:180px}
+#keysDlg footer .kdnote{white-space:normal}
+@media(max-width:680px){#keysDlg .kditem{display:block;padding:6px 0}#keysDlg .kdpair{margin-top:5px}}
+
 .kd .kdnav{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
 .kd .kdrow .flab{flex:0 0 232px}
 .kd .kdpair{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
@@ -2171,15 +2194,100 @@ const KC=[['save','File','Salva il progetto','s','KeyS','ctrl'],['saveAs','File'
  .map(a=>({id:a[0],g:a[1],name:a[2],k:a[3],c:a[4],m:a[5],hold:!!a[6]}));
 const KEYS={},kById={};KC.forEach(c=>{kById[c.id]=c;KEYS[c.id]={c:c.c,m:c.m};});
 /* movimenti (pulsante + tasto tenuto premuto) e gesti rapidi sulla punta: valori di partenza */
-const NAVD={orbit:{m:'',b:2},orbit2:{m:'space',b:0},pan:{m:'alt',b:2},pan2:{m:'',b:1},zoom:{m:'ctrl',b:2},size:{m:'ctrl',b:2}},QKD={erase:'ctrl',blur:'shift',pick:'alt',light:'shift'};
+const NAVD={zoom2:null,size2:null,orbit:{m:'',b:2},orbit2:{m:'space',b:0},pan:{m:'alt',b:2},pan2:{m:'',b:1},zoom:{m:'ctrl',b:2},size:{m:'ctrl',b:2}},QKD={erase:'ctrl',blur:'shift',pick:'alt',light:'shift'};
 var NAV=JSON.parse(JSON.stringify(NAVD)),QK=Object.assign({},QKD),navDef=true,kRec=null,kMap=new Map(),kDef=new Map(),kHold=new Map();
 const kMods=e=>[(e.ctrlKey||e.metaKey)&&'ctrl',e.altKey&&'alt',e.shiftKey&&'shift'].filter(Boolean).join('+');
 const kId=e=>/^(Digit|Numpad)/.test(e.code||'')?e.code:(e.key&&e.key.length===1&&/[a-z]/i.test(e.key)?'Key'+e.key.toUpperCase():(e.code||e.key||''));
-function kBuild(){kMap=new Map();kDef=new Map();kHold=new Map();KC.forEach(c=>{kDef.set(c.m+':'+c.c,c);const b=KEYS[c.id];if(b)kMap.set(b.m+':'+b.c,c);if(c.hold)kHold.set(c.id,c);});
+/* Preferenze della vista. Le scorciatoie di tastiera e i gesti condividono pan-tasti. */
+const motionDefaults=()=>({
+ wheel:{'':'zoom'},empty:'orbit',touch:'orbit',hover:true,snap:'shift',
+ zoomAxis:'both',sizeAxis:'x',anchor:'auto',
+ zoomSpeed:1,sizeSpeed:1,panSpeed:1,orbitSpeed:1,
+ zoomReverse:false,sizeReverse:false,panX:false,panY:false,orbitX:false,orbitY:false
+});
+let motion=motionDefaults(),navHeld='';
+const navSteps={
+ zoomIn:['Avvicina','Zoom in'],zoomOut:['Allontana','Zoom out'],
+ panLeft:['Sposta a sinistra','Pan left'],panRight:['Sposta a destra','Pan right'],
+ panUp:['Sposta in alto','Pan up'],panDown:['Sposta in basso','Pan down'],
+ orbitLeft:['Ruota a sinistra','Orbit left'],orbitRight:['Ruota a destra','Orbit right'],
+ orbitUp:['Ruota in alto','Orbit up'],orbitDown:['Ruota in basso','Orbit down']
+};
+for(const [id,names] of Object.entries(navSteps)){
+ const c={id,name:names[0],g:'Vista',m:'',c:null,step:true};
+ KC.push(c);kById[id]=c;KEYS[id]=null;
+}
+function loadMotion(o){
+ if(!o||typeof o!=='object')return;
+ for(const k of Object.keys(motion)){
+  const v=o[k];
+  if(k==='wheel'){
+   if(v&&typeof v==='object')for(const [m,a] of Object.entries(v))
+    if(/^(?:(?:ctrl|alt|shift|space)\+)*(?:ctrl|alt|shift|space|[A-Za-z0-9]{2,28})?$/.test(m)&&['zoom','size','panX','panY','orbitX','orbitY','off'].includes(a))motion.wheel[m]=a;
+  }else if(typeof motion[k]==='boolean'&&typeof v==='boolean')motion[k]=v;
+  else if(typeof motion[k]==='number'&&Number.isFinite(v)&&v>=.1&&v<=5)motion[k]=v;
+  else if(typeof motion[k]==='string'&&typeof v==='string'&&(
+    (k.endsWith('Axis')&&['both','x','y'].includes(v))||
+    (k==='anchor'&&['auto','cursor','center'].includes(v))||
+    (k==='snap'&&['shift','ctrl','alt','space','off'].includes(v))||
+    (['empty','touch'].includes(k)&&['orbit','pan','zoom','bsize','off'].includes(v))))motion[k]=v;
+ }
+}
+const motionSign=k=>motion[k]?-1:1;
+function motionAxis(kind,x,y){
+ const axis=motion[kind+'Axis'];
+ return axis==='x'?x:axis==='y'?-y:x-y;
+}
+function motionZoom(delta,m,wheel=false){
+ navKeep();NAVS.pc=null;
+ zoomBy(Math.exp(clamp(delta*motion.zoomSpeed*motionSign('zoomReverse'),-5,5)),
+  motion.anchor==='cursor'||motion.anchor==='auto'&&wheel?m:null);
+ navTouch();
+}
+function motionSize(step,m){
+ const d=step*motion.sizeSpeed;
+ const next=Math.round(B.size*Math.pow(1.12,d));
+ B.size=clamp(next===B.size?next+Math.sign(d):next,2,600);
+ refreshParams();if(m)moveRing(m);
+}
+function motionStep(id){
+ if(S||mode||noModel)return;
+ if(id.startsWith('zoom'))return motionZoom(id==='zoomIn'?-.16:.16,hoverM,true);
+ const x=id.endsWith('Left')?-24:id.endsWith('Right')?24:0;
+ const y=id.endsWith('Up')?-24:id.endsWith('Down')?24:0;
+ if(id.startsWith('pan')||uvMode)panView(x,y);
+ else{cam.ry=cam.yaw;cam.rp=cam.pitch;orbitView(x,y,false);}
+}
+function wheelMotion(e){
+ const m=navMods(e),a=motion.wheel[m]??motion.wheel[''];
+ const d=e.deltaY||e.deltaX;
+ if(a==='off'||!d)return;
+ if(a==='zoom')return motionZoom(d*.0012,pos(e),true);
+ if(a==='size')return motionSize(-Math.sign(d)*motionSign('sizeReverse'),pos(e));
+ const amount=-clamp(d*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1),-360,360)*.45;
+ const x=a.endsWith('X')?amount:0,y=x?0:amount;
+ if(a.startsWith('orbit')&&!uvMode){cam.ry=cam.yaw;cam.rp=cam.pitch;orbitView(x,y,false);}
+ else panView(x,y);
+}
+function startFreeMotion(action,e,m){
+ mode=action==='off'?null:action;
+ if(mode==='bsize')bsz={x:e.clientX,y:e.clientY,s:B.size,m};
+ if(mode==='pan')panD=grabDepth(m);
+}
+function navHeldKey(e,id){
+ if(e.type==='keyup'&&navHeld===id){navHeld='';return true;}
+ if(e.type!=='keydown')return false;
+ const combo=[kMods(e),space?'space':'',id].filter(Boolean).join('+');
+ if(!Object.hasOwn(motion.wheel,combo)&&!Object.values(NAV).some(n=>n&&n.m===combo))return false;
+ navHeld=id;return true;
+}
+window.addEventListener('blur',()=>{navHeld='';space=false;if(rdrag){rdrag=null;mode=null;bsz=null;}});
+
+function kBuild(){kMap=new Map();kDef=new Map();kHold=new Map();KC.forEach(c=>{if(!c.step)kDef.set(c.m+':'+c.c,c);const b=KEYS[c.id];if(b)kMap.set(b.m+':'+b.c,c);if(c.hold)kHold.set(c.id,c);});
  const same=(a,b)=>!!a&&!!b&&a.m===b.m&&a.b===b.b;navDef=same(NAV.pan,NAVD.pan)&&same(NAV.zoom,NAVD.zoom)&&same(NAV.size,NAVD.size);}
-function kSave(){try{const o={k:{},nav:NAV,q:QK};KC.forEach(c=>{const b=KEYS[c.id];if(!b||b.c!==c.c||b.m!==c.m)o.k[c.id]=b;});localStorage.setItem('pan-tasti',JSON.stringify(o));}catch(err){}}
-try{const o=JSON.parse(localStorage.getItem('pan-tasti')||'null');if(o&&typeof o==='object'){if(o.k)for(const id in o.k)if(kById[id]){const b=o.k[id];KEYS[id]=b&&typeof b.c==='string'&&typeof b.m==='string'?{c:b.c,m:b.m,l:typeof b.l==='string'?b.l:undefined}:null;}
-  if(o.nav)for(const k in NAVD)if(k in o.nav){const n=o.nav[k];NAV[k]=n&&typeof n.m==='string'&&[0,1,2].includes(n.b)&&!(n.b===0&&n.m==='')?{m:n.m,b:n.b}:null;}
+function kSave(){try{const o={k:{},nav:NAV,q:QK,motion};KC.forEach(c=>{const b=KEYS[c.id];if(c.step?!!b:!b||b.c!==c.c||b.m!==c.m)o.k[c.id]=b;});localStorage.setItem('pan-tasti',JSON.stringify(o));}catch(err){}}
+try{const o=JSON.parse(localStorage.getItem('pan-tasti')||'null');if(o&&typeof o==='object'){loadMotion(o.motion);if(o.k)for(const id in o.k)if(kById[id]){const b=o.k[id];KEYS[id]=b&&typeof b.c==='string'&&typeof b.m==='string'?{c:b.c,m:b.m,l:typeof b.l==='string'?b.l:undefined}:null;}
+  if(o.nav)for(const k in NAVD)if(k in o.nav){const n=o.nav[k];NAV[k]=n&&typeof n.m==='string'&&[0,1,2,3,4,5].includes(n.b)&&!([0,5].includes(n.b)&&n.m==='')?{m:n.m,b:n.b}:null;}
   if(o.q)for(const k in QKD)if(typeof o.q[k]==='string')QK[k]=o.q[k];}}catch(err){}
 kBuild();
 function kFire(type,c,e){const sh=c.m.includes('shift'),ev=new KeyboardEvent(type,{key:sh&&c.k.length===1?c.k.toUpperCase():c.k,code:c.c,ctrlKey:c.m.includes('ctrl'),altKey:c.m.includes('alt'),shiftKey:sh,repeat:!!e.repeat,bubbles:true,cancelable:true});ev.__pan=1;(e.target&&e.target.dispatchEvent?e.target:document.body).dispatchEvent(ev);}
@@ -2187,8 +2295,10 @@ function kFilter(e){if(document.querySelector('.stDialog[open]'))return;if(e.__p
  const t=e.target;if(t&&(t.isContentEditable||t.tagName==='TEXTAREA'||t.tagName==='INPUT'&&!t.readOnly&&!/^(checkbox|radio|range|color|button|file)$/.test(t.type)))return;if(document.querySelector('.dlgw'))return;
  if(polygonLasso.key(e))return;
  const id=kId(e);
+ if(navHeldKey(e,id)){e.preventDefault();e.stopImmediatePropagation();if(kdrag&&!navHeld)kEnd();return;}
  if(e.type==='keyup'){for(const c of kHold.values()){const b=KEYS[c.id],mine=b&&b.c===id,def=c.c===id;if(!mine&&!def)continue;if(mine&&def&&(e.key||'').toLowerCase()===c.k)return;e.stopImmediatePropagation();if(mine)kFire('keyup',c,e);return;}return;}
  const combo=kMods(e)+':'+id,c=kMap.get(combo);
+ if(c?.step){e.preventDefault();e.stopImmediatePropagation();motionStep(c.id);return;}
  if(c){if(c.c===id&&c.m===kMods(e)&&(e.key||'').toLowerCase()===c.k.toLowerCase())return;e.stopImmediatePropagation();e.preventDefault();kFire('keydown',c,e);return;}
  if(kDef.has(combo)){e.stopImmediatePropagation();e.preventDefault();}}
 window.addEventListener('keydown',kFilter,true);window.addEventListener('keyup',kFilter,true);
@@ -3677,7 +3787,7 @@ function frame(){const f0=performance.now();if(typeof navStep==='function'&&NAVS
 var PF={on:false,n:0,f:0,dab:0,proj:0,comp:0,draw:0,max:0};window.__pf=PF;function pfFrame(){const fin=()=>{if(!PF.fb){PF.tx=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);PF.fb=mkFbo([PF.tx]);PF.px=new Uint8Array(4);}gl.bindFramebuffer(F,PF.fb);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PF.px);return performance.now();};let t0=fin(),did=false;if(S&&!S.kind){did=flush();const t1=fin();PF.dab+=t1-t0;if(did){const tr=tdTake();TR=tr;let t2,t3;try{project();t2=fin();PF.proj+=t2-t1;compose();t3=fin();PF.comp+=t3-t2;}finally{TR=null;}tdDone(tr);PF.n++;PF.max=Math.max(PF.max,t3-t0);}}const t4=fin();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;PF.draw+=fin()-t4;PF.f++;}}
 function pointAt(m){if(uvMode)return null;if(depthDirty)renderDepth();const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);const D=px[0];if(!(D>0))return null;
  const th=Math.tan(FOV/2),asp=W/H,sx=2*m.gx/W-1,sy=2*m.gy/H-1,kx=cam.ortho?cam.dist*th*asp:D*th*asp,ky=cam.ortho?cam.dist*th:D*th;return[0,1,2].map(i=>eye[i]+fwd[i]*D+camX[i]*sx*kx+camY[i]*sy*ky);}
-const ZMIN=.02;function zoomBy(f,m){const d0=cam.dist,d1=clamp(d0*f,uvMode?.08:ZMIN,12);if(d1===d0)return;const Pz=m&&f<1?pointAt(m):null;cam.dist=d1;if(Pz){const k=d1/d0;cam.tx=Pz[0]+(cam.tx-Pz[0])*k;cam.ty=Pz[1]+(cam.ty-Pz[1])*k;cam.tz=Pz[2]+(cam.tz-Pz[2])*k;}depthDirty=dirty=true;}
+const ZMIN=.02;function zoomBy(f,m){const d0=cam.dist,d1=clamp(d0*f,uvMode?.08:ZMIN,12);if(d1===d0)return;const Pz=m&&(f<1||motion.anchor==='cursor')?pointAt(m):null;cam.dist=d1;if(Pz){const k=d1/d0;cam.tx=Pz[0]+(cam.tx-Pz[0])*k;cam.ty=Pz[1]+(cam.ty-Pz[1])*k;cam.tz=Pz[2]+(cam.tz-Pz[2])*k;}depthDirty=dirty=true;}
 function hit(m){if(noModel)return false;if(depthDirty)renderDepth();const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);return px[0]>0;}
 var pickOld=null,pickP=0,pickOn=false;
 function pickMove(m){if(!pickOn)return;pickRing.style.transform='translate('+(m.x-23)+'px,'+(m.y-23)+'px)';}
@@ -3735,16 +3845,22 @@ function strokePivot(){if(!S||S.kind==='grad')return;const pts=S.pts||[],cand=[{
 $('#optPivot').checked=pivotOn;$('#optPivot').addEventListener('change',e=>{pivotOn=e.target.checked;try{localStorage.setItem('lab-pivot',pivotOn?'1':'0');}catch(err){}say(pivotOn?'La rotazione segue l’ultimo tratto: dipingi e poi ruota.':'La rotazione torna attorno al centro della vista.');});
 const mCtrl=e=>e.ctrlKey||e.metaKey,sizeTool=()=>tool!=='lasso'&&tool!=='wand'&&tool!=='gradient';
 /* quale movimento corrisponde a questo pulsante con i tasti tenuti premuti adesso (null = nessuno) */
-const navMods=e=>[(e.ctrlKey||e.metaKey)&&'ctrl',e.altKey&&'alt',e.shiftKey&&'shift',space&&'space'].filter(Boolean).join('+');
+const navMods=e=>[(e.ctrlKey||e.metaKey)&&'ctrl',e.altKey&&'alt',e.shiftKey&&'shift',space&&'space',navHeld].filter(Boolean).join('+');
 function navPick(e,btn){if(e.altKey&&e.getModifierState&&e.getModifierState('AltGraph'))return null;const m=navMods(e);if(btn===0&&m==='')return null;
- const find=mm=>{if(btn===0&&mm==='')return null;let z=false,sz=false,r=null;for(const k in NAV){const n=NAV[k];if(!n||n.b!==btn||n.m!==mm)continue;if(k==='zoom')z=true;else if(k==='size')sz=true;else if(!r)r=k==='orbit2'?'orbit':k==='pan2'?'pan':k;}return z&&sz?'ctrl':z?'zoom':sz?'bsize':r;};
+ const find=mm=>{if(btn===0&&mm==='')return null;let z=false,sz=false,r=null;for(const k in NAV){const n=NAV[k];if(!n||n.b!==btn||n.m!==mm)continue;if(k==='zoom'||k==='zoom2')z=true;else if(k==='size'||k==='size2')sz=true;else if(!r)r=k==='orbit2'?'orbit':k==='pan2'?'pan':k;}return z&&sz?'ctrl':z?'zoom':sz?'bsize':r;};
  let r=find(m);if(r||m.indexOf('+')<0&&!e.shiftKey)return r;
  /* più tasti insieme senza una scelta esatta: vale il primo fra Ctrl e Alt (come è sempre stato); Maiusc in più serve ad agganciare la vista mentre si ruota */
  if(e.ctrlKey||e.metaKey)r=find('ctrl');if(!r&&e.altKey)r=find('alt');if(!r&&e.shiftKey){const r2=find(m.split('+').filter(x=>x!=='shift').join('+'));if(r2==='orbit')r=r2;}return r;}
 const qk=(e,k)=>!!QK[k]&&navMods(e)===QK[k];
 function ctrlMode(m){return mode==='bsize'||mode==='zoom'?mode:(sizeTool()&&hit(m)?'bsize':'zoom');}
 let lastPT='mouse',altDual=false;
-function kWant(e){if(!navDef||polygonLasso.enabled())return null;if(!e.altKey||(e.getModifierState&&e.getModifierState('AltGraph')))return null;if(mCtrl(e))return 'ctrl';if(e.shiftKey)return 'pan';return altDual&&(e.pointerType||lastPT)==='pen'&&sizeTool()?'pan':null;}
+function kWant(e){if(polygonLasso.enabled())return null;
+ const mod=navMods(e);
+ if(mod&&Object.values(NAV).some(n=>n&&n.m===mod)){
+  if(Object.values(NAV).some(n=>n&&n.m===mod&&n.b===5))return navPick(e,5);
+  return null;
+ }
+ if(!motion.hover||!navDef||navHeld||Object.values(QK).includes(mod))return null;if(!e.altKey||(e.getModifierState&&e.getModifierState('AltGraph')))return null;if(mCtrl(e))return 'ctrl';if(e.shiftKey)return 'pan';return altDual&&(e.pointerType||lastPT)==='pen'&&sizeTool()?'pan':null;}
 (()=>{let t0=-1,last=-1,prev=0,nrep=0,resumed=false,early=false,upT=-1e9,seq=0,tm=0,D=290;const kd={};
  try{const v=+localStorage.getItem('lab-keydelay');if(v>200&&v<1200)D=v;}catch(err){}
  const learn=v=>{if(v>200&&v<1200&&Math.abs(v-D)>25){D=v;try{localStorage.setItem('lab-keydelay',String(Math.round(v)));}catch(err){}}};
@@ -3762,12 +3878,12 @@ function kWant(e){if(!navDef||polygonLasso.enabled())return null;if(!e.altKey||(
  window.addEventListener('keyup',e=>{if(e.code!=='AltLeft')return;clearTimeout(tm);seq++;upT=e.timeStamp;set(false);},true);
  window.addEventListener('blur',()=>{clearTimeout(tm);seq++;set(false);});
 })();
-function kset(w,e){const m=pos(e);if(w==='ctrl')w=ctrlMode(m);if(w===mode)return;mode=w;lastM=m;panD=w==='pan'?grabDepth(m):0;pivDot.hidden=true;bsz=w==='bsize'?{x:e.clientX,s:B.size,m}:null;}
+function kset(w,e){const m=pos(e);if(w==='ctrl')w=ctrlMode(m);if(w===mode)return;if(w==='orbit'){cam.ry=cam.yaw;cam.rp=cam.pitch;}mode=w;lastM=m;panD=w==='pan'?grabDepth(m):0;pivDot.hidden=true;bsz=w==='bsize'?{x:e.clientX,y:e.clientY,s:B.size,m}:null;}
 function kEnd(){kdrag=false;mode=null;bsz=null;pivDot.hidden=true;}
 window.addEventListener('keyup',e=>{if(kdrag&&!kWant(e))kEnd();},true);window.addEventListener('blur',()=>{if(kdrag)kEnd();});
 /* Alt da solo non deve attivare il menu di sistema della finestra */
 ['keydown','keyup'].forEach(t=>window.addEventListener(t,e=>{if(e.key==='Alt'){const g=e.target;if(!(g&&g.tagName==='INPUT'&&g.type==='text'&&!g.readOnly))e.preventDefault();}},true));
-var panD=0;function rset(e,m){const w0=navPick(e,rdrag&&rdrag.b!=null?rdrag.b:2),w=w0==='ctrl'?ctrlMode(m):w0;if(!w||w===mode)return;mode=w;lastM=m;panD=w==='pan'?grabDepth(m):0;cam.ry=cam.yaw;cam.rp=cam.pitch;if(w!=='orbit')pivDot.hidden=true;bsz=w==='bsize'?{x:e.clientX,s:B.size,m}:null;}
+var panD=0;function rset(e,m){const w0=navPick(e,rdrag&&rdrag.b!=null?rdrag.b:2),w=w0==='ctrl'?ctrlMode(m):w0;if(!w||w===mode)return;mode=w;lastM=m;panD=w==='pan'?grabDepth(m):0;cam.ry=cam.yaw;cam.rp=cam.pitch;if(w!=='orbit')pivDot.hidden=true;bsz=w==='bsize'?{x:e.clientX,y:e.clientY,s:B.size,m}:null;}
 function tipCursor(name){const t=tips[name];if(!t||!t.canvas)return '';if(t.cur)return t.cur;const w=t.canvas.width,h=t.canvas.height,k=Math.min(1,256/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const g=c.getContext('2d');g.drawImage(t.canvas,0,0,c.width,c.height);
  const im=g.getImageData(0,0,c.width,c.height),d=im.data,W=c.width,H=c.height,n=W*H,v=new Uint8Array(n);let mx=1;for(let i=0;i<n;i++){v[i]=d[i*4];if(v[i]>mx)mx=v[i];}const th=mx*.22,inn=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&v[y*W+x]>th,e=new Uint8Array(n);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(inn(x,y)&&!(inn(x-1,y)&&inn(x+1,y)&&inn(x,y-1)&&inn(x,y+1)))e[y*W+x]=1;
@@ -3781,29 +3897,29 @@ function moveRing(m){if(wantsPreview()||previewDrawn)dirty=true;pickMove(m);if(t
  ring.classList.toggle('busy',mode==='paint');ring.style.transform='translate('+(m.x-d/2)+'px,'+(m.y-d/2)+'px) rotate('+a.toFixed(3)+'rad) scaleY('+rd.toFixed(3)+')';}
 canvas.addEventListener('pointerdown',e=>{if(S?.kind==='polygon')return;if(NAVS&&NAVS.cs){camSnap();if(depthDirty)renderDepth();}lastPT=e.pointerType;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){ }if(polygonLasso.down(e))return;if(kdrag&&!kWant(e))kEnd();if((rdrag||kdrag)&&mode){hud(e,true);return;}if(e.button===0&&e.pointerType!=='touch'&&kWant(e)){kdrag=true;kset(kWant(e),e);hud(e,true);return;}readTilt(e);const m=pos(e);hoverM=m;hud(e,true);moveRing(m);
  cam.ry=cam.yaw;cam.rp=cam.pitch;
- if(padMode&&e.button===0){mode=padMode;panD=0;if(mode==='pick'){pickP=0;pick(m);}}else if(e.pointerType==='touch')mode='orbit';else if(e.button===2||(e.buttons&2)){rdrag={id:e.pointerId,b:2,bit:2};mode=null;rset(e,m);}else if((e.button===0||e.button===1)&&navPick(e,e.button)){rdrag={id:e.pointerId,b:e.button,bit:e.button===1?4:1};mode=null;rset(e,m);}else if(e.button===1)mode=null;
+ if(padMode&&e.button===0){mode=padMode;panD=0;if(mode==='pick'){pickP=0;pick(m);}}else if(e.pointerType==='touch')startFreeMotion(motion.touch,e,m);else if(e.button===2||(e.buttons&2)){rdrag={id:e.pointerId,b:2,bit:2};mode=null;rset(e,m);}else if([0,1,3,4].includes(e.button)&&navPick(e,e.button)){rdrag={id:e.pointerId,b:e.button,bit:[1,4,2,8,16][e.button]};mode=null;rset(e,m);}else if(e.button===1)mode=null;
  else if(e.button===0){
-  if((tool==='lasso'||(tool==='gradient'&&!$('#gradThrough').checked))&&!hit(m))mode='orbit';
+  if((tool==='lasso'||(tool==='gradient'&&!$('#gradThrough').checked))&&!hit(m))startFreeMotion(motion.empty,e,m);
   else if(tool==='lasso'){mode='lasso';lasso={pts:[[m.x,m.y]],mode:selModeOf(e)};}
-  else if(tool==='bucket'){if(qk(e,'pick')){mode='pick';pick(m);}else if(chooseBucketObject){mode=null;fillObjects(m);}else if(hit(m)){mode=null;if($('#bkArea').value==='poly')polygonStart(e,m);else bucketAt(m);}else mode='orbit';}
-  else if(tool==='wand'){if(hit(m)){mode=null;surfaceClick(m,selModeOf(e));}else mode='orbit';}
+  else if(tool==='bucket'){if(qk(e,'pick')){mode='pick';pick(m);}else if(chooseBucketObject){mode=null;fillObjects(m);}else if(hit(m)){mode=null;if($('#bkArea').value==='poly')polygonStart(e,m);else bucketAt(m);}else startFreeMotion(motion.empty,e,m);}
+  else if(tool==='wand'){if(hit(m)){mode=null;surfaceClick(m,selModeOf(e));}else startFreeMotion(motion.empty,e,m);}
   else if(tool==='gradient'){if(qk(e,'pick')){mode='pick';pick(m);}else if(canPaint()){if(depthDirty)renderDepth();clearStroke();pushRecent();S={kind:'grad',ax:m.gx,ay:m.gy,mx:m.x,my:m.y};mode='grad';}else mode=null;}
-  else if(tool==='particles'){if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hit(m)){mode=null;ptDown(e,m);}else mode='orbit';}
+  else if(tool==='particles'){if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hit(m)){mode=null;ptDown(e,m);}else startFreeMotion(motion.empty,e,m);}
   else if(tool==='stencil'&&sten&&stMoving){mode='stmove';stDrag={x:m.x,y:m.y,ox:sten.cx,oy:sten.cy};}
   else if(tool==='stencil'&&(!sten||stArm)&&!qk(e,'pick')&&!vHeld){if(uvMode){mode=null;say('La proiezione si prende nella vista 3D.');}else{mode='stcap';stCap={pts:[[m.x,m.y]]};}}
-  else if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hitNear(m)){if(tool==='brush'){if(qk(e,'erase')){erase=true;quick='erase';}else if(qk(e,'blur')){quick='blur';Bsave=B;B={...paintB,mix:1,blur:true,dual:false,dualTip:null,pSize:false};}}const fl=nrmFlat();mode=beginStroke(m.gx,m.gy,press(e),e.timeStamp)?'paint':null;if(mode==='paint'){strokeSub=fl;holdStart(m);moveRing(m);}else quickEnd();}else mode='orbit';}else mode=null;lastM=m;});
+  else if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hitNear(m)){if(tool==='brush'){if(qk(e,'erase')){erase=true;quick='erase';}else if(qk(e,'blur')){quick='blur';Bsave=B;B={...paintB,mix:1,blur:true,dual:false,dualTip:null,pSize:false};}}const fl=nrmFlat();mode=beginStroke(m.gx,m.gy,press(e),e.timeStamp)?'paint':null;if(mode==='paint'){strokeSub=fl;holdStart(m);moveRing(m);}else quickEnd();}else startFreeMotion(motion.empty,e,m);}else mode=null;lastM=m;});
 canvas.addEventListener('pointermove',e=>{if(S?.kind==='polygon'){polygonMove(e);return;}if(polygonLasso.move(e))return;lastPT=e.pointerType;{const kw=e.pointerType==='touch'?null:kWant(e);if(kdrag){if(!kw)kEnd();else kset(kw,e);}
   else if(kw&&!mode&&!rdrag){kdrag=true;kset(kw,e);}}
  if(!mode&&!rdrag&&(e.buttons&2)&&e.pointerType!=='touch'&&navMods(e)!==''&&navPick(e,2)){rdrag={id:e.pointerId,hover:true,b:2,bit:2};rset(e,pos(e));}
  if(rdrag){if((rdrag.hover||e.pointerId===rdrag.id)&&!(e.buttons&(rdrag.bit||2))){rdrag=null;mode=null;bsz=null;hud(e,false);return;}rset(e,pos(e));}
- if(mode==='bsize'&&bsz){hud(e,true);B.size=Math.round(clamp(bsz.s+(e.clientX-bsz.x),1,600));refreshParams();moveRing(bsz.m);return;}const m=pos(e);hoverM=m;if(mode!=='paint')moveRing(m);if(vHeld&&!mode&&!S)pick(m);if(mode!=='paint'){readTilt(e);hud(e,e.buttons>0);}else queuedCursor={e,m,stroke:S};
+ if(mode==='bsize'&&bsz){hud(e,true);B.size=Math.round(clamp(bsz.s+motionAxis('size',e.clientX-bsz.x,e.clientY-bsz.y)*motion.sizeSpeed*motionSign('sizeReverse'),1,600));refreshParams();moveRing(bsz.m);return;}const m=pos(e);hoverM=m;if(mode!=='paint')moveRing(m);if(vHeld&&!mode&&!S)pick(m);if(mode!=='paint'){readTilt(e);hud(e,e.buttons>0);}else queuedCursor={e,m,stroke:S};
  if(mode==='paint'&&S){holdMove(m);if(S.shape)shapeDraw({x:m.gx,y:m.gy});else{let ev=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!ev.length)ev=[e];{let k=0;const n=ev.length;for(const c of ev){readTilt(c);const q=pos(c);addSample(q.gx,q.gy,press(c,k++,n),c.timeStamp);}}}}
  else if(mode==='stcap')stCapMove(m);else if(mode==='stmove')stMoveTo(m);
  else if(mode==='pick'){/* la penna che si stacca scivola di qualche pixel: quei campioni, a pressione in calo, non contano */if(isPen(e)){const pr=press(e);if(pr>pickP)pickP=pr;if(pr<pickP*.55){moveRing(m);return;}}pick(m);}
  else if(mode==='lasso'){const l=lasso.pts,q=l[l.length-1];if(Math.hypot(m.x-q[0],m.y-q[1])>1.5){l.push([m.x,m.y]);ovlLine(l,true);}}
  else if(mode==='grad'&&S)gradDraw(m);
- else if(mode==='zoom'&&lastM){navKeep();NAVS.pc=null;zoomBy(Math.exp(-((m.x-lastM.x)-(m.y-lastM.y))*.006),null);navTouch();}
- else if(mode==='orbit'&&lastM&&!uvMode)orbitView(m.x-lastM.x,m.y-lastM.y,e.shiftKey);
+ else if(mode==='zoom'&&lastM){motionZoom(-motionAxis('zoom',m.x-lastM.x,m.y-lastM.y)*.006,m);}
+ else if(mode==='orbit'&&lastM&&!uvMode)orbitView(m.x-lastM.x,m.y-lastM.y,navMods(e).split('+').includes(motion.snap));
  else if((mode==='pan'||mode==='orbit')&&lastM)panView(m.x-lastM.x,m.y-lastM.y,panD);
  lastM=m;});
 let lasso=null;
@@ -3818,15 +3934,15 @@ const up=e=>{polygonLasso.up(e);if(S?.kind==='polygon'){if(S.id===e.pointerId){p
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('pointerleave',()=>{hoverM=null;if(previewDrawn)dirty=true;if(!mode){ring.hidden=true;ringDot.hidden=true;if(!vHeld)pickEnd();}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-function orbitView(x,y,snap){const pc=pivotOn&&pivot?pivC():null;navKeep();navTouch();cam.ry-=x*.008*NAVS.rot;cam.rp=clamp(cam.rp+y*.008*NAVS.rot,-Math.PI/2,Math.PI/2);if(snap){const v=snapView(cam.ry,cam.rp);cam.yaw=v[0];cam.pitch=v[1];}else{cam.yaw=cam.ry;cam.pitch=cam.rp;}if(pc)pivApply(pc);NAVS.pc=pc?{p:pivot.slice(),c:pc}:null;viewName();depthDirty=dirty=true;}
-function panView(x,y,depth=0){navKeep();NAVS.pc=null;navTouch();const k=(depth>0&&!cam.ortho?depth:cam.dist)*Math.tan(FOV/2)*2/stage.clientHeight,dx=-x*k,dy=y*k;cam.tx+=camX[0]*dx+camY[0]*dy;cam.ty+=camX[1]*dx+camY[1]*dy;cam.tz+=camX[2]*dx+camY[2]*dy;depthDirty=dirty=true;}
+function orbitView(x,y,snap){x*=motion.orbitSpeed*motionSign('orbitX');y*=motion.orbitSpeed*motionSign('orbitY');const pc=pivotOn&&pivot?pivC():null;navKeep();navTouch();cam.ry-=x*.008*NAVS.rot;cam.rp=clamp(cam.rp+y*.008*NAVS.rot,-Math.PI/2,Math.PI/2);if(snap){const v=snapView(cam.ry,cam.rp);cam.yaw=v[0];cam.pitch=v[1];}else{cam.yaw=cam.ry;cam.pitch=cam.rp;}if(pc)pivApply(pc);NAVS.pc=pc?{p:pivot.slice(),c:pc}:null;viewName();depthDirty=dirty=true;}
+function panView(x,y,depth=0){x*=motion.panSpeed*motionSign('panX');y*=motion.panSpeed*motionSign('panY');navKeep();NAVS.pc=null;navTouch();const k=(depth>0&&!cam.ortho?depth:cam.dist)*Math.tan(FOV/2)*2/stage.clientHeight,dx=-x*k,dy=y*k;cam.tx+=camX[0]*dx+camY[0]*dy;cam.ty+=camX[1]*dx+camY[1]*dy;cam.tz+=camX[2]*dx+camY[2]*dy;depthDirty=dirty=true;}
 // Sidecar consegna il pizzico come scorrimento con Ctrl. Lo scorrimento
 // semplice non contiene il numero di dita. Non intercettiamo i clic.
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();
  if(S||(ipadGesture&&mode))return;
  if(!ipadGesture){
-  navKeep();NAVS.pc=null;zoomBy(Math.exp(e.deltaY*.0012),pos(e));navTouch();return;
+  wheelMotion(e);return;
  }
  if(e.ctrlKey){
   navKeep();NAVS.pc=null;zoomBy(Math.exp(clamp(e.deltaY*.0025,-.4,.4)),null);navTouch();return;
@@ -3844,7 +3960,7 @@ window.addEventListener('keydown',e=>{const tg=e.target;if(document.querySelecto
  if(e.key.toLowerCase()==='x'){swapColors();return;}if(e.key.toLowerCase()==='d'){hsv={h:hsv.h,s:0,v:0};hsv2={h:0,s:0,v:1};syncColor();return;}if(e.key.toLowerCase()==='u'){setUvMode(!uvMode);return;}if((e.key.toLowerCase()==='p'||e.code==='Numpad5')&&!uvMode){const t=$('#optProj');t.value=cam.ortho?'0':'1';t.dispatchEvent(new Event('change'));return;}
  if(e.key.toLowerCase()==='w'){toggleWire();return;}
  const tk={j:'heal',b:'brush',s:'smudge',e:'eraser',l:'lasso',m:'wand',g:'gradient',k:'bucket',t:'stencil',r:'particles'}[e.key.toLowerCase()];if(tk){setTool(tk==='eraser'&&tool==='eraser'?'brush':tk);return;}
- if(e.key==='['||e.key===']'){B.size=clamp(Math.round(B.size*(e.key===']'?1.12:1/1.12)),2,600);refreshParams();return;}
+ if(e.key==='['||e.key===']'){motionSize(e.key===']'?1:-1,hoverM);return;}
  const dg=/^Digit(\d)$/.exec(e.code||''),n=dg?+dg[1]:0;if(!n)return;if(e.shiftKey){if(n<=brushes.length&&brushes[n-1].id!=='sfumino')selectBrush(n-1);}else setViewMode(n);});
 window.addEventListener('keyup',e=>{if(e.code==='Space')space=false;if(e.key.toLowerCase()==='v'){vHeld=false;if(mode!=='pick')pickEnd();}});
 window.addEventListener('blur',()=>{vHeld=false;pickEnd();});
@@ -4671,7 +4787,16 @@ async function newBrush(){if(S)return;let name='Pennello nuovo',file=null,kind='
  new MutationObserver(()=>{if(!pop.hidden)syncPop();}).observe(pop,{attributes:true,attributeFilter:['hidden']});new MutationObserver(()=>{if(!pop.hidden)syncPop();}).observe($('#popTitle'),{childList:true,characterData:true,subtree:true});
  /* intestazione dell'isola dei pennelli: nuovo pennello e importazione */
  const cap=$('#brushBox>.cap'),hb=elx('span','bhbtn'),bN=elx('button','ib'),bI=elx('button','ib');bN.type=bI.type='button';bN.id='bNew';bN.title='Nuovo pennello…';bN.setAttribute('aria-label','Nuovo pennello…');bN.appendChild(icon('i-plus'));bI.id='bImp';bI.title='Importa pennelli di Photoshop (.abr)…';bI.setAttribute('aria-label','Importa pennelli di Photoshop (.abr)…');bI.appendChild(icon('i-folder'));
- bN.addEventListener('click',newBrush);bI.addEventListener('click',()=>$('#fileAbr').click());hb.append(bN,bI);cap.appendChild(hb);}
+ bN.title=bN.ariaLabel=LANG==='it'?'Aggiungi pennelli':'Add brushes';
+ bN.addEventListener('click',()=>{
+  if(S||$('#addBrushDlg'))return;
+  const it=LANG==='it';
+  dlg(it?'Aggiungi pennelli':'Add brushes',api=>{
+   api.btn(it?'Annulla':'Cancel',null);
+   api.btn(it?'Importa pennelli (.abr)…':'Import brushes (.abr)…',()=>{api.close();$('#fileAbr').click();});
+   api.btn(it?'Nuovo pennello…':'New brush…',()=>{api.close();newBrush();},true);
+  },{id:'addBrushDlg',w:480});
+ });bI.addEventListener('click',()=>$('#fileAbr').click());hb.append(bN,bI);cap.appendChild(hb);}
 window.addEventListener('load',()=>setTimeout(async()=>{try{const lib=await idbGet('pennelliMiei');if(lib){mine.tips=lib.tips||{};mine.groupOf=lib.groupOf||{};for(const k of Object.keys(mine.tips))if(!tips[k]){try{await loadTip(k,mine.tips[k]);}catch(err){}}
   (lib.brushes||[]).forEach(b=>{if(!brushes.some(x=>x.id===b.id))brushes.push({...DEF,...b,custom:true});});}}catch(err){}buildBrushes2();},700));
 /* ---------- v57: selezioni morbide, correzioni dirette, secchiello ---------- */
@@ -7341,7 +7466,6 @@ ptInit();
   document.querySelectorAll('.vseg button').forEach(b=>{const t=lab(KEYS['v'+b.dataset.v]),n=b.textContent;b.title=n+(t?' ('+t+')':'');});}
  {const sl=setLang;setLang=function(l){sl(l);hints();};}
  const MODS=[['','nessuno'],['ctrl','Ctrl'],['alt','Alt'],['shift','Maiusc'],['ctrl+alt','Ctrl + Alt'],['ctrl+shift','Ctrl + Maiusc'],['alt+shift','Alt + Maiusc'],['space','Spazio']];
- const BTNS=[[2,'tasto destro o pulsante della penna'],[1,'tasto centrale'],[0,'tasto sinistro o punta della penna']];
  const NAVN={orbit:'Ruota il modello',orbit2:'Ruota il modello (seconda scelta)',pan:'Sposta la vista',pan2:'Sposta la vista (seconda scelta)',zoom:'Zoom',size:'Dimensione del pennello'};
  const QKN={erase:'Gomma rapida',blur:'Sfumatura rapida',pick:'Prendi il colore',light:'Sposta la luce, fuori dal modello (vista del rilievo)'};
  const PRE={pan:{nav:NAVD,q:QKD},
@@ -7349,50 +7473,179 @@ ptInit();
   blender:{nav:{orbit:{m:'',b:1},orbit2:{m:'',b:2},pan:{m:'shift',b:1},pan2:{m:'alt',b:2},zoom:{m:'ctrl',b:1},size:{m:'ctrl',b:2}},q:{erase:'ctrl',blur:'shift',pick:'alt',light:'shift'}}};
  const sameN=(a,b)=>(!a&&!b)||(!!a&&!!b&&a.m===b.m&&a.b===b.b),preOf=()=>{for(const k in PRE)if(Object.keys(NAVD).every(n=>sameN(NAV[n],PRE[k].nav[n]))&&Object.keys(QKD).every(q=>QK[q]===PRE[k].q[q]))return k;return'mio';};
  function apply(){kBuild();kSave();hints();}
- function openKeys(){if($('#keysDlg'))return;
-  dlg('Scorciatoie e movimenti',api=>{const b=api.body;b.classList.add('kd');const note=elx('p','hint kdnote','');
-   b.appendChild(elx('p','hint','Qui scegli come muoverti nella vista e quali tasti usare. Ogni scelta vale subito e resta alla riapertura.'));
-   /* ---- movimenti ---- */
-   b.appendChild(elx('p','dlab','Movimenti con penna e mouse'));
-   const pr=elx('div','frow'),ps=elx('select');ps.id='kdPreset';[['pan','PAN'],['alt','Alt + pulsanti (3DCoat, Maya, Substance)'],['blender','Tasto centrale (Blender)'],['mio','Personalizzato']].forEach(([v,t])=>{const o=elx('option','',t);o.value=v;ps.appendChild(o);});pr.append(elx('span','flab','Schema'),ps);b.appendChild(pr);
-   const navBox=elx('div','kdnav');b.appendChild(navBox);const sel=(opts,val)=>{const s=elx('select');opts.forEach(([v,t])=>{const o=elx('option','',t);o.value=String(v);s.appendChild(o);});s.value=String(val);return s;};
-   const say2=t=>{note.textContent=t?T(t):'';};
-   function drawNav(){navBox.textContent='';ps.value=preOf();
-    Object.keys(NAVN).forEach(k=>{const n=NAV[k],r=elx('div','frow kdrow'),ms=sel([['off','non assegnato']].concat(MODS),n?n.m:'off'),bs=sel(BTNS,n?n.b:2);ms.id='kdm_'+k;bs.id='kdb_'+k;bs.disabled=!n;
-     const ch=()=>{if(ms.value==='off'){NAV[k]=null;apply();drawNav();say2('');return;}const v={m:ms.value,b:+bs.value};
-      if(v.b===0&&v.m===''){say2('La punta da sola serve a dipingere: per un movimento va scelta insieme a un tasto.');drawNav();return;}
-      let lost='';Object.keys(NAVN).forEach(o=>{if(o===k||!sameN(NAV[o],v))return;if((k==='zoom'&&o==='size')||(k==='size'&&o==='zoom'))return;NAV[o]=null;lost=NAVN[o];});
-      if(v.b===0)Object.keys(QKN).forEach(q=>{if(QK[q]===v.m){QK[q]='';lost=QKN[q];}});
-      NAV[k]=v;apply();drawNav();drawQ();say2(lost?'Era già usato: ho tolto la scelta a “'+lost+'”.':'');};
-     ms.addEventListener('change',ch);bs.addEventListener('change',ch);const c=elx('div','kdpair');c.append(ms,elx('span','kdplus','+'),bs);r.append(elx('span','flab',NAVN[k]),c);navBox.appendChild(r);});
-    navBox.appendChild(elx('p','hint','Zoom e spostamento valgono anche nell’immagine di riferimento.'));navBox.appendChild(elx('p','hint','Se zoom e dimensione del pennello hanno la stessa scelta, sul modello cambia il pennello e sul vuoto fa zoom. La rotella fa sempre zoom; trascinare sul vuoto ruota sempre.'+(navDef?'':' Con queste scelte il movimento a penna sollevata con Alt + Ctrl o Alt + Maiusc non è attivo.')));}
-   ps.addEventListener('change',()=>{const p=PRE[ps.value];if(!p){drawNav();return;}NAV=JSON.parse(JSON.stringify(p.nav));QK=Object.assign({},p.q);apply();drawNav();drawQ();say2('');});
-   /* ---- gesti rapidi ---- */
-   b.appendChild(elx('p','dlab','Mentre dipingi: tasto tenuto premuto insieme alla punta'));const qBox=elx('div','kdnav');b.appendChild(qBox);
-   function drawQ(){qBox.textContent='';Object.keys(QKN).forEach(k=>{const r=elx('div','frow kdrow'),ms=sel(MODS.filter(m=>m[0]!=='space'),QK[k]);ms.id='kdq_'+k;
-     ms.addEventListener('change',()=>{const v=ms.value;let lost='';if(v){Object.keys(QKN).forEach(o=>{if(o===k||QK[o]!==v)return;if((k==='blur'&&o==='light')||(k==='light'&&o==='blur'))return;QK[o]='';lost=QKN[o];});Object.keys(NAVN).forEach(o=>{const n=NAV[o];if(n&&n.b===0&&n.m===v){NAV[o]=null;lost=NAVN[o];}});}
-      QK[k]=v;apply();drawNav();drawQ();say2(lost?'Era già usato: ho tolto la scelta a “'+lost+'”.':'');});r.append(elx('span','flab',QKN[k]),ms);qBox.appendChild(r);});
-    qBox.appendChild(elx('p','hint','“Prendi il colore” ha anche il suo tasto nell’elenco qui sotto.'));}
-   /* ---- tasti ---- */
-   b.appendChild(elx('p','dlab','Tasti'));b.appendChild(elx('p','hint','Clic su una combinazione e poi premi i tasti nuovi. Esc lascia com’era, Canc o ⌫ la toglie.'));const list=elx('div','kdlist');b.appendChild(list);
-   function drawK(){list.textContent='';let g='';KC.forEach(c=>{if(c.g!==g){g=c.g;list.appendChild(elx('p','kdg',g));}const r=elx('div','kdk'),cur=KEYS[c.id],kb=elx('button','kdkey',cur?lab(cur):T('nessuno')),ch=!cur||cur.c!==c.c||cur.m!==c.m,rs=elx('button','ib kdreset');
-     kb.type='button';kb.id='kdk_'+c.id;if(!cur)kb.classList.add('none');rs.type='button';rs.title='Torna alla scelta di partenza';rs.setAttribute('aria-label',rs.title);rs.appendChild(icon('i-undo'));rs.hidden=!ch;
-     rs.addEventListener('click',()=>{const d={c:c.c,m:c.m};let lost='';KC.forEach(o=>{const q=KEYS[o.id];if(o!==c&&q&&q.c===d.c&&q.m===d.m){KEYS[o.id]=null;lost=o.name;}});KEYS[c.id]=d;apply();drawK();say2(lost?'Era già usata: ho tolto la combinazione a “'+lost+'”.':'');});
-     kb.addEventListener('click',()=>{if(kRec)return;kb.textContent=T('premi i tasti…');kb.classList.add('rec');
-      kRec=e=>{if(e.type!=='keydown')return;e.preventDefault();e.stopImmediatePropagation();if(e.key==='Control'||e.key==='Shift'||e.key==='Alt'||e.key==='Meta'||e.key==='AltGraph')return;kRec=null;
-       if(e.key==='Escape'){drawK();return;}if(e.key==='Backspace'||e.key==='Delete'){KEYS[c.id]=null;apply();drawK();say2('');return;}
-       if(e.code==='Space'){drawK();say2('Lo spazio è riservato ai movimenti: scegline un altro.');return;}if(e.key==='F11'||e.key==='F12'){drawK();say2('F11 e F12 sono riservati al programma (schermo intero, strumenti).');return;}
-       const id=kId(e),m=kMods(e),nb={c:id,m};if(!/^(Key[A-Z]|Digit\d)$/.test(id)&&!KN[id]&&e.key&&e.key.length<=6&&e.key!=='Unidentified'&&e.key!=='Dead')nb.l=e.key.length===1?e.key.toUpperCase():e.key;
-       let lost='';KC.forEach(o=>{const q=KEYS[o.id];if(o!==c&&q&&q.c===id&&q.m===m){KEYS[o.id]=null;lost=o.name;}});KEYS[c.id]=nb;apply();drawK();say2(lost?'Era già usata: ho tolto la combinazione a “'+lost+'”.':'');};});
-     {const nm=elx('span','kdname',c.name);nm.title=c.name;r.append(nm,kb,rs);}list.appendChild(r);});}
-   drawNav();drawQ();drawK();
-   api.footer.appendChild(note);api.btn('Riporta tutto alle scelte di partenza',()=>{KC.forEach(c=>{KEYS[c.id]={c:c.c,m:c.m};});NAV=JSON.parse(JSON.stringify(NAVD));QK=Object.assign({},QKD);apply();drawNav();drawQ();drawK();say2('Tutto come all’inizio.');});api.btn('Chiudi',null,true);
-  },{w:760,id:'keysDlg'}).then(()=>{kRec=null;});}
+ function openKeys(){
+ if($('#keysDlg'))return;
+ const tr=(it,en)=>LANG==='it'?it:en,off=tr('Non assegnato','Unassigned');
+ const mods=MODS.concat([['ctrl+alt+shift','Ctrl + Alt + '+SH()]],MODS.slice(1).filter(([m])=>m!=='space').concat([['ctrl+alt+shift','Ctrl + Alt + '+SH()]]).map(([m,t])=>[m+'+space',t+' + '+SP()]));
+ const buttons=[[0,tr('Sinistro / punta','Left / tip')],[1,tr('Centrale','Middle')],[2,tr('Destro / penna','Right / pen')],[3,tr('Laterale 1','Side 1')],[4,tr('Laterale 2','Side 2')],[5,tr('Senza clic','No click')]];
+ const names={...NAVN,zoom2:tr('Zoom alternativo','Alternate zoom'),size2:tr('Dimensione alternativa','Alternate size')};
+ const label=k=>k==='size'?tr('Dimensione pennello','Brush size'):k==='pan'?tr('Sposta la vista','Pan'):T(names[k]);
+ const groups=[['nav',tr('Movimenti','Navigation')],['wheel',tr('Rotella','Wheel')],['feel',tr('Direzione e velocità','Direction and speed')],['quick',tr('Gesti rapidi','Quick gestures')],['keys',tr('Tastiera','Keyboard')]];
+ let tab='nav',rec=null;
+ dlg(tr('Scorciatoie e movimenti','Shortcuts and navigation'),api=>{
+  const b=api.body,bar=elx('div','kdbar'),tabs=elx('div','kdtabs'),search=elx('input','kdsearch'),area=elx('div','kdarea'),note=elx('div','hint kdnote');
+  b.classList.add('kd');search.type='search';search.id='kdSearch';search.placeholder=tr('Cerca comando o combinazione…','Search actions or bindings…');search.ariaLabel=search.placeholder;
+  bar.append(search,tabs);b.append(bar,area);note.setAttribute('role','status');
+  const btn=(name,fn,cls='btn')=>{const el=elx('button',cls,name);el.type='button';el.onclick=fn;return el;};
+  const select=(opts,v,id,fn)=>{const s=elx('select');s.id=id;
+   for(const [key,text] of opts)s.add(new Option(T(text),key));
+   s.value=String(v);s.onchange=()=>fn(s.value);return s;};
+  function stop(){kRec=null;rec=null;}
+  const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[+]/g,' ').trim();
+  function filter(){
+   const q=norm(search.value),parts=q.split(/\s+/);let count=0;
+   for(const el of tabs.children)el.setAttribute('aria-pressed',String(!q&&el.dataset.id===tab));
+   for(const sec of area.querySelectorAll('section')){
+    let any=false;
+    for(const r of sec.querySelectorAll('.kditem')){
+     const hay=norm(r.dataset.words+' '+sec.firstChild.textContent+' '+[...r.querySelectorAll('select')].map(s=>s.selectedOptions[0]?.textContent||'').join(' '));
+     const show=q?parts.every(x=>hay.includes(x)):sec.dataset.tab===tab;
+     r.hidden=!show;if(show){any=true;count++;}
+    }
+    sec.hidden=!any;
+   }
+   area.querySelector('.kdempty').hidden=count>0;
+  }
+  for(const [id,title] of groups){const el=btn(title,()=>{stop();tab=id;search.value='';render();area.scrollTop=0;},'kdtab');el.dataset.id=id;tabs.append(el);}
+  search.oninput=()=>{if(rec){stop();render();}filter();area.scrollTop=0;};
+  function section(id,title,info){
+   const s=elx('section');s.dataset.tab=id;s.append(elx('h3','kdg',title));
+   if(info)s.append(elx('p','hint',info));area.append(s);return s;
+  }
+  function row(s,name,words,...nodes){
+   const r=elx('div','kditem'),pair=elx('div','kdpair');
+   r.dataset.words=name+' '+words;
+   for(const el of nodes){if(!el.ariaLabel)el.ariaLabel=name;pair.append(el);}
+   r.append(elx('span','kdname',name),pair);s.append(r);return r;
+  }
+  const reset=(fn,show)=>{const el=btn('',fn,'ib kdreset');el.append(icon('i-undo'));el.title=el.ariaLabel=tr('Ripristina','Reset');el.hidden=!show;return el;};
+  function commit(lost=''){stop();apply();render();note.textContent=lost?tr('Riassegnato da ','Reassigned from ')+lost:'';}
+  function release(combo,except){
+   let lost='';
+   for(const c of KC){const x=KEYS[c.id];if(x&&c.id!==except&&[x.m,x.c].filter(Boolean).join('+')===combo){KEYS[c.id]=null;lost=c.name;}}
+   return lost;
+  }
+  function bindNav(k,v){
+   if(!v){NAV[k]=null;commit();return;}
+   if((v.b===0||v.b===5)&&!v.m){render();note.textContent=tr('La punta serve a dipingere. Abbinala a un tasto.','Choose a key to keep the tip free for painting.');return;}
+   let lost=release(v.m);
+   for(const o in names)if(o!==k&&sameN(NAV[o],v)){
+    if([k.replace('2',''),o.replace('2','')].sort().join()==='size,zoom')continue;
+    NAV[o]=null;lost=label(o);
+   }
+   if(v.b===0||v.b===5)for(const o in QK)if(QK[o]===v.m){QK[o]='';lost=T(QKN[o]);}
+   NAV[k]=v;commit(lost);
+  }
+  function bindKey(c,x){
+   let lost='';
+   if(x){
+    const combo=[x.m,x.c].filter(Boolean).join('+');lost=release(combo,c.id);
+    if(Object.hasOwn(motion.wheel,combo)){delete motion.wheel[combo];lost=tr('Rotella','Wheel');}
+    for(const k in names)if(NAV[k]?.m===combo){NAV[k]=null;lost=label(k);}
+   }
+   KEYS[c.id]=x;commit(lost);
+  }
+  function capture(el,done){
+   if(rec){rec.textContent=rec.dataset.before;rec.classList.remove('rec');}
+   rec=el;el.dataset.before=el.textContent;el.classList.add('rec');el.textContent=tr('Premi i tasti…','Press keys…');
+   note.textContent=tr('Esc annulla · Canc rimuove','Esc cancels · Delete clears');
+   kRec=e=>{
+    if(e.type!=='keydown')return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(['Control','Alt','Shift','Meta','AltGraph'].includes(e.key))return;
+    if(e.key==='Escape'){stop();render();return;}
+    if(['Delete','Backspace'].includes(e.key)){done(null);return;}
+    if(['Space','F11','F12'].includes(e.code)){note.textContent=tr('Tasto riservato. Scegline un altro.','Reserved key. Choose another.');return;}
+    const c=kId(e),x={c,m:kMods(e)};
+    if(!/^Key[A-Z]$/.test(c)&&!KN[c]&&e.key.length===1)x.l=e.key.toUpperCase();
+    done(x);
+   };
+  }
+  function render(){
+   const scroll=area.scrollTop;area.replaceChildren();note.textContent='';
+   const nav=section('nav',tr('Mouse e penna','Mouse and pen'),tr('Scegli un modificatore o premi il pulsante tastiera per registrare un tasto. Le modifiche si salvano subito.','Select a modifier or use the keyboard button to record a key. Changes are saved immediately.'));
+   const ps=select([['pan','PAN'],['alt','Alt + pulsanti (Maya, Substance)'],['blender','Blender'],['mio',tr('Personalizzato','Custom')]],preOf(),'kdPreset',v=>{
+    if(!PRE[v]){render();return;}
+    NAV=JSON.parse(JSON.stringify({...NAVD,...PRE[v].nav}));QK={...PRE[v].q};commit();
+   });
+   row(nav,tr('Schema dei pulsanti','Button layout'),'preset',ps);
+   for(const k of ['orbit','orbit2','pan','pan2','zoom','zoom2','size','size2']){
+    const n=NAV[k],opts=[['off',off],...mods];
+    if(n&&!opts.some(([v])=>v===n.m))opts.push([n.m,n.m.split('+').map(x=>x.startsWith('Key')?x.slice(3):x).join(' + ')]);
+    const ms=select(opts,n?n.m:'off','kdm_'+k,m=>bindNav(k,m==='off'?null:{m,b:n?.b??2}));
+    const bs=select(buttons,n?.b??2,'kdb_'+k,b=>bindNav(k,{m:n?.m||'',b:+b}));bs.disabled=!n;
+    const record=btn('⌨',()=>capture(record,x=>bindNav(k,x?{m:[x.m,x.c].filter(Boolean).join('+'),b:n?.b??0}:null)),'kdkey kdrecord');
+    record.title=record.ariaLabel=tr('Registra tasto per ','Record key for ')+label(k);
+    row(nav,label(k),k+' '+(k.startsWith('size')?'brush dimensioni diametro size pennello':'')+' '+(n?.m||''),ms,record,bs,reset(()=>bindNav(k,NAVD[k]?{...NAVD[k]}:null),!sameN(n,NAVD[k])));
+   }
+   nav.append(elx('p','hint',tr('Se zoom e dimensione condividono un gesto, sul modello regoli il pennello e sul vuoto fai zoom.','When zoom and size share a gesture, drag on the model to resize or outside it to zoom.')));
+   const actions=[['orbit',label('orbit')],['pan',label('pan')],['zoom','Zoom'],['bsize',label('size')],['off',off]];
+   function setting(s,key,name,opts,words=''){
+    const set=v=>{motion[key]=v;commit();},def=motionDefaults()[key];
+    row(s,name,words,select(opts,motion[key],'kdp_'+key,v=>set(typeof def==='boolean'?v==='true':v)),reset(()=>set(def),motion[key]!==def));
+   }
+   const extra=section('nav',tr('Altri gesti','Other gestures'));
+   setting(extra,'empty',tr('Trascina sul vuoto','Drag on empty space'),actions);
+   setting(extra,'touch',tr('Trascina con un dito','One-finger drag'),actions);
+   setting(extra,'snap',tr('Aggancia la rotazione','Snap rotation'),[...mods.filter(([m])=>['shift','ctrl','alt','space'].includes(m)),['off',off]]);
+   setting(extra,'hover',tr('Gesti Alt senza clic dello schema PAN','PAN Alt hover gestures'),[[true,tr('Automatici','Automatic')],[false,tr('Disattivati','Off')]]);
+   const wheel=section('wheel',tr('Rotella','Mouse wheel'),tr('Le combinazioni senza una scelta propria usano il movimento base.','Unassigned combinations inherit the base action.'));
+   const custom=Object.keys(motion.wheel).filter(m=>!mods.some(([key])=>key===m)).map(m=>[m,m.replace(/Key([A-Z])/,'$1').split('+').join(' + ')]);
+   const add=btn(tr('Aggiungi tasto + rotella','Add key + wheel'),()=>capture(add,x=>{
+    if(!x){stop();render();return;}
+    const combo=[x.m,x.c].filter(Boolean).join('+');
+    motion.wheel[combo]??='zoom';commit(release(combo));
+   }));
+   wheel.append(add);
+   for(const [m,title] of [mods[0],...custom,...mods.slice(1)]){
+    const opts=[['zoom','Zoom'],['size',label('size')],['panX',tr('Sposta in orizzontale','Pan horizontally')],['panY',tr('Sposta in verticale','Pan vertically')],['orbitX',tr('Ruota in orizzontale','Orbit horizontally')],['orbitY',tr('Ruota in verticale','Orbit vertically')],['off',tr('Disattivata','Disabled')]];
+    if(m)opts.unshift(['inherit',tr('Come la rotella base','Use base action')]);
+    const change=v=>{if(v==='inherit')delete motion.wheel[m];else motion.wheel[m]=v;commit();};
+    row(wheel,m?title+' + '+tr('rotella','wheel'):tr('Rotella base','Base action'),'wheel '+m,select(opts,motion.wheel[m]??'inherit','kdw_'+(m||'base').replaceAll('+','_'),change),reset(()=>change(m?'inherit':'zoom'),m?m in motion.wheel:motion.wheel[m]!=='zoom'));
+   }
+   for(const k of ['zoom','size','pan','orbit']){
+    const sec=section('feel',label(k));
+    if(k==='zoom'||k==='size'){
+     setting(sec,k+'Axis',tr('Asse del trascinamento','Drag axis'),[['both',tr('Orizzontale e verticale','Horizontal and vertical')],['x',tr('Orizzontale','Horizontal')],['y',tr('Verticale','Vertical')]]);
+     if(k==='zoom')setting(sec,'anchor',tr('Centro dello zoom','Zoom focus'),[['auto',tr('Predefinito PAN','PAN default')],['cursor',tr('Cursore','Cursor')],['center',tr('Centro vista','View center')]]);
+    }
+    const key=k+'Speed',speed=elx('input'),out=elx('output');
+    speed.type='range';speed.min='.1';speed.max='5';speed.step='.1';speed.value=motion[key];speed.id='kdp_'+key;
+    const undoSpeed=reset(()=>{motion[key]=1;commit();},motion[key]!==1);
+    speed.oninput=()=>{undoSpeed.hidden=+speed.value===1;out.textContent=Math.round(+speed.value*100)+'%';motion[key]=+speed.value;kSave();};out.textContent=Math.round(motion[key]*100)+'%';
+    row(sec,tr('Sensibilità','Sensitivity'),'velocità speed '+k,speed,out,undoSpeed);
+    for(const axis of k==='pan'||k==='orbit'?['X','Y']:['Reverse'])setting(sec,k+axis,tr('Direzione','Direction')+(axis==='Reverse'?'':' '+axis),[[false,tr('Normale','Normal')],[true,tr('Invertita','Reversed')]],'inverti '+k);
+   }
+   const quick=section('quick',tr('Tasto e punta della penna','Modifier and pen tip'));
+   for(const k in QKN)row(quick,T(QKN[k]),k,select([['',off],...mods.slice(1)],QK[k],'kdq_'+k,v=>{
+    let lost='';
+    if(v){
+     for(const o in QK)if(k!==o&&QK[o]===v&&![k,o].every(a=>a==='light'||a==='blur')){QK[o]='';lost=T(QKN[o]);}
+     for(const o in names)if([0,5].includes(NAV[o]?.b)&&NAV[o].m===v){NAV[o]=null;lost=label(o);}
+    }
+    QK[k]=v;commit(lost);
+   }));
+   const sections=new Map();
+   for(const c of KC){
+    const group=T(c.g);if(!sections.has(group))sections.set(group,section('keys',group));
+    const x=KEYS[c.id],def=c.step?null:{c:c.c,m:c.m},title=c.step?navSteps[c.id][LANG==='it'?0:1]:T(c.name);
+    const key=btn(x?lab(x):T('nessuno'),()=>capture(key,v=>bindKey(c,v)),'kdkey'+(x?'':' none'));key.id='kdk_'+c.id;
+    row(sections.get(group),title,c.id+' '+lab(x)+' '+(x?.m||'')+' '+(c.step?navSteps[c.id][1]:'')+(c.id.startsWith('size')?' dimensioni brush':''),key,reset(()=>bindKey(c,def),x?.c!==def?.c||x?.m!==def?.m));
+   }
+   area.append(elx('p','hint kdempty',tr('Nessun comando trovato.','No matching commands.')));filter();area.scrollTop=scroll;
+  }
+  render();api.footer.append(note);
+  api.btn(tr('Ripristina tutto','Reset all'),()=>{window.__keys.reset();stop();render();});
+  api.btn(tr('Chiudi','Close'),null,true);
+  queueMicrotask(()=>search.focus());
+ },{w:800,id:'keysDlg'}).then(()=>{kRec=null;});
+}
+
  window.addEventListener('blur',()=>{if(kRec&&$('#keysDlg')){kRec=null;const d=$('#keysDlg .kdkey.rec');if(d){d.classList.remove('rec');d.textContent=T('premi di nuovo qui');}}});
  /* dove si apre: Impostazioni, Aiuto → Scorciatoie, e una voce nel menu Modifica */
  {const ms=$('#miSettings');if(ms){const b=elx('button','mi','Scorciatoie e movimenti…');b.type='button';b.id='miKeys';b.addEventListener('click',()=>{closeMenus();openKeys();});ms.parentNode.insertBefore(b,ms.nextSibling);}
   const kp=$('#keysPop .body');if(kp){const p=elx('p','hint kpnote','Questo elenco mostra le scelte di partenza. '),a=elx('button','btn','Cambia scorciatoie e movimenti…');a.type='button';a.id='keysEdit';a.addEventListener('click',()=>{$('#keysPop').hidden=true;openKeys();});p.appendChild(a);kp.insertBefore(p,kp.firstChild);}}
- window.__keys={open:openKeys,get keys(){return KEYS;},get nav(){return NAV;},get quick(){return QK;},label:id=>lab(KEYS[id]),reset(){KC.forEach(c=>{KEYS[c.id]={c:c.c,m:c.m};});NAV=JSON.parse(JSON.stringify(NAVD));QK=Object.assign({},QKD);apply();},set(id,b){KEYS[id]=b;apply();},setNav(k,v){NAV[k]=v;apply();},setQuick(k,v){QK[k]=v;apply();}};
+ window.__keys={open:openKeys,get keys(){return KEYS;},get nav(){return NAV;},get quick(){return QK;},label:id=>lab(KEYS[id]),get motion(){return motion;},reset(){motion=motionDefaults();KC.forEach(c=>{KEYS[c.id]=c.step?null:{c:c.c,m:c.m};});NAV=JSON.parse(JSON.stringify(NAVD));QK=Object.assign({},QKD);apply();},set(id,b){KEYS[id]=b;apply();},setNav(k,v){NAV[k]=v;apply();},setQuick(k,v){QK[k]=v;apply();}};
  hints();})();
 /* ---------- v76. Vista Compose (tasto 4): il modello come nel gioco.
    Dal colore dipinto si ricavano le altre texture del materiale:
@@ -8016,8 +8269,8 @@ const GUIDE=[
    'Open [[studioBrush|Library]] to find a brush and [[influence|Surface]] to adjust effects on your model.','- **Stroke**: spacing, scatter, taper in and out, stabilisation;','- **Shape**: the tip, edge hardness, roundness, angle;','- **Grain**: a second tip working inside the stroke;','- **Dynamics**: random variation of size and opacity;','- **Colour**: variation of hue, saturation and brightness;','- **Wet mix**: how much the brush pulls colour already laid down;','- **Pen**: what pressure controls.',
    'Draw in the **test pad** on the right. Changes update your existing strokes. **Clear** removes them. “Reset this brush” goes back to the starting values.']}},
  {id:'abr',t:{it:'Pennelli di Photoshop (.abr)',en:'Photoshop brushes (.abr)'},k:'importa abr photoshop punte trama motivo texture pattern grana seconda punta dispersione import tips dual scatter',show:{menu:'[data-click="#fileAbr"]'},
-  b:{it:['File → Importa → **Importa un file .abr** carica un file di pennelli di Photoshop: i pennelli arrivano in un gruppo con il nome del file.','PAN legge punta, dimensione, spaziatura, angolo e rotondità; pressione su dimensione, rotondità, opacità e flusso con i loro minimi; variazioni casuali; il tratto che si assottiglia lungo il percorso; dispersione e numero di colpi, anche legati alla pressione; variazioni di colore; la **seconda punta** (qui “Grana”) con metodo, scala, spaziatura, dispersione e numero di colpi; e la **trama**, il motivo che dà la grana al tratto, con metodo, profondità, grandezza e inversione. La grandezza della trama è in pixel dello schermo e non cambia con la dimensione del pennello, come in Photoshop.','- Tutto resta regolabile nelle [[bopt]]: la trama ha la sua pagina, **Trama**, e una trama importata si può dare a qualsiasi pennello.','- Le punte più grandi di 1024 punti vengono ridotte, e un pennello oltre i 600 px parte da 600.','! Non hanno un equivalente: bordi bagnati, dissolvenza a passi di angolo e rotondità, rotazione e rotella della penna, numero di colpi e dispersione legati all’inclinazione (restano al valore pieno), trama applicata a ogni singolo colpo (viene applicata al tratto).','“Togli i pennelli importati” li rimuove tutti; punte e trame usate da un tuo pennello restano.'],
-  en:['File → Import → **Import an .abr file** loads a Photoshop brush file: the brushes arrive in a group named after the file.','PAN reads tip, size, spacing, angle and roundness; pressure on size, roundness, opacity and flow with their minimums; random variations; the stroke thinning out along its path; scatter and dab count, also tied to pressure; colour variations; the **second tip** (here “Grain”) with mode, scale, spacing, scatter and count; and the **texture**, the pattern that gives the stroke its grain, with mode, depth, size and invert. The texture size is in screen pixels and does not change with the brush size, as in Photoshop.','- Everything stays adjustable in [[bopt]]: the texture has its own page, **Texture**, and an imported texture can be given to any brush.','- Tips larger than 1024 points are reduced, and a brush above 600 px starts at 600.','! No equivalent for: wet edges, stepped fade of angle and roundness, pen rotation and wheel, dab count and scatter tied to tilt (they stay at full value), texture applied to each single dab (it is applied to the stroke).','“Remove imported brushes” removes them all.']}}]},
+  b:{it:['Premi **+** nei pennelli e scegli **Importa pennelli (.abr)** oppure usa File → Importa → **Importa un file .abr**. Il gruppo prende il nome del file.','PAN legge punta, dimensione, spaziatura, angolo e rotondità; pressione su dimensione, rotondità, opacità e flusso con i loro minimi; variazioni casuali; il tratto che si assottiglia lungo il percorso; dispersione e numero di colpi, anche legati alla pressione; variazioni di colore; la **seconda punta** (qui “Grana”) con metodo, scala, spaziatura, dispersione e numero di colpi; e la **trama**, il motivo che dà la grana al tratto, con metodo, profondità, grandezza e inversione. La grandezza della trama è in pixel dello schermo e non cambia con la dimensione del pennello, come in Photoshop.','- Tutto resta regolabile nelle [[bopt]]: la trama ha la sua pagina, **Trama**, e una trama importata si può dare a qualsiasi pennello.','- Le punte più grandi di 1024 punti vengono ridotte, e un pennello oltre i 600 px parte da 600.','! Non hanno un equivalente: bordi bagnati, dissolvenza a passi di angolo e rotondità, rotazione e rotella della penna, numero di colpi e dispersione legati all’inclinazione (restano al valore pieno), trama applicata a ogni singolo colpo (viene applicata al tratto).','“Togli i pennelli importati” li rimuove tutti; punte e trame usate da un tuo pennello restano.'],
+  en:['Use **+** in Brushes and choose **Import brushes (.abr)** or use File → Import → **Import an .abr file**. The group takes the file name.','PAN reads tip, size, spacing, angle and roundness; pressure on size, roundness, opacity and flow with their minimums; random variations; the stroke thinning out along its path; scatter and dab count, also tied to pressure; colour variations; the **second tip** (here “Grain”) with mode, scale, spacing, scatter and count; and the **texture**, the pattern that gives the stroke its grain, with mode, depth, size and invert. The texture size is in screen pixels and does not change with the brush size, as in Photoshop.','- Everything stays adjustable in [[bopt]]: the texture has its own page, **Texture**, and an imported texture can be given to any brush.','- Tips larger than 1024 points are reduced, and a brush above 600 px starts at 600.','! No equivalent for: wet edges, stepped fade of angle and roundness, pen rotation and wheel, dab count and scatter tied to tilt (they stay at full value), texture applied to each single dab (it is applied to the stroke).','“Remove imported brushes” removes them all.']}}]},
 {id:'tools',t:{it:'Selezioni e riempimenti',en:'Selections and fills'},topics:[
  {id:'select',t:{it:'Lazo e bacchetta magica',en:'Lasso and magic wand'},k:'selezione seleziona contorno sfuma tolleranza deseleziona inverti selection feather tolerance',show:{sel:'#tool_lasso'},
   b:{it:['- **Lazo** ({k:tLasso}): disegni un contorno sul modello; può partire anche dal vuoto.','- **Bacchetta magica** ({k:tWand}): un clic seleziona i colori simili; Tolleranza decide quanto simili, “Solo zone contigue” si ferma ai confini.',
@@ -8130,9 +8383,9 @@ const GUIDE=[
    'View → **Panel layout**: Wide canvas, Default, Tools on the right, Two columns, and your saved layout.']}},
  {id:'keys',t:{it:'Scorciatoie e movimenti',en:'Shortcuts and movements'},k:'tasti scorciatoie movimenti schema blender 3dcoat maya personalizza shortcuts keys',show:{menu:'#miKeys'},
   b:{it:['Modifica → **Scorciatoie e movimenti** cambia tutto:','- **Movimenti** con penna e mouse (ruota, sposta, zoom, dimensione del pennello): scegli uno schema pronto (PAN, Alt + pulsanti come 3DCoat e Maya, tasto centrale come Blender) o componi il tuo;','- **tasti tenuti premuti mentre dipingi** (cancella, sfuma, preleva, luce);','- **tutti i tasti** dei comandi: clic sul tasto e premi quello nuovo.',
-   'Le scelte valgono subito e restano alla riapertura. Zoom e spostamento valgono anche nell’[[ref|immagine di riferimento]]. Aiuto → Scorciatoie mostra l’elenco delle scelte di partenza.'],
+   'Le scelte valgono subito e restano alla riapertura. Zoom e spostamento valgono anche nell’[[ref|immagine di riferimento]]. Aiuto → Scorciatoie apre lo stesso pannello. Cerca un comando o una combinazione. In Rotella scegli un’azione per ogni combinazione. In Direzione e velocità regoli gli assi, il verso e la sensibilità.'],
   en:['Edit → **Shortcuts and movements** changes everything:','- **Movements** with pen and mouse (orbit, pan, zoom, brush size): pick a ready scheme (PAN, Alt + buttons like 3DCoat and Maya, middle button like Blender) or compose your own;','- **keys held while painting** (erase, blur, pick, light);','- **all command keys**: click the key and press the new one.',
-   'Choices apply at once and persist. Zoom and pan also apply in the [[ref|reference image]]. Help → Shortcuts lists the starting choices.']}},
+   'Choices apply at once and persist. Zoom and pan also apply in the [[ref|reference image]]. Help → Shortcuts opens the same panel. Search for actions or bindings. Use Wheel to assign scrolling and Direction and speed to change axes, direction and sensitivity.']}},
  {id:'pen',t:{it:'Penna e tavoletta',en:'Pen and tablet'},k:'huion wacom windows ink driver pressione diagnostica tavoletta pen tablet pressure',show:{menu:'#miSettings'},
   b:{it:['In Modifica → **Impostazioni**:','- **Lettura della penna**: Windows Ink (predefinito) oppure Driver della tavoletta, che legge la penna direttamente dal driver. La seconda scelta c’è solo nell’app per Windows e serve quando i pulsanti della penna non si comportano bene;','- il riquadro **Prova la penna** mostra pressione e pulsanti;','- **Movimenti morbidi della vista** e velocità di rotazione;','- **Superficie a bassa latenza**: meno ritardo della penna. Se a tutto schermo la vista va a scatti, prova a spegnerla.',
    'Aiuto → Diagnostica della penna registra cosa arriva dalla tavoletta, utile per segnalare un problema.'],
@@ -8274,8 +8527,8 @@ const GUIDE=[
  const UI={it:{title:'Guida di PAN',find:'Cerca nella guida…',none:'Nessuna pagina trovata per',show:'Mostrami dov’è',back:'Torna alla guida',prev:'Precedente',next:'Successiva',res:'Risultati',menu:'Guida di PAN…',hint:'Clic qui o Esc per tornare'},
   en:{title:'PAN guide',find:'Search the guide…',none:'No page found for',show:'Show me where',back:'Back to the guide',prev:'Previous',next:'Next',res:'Results',menu:'PAN guide…',hint:'Click here or Esc to go back'}},U=k=>UI[L()][k];
  const MOD={it:{'':'',ctrl:'Ctrl',alt:'Alt',shift:'Maiusc',space:'Spazio','ctrl+alt':'Ctrl + Alt','ctrl+shift':'Ctrl + Maiusc','alt+shift':'Alt + Maiusc'},en:{'':'',ctrl:'Ctrl',alt:'Alt',shift:'Shift',space:'Space','ctrl+alt':'Ctrl + Alt','ctrl+shift':'Ctrl + Shift','alt+shift':'Alt + Shift'}},
-  BT={it:['tasto sinistro o punta','tasto centrale','tasto destro o pulsante della penna'],en:['left button or pen tip','middle button','right button or pen side button']};
- function navLab(k){const n=NAV[k];if(!n)return L()==='en'?'(not assigned)':'(non assegnato)';const m=MOD[L()][n.m]||n.m;return(m?m+' + ':'')+BT[L()][n.b]+(L()==='en'?', drag':', trascina');}
+  BT={it:['tasto sinistro o punta','tasto centrale','tasto destro o pulsante della penna','laterale 1','laterale 2','senza clic'],en:['left button or pen tip','middle button','right button or pen side button','side 1','side 2','no click']};
+ function navLab(k){const n=NAV[k];if(!n)return L()==='en'?'(not assigned)':'(non assegnato)';const m=n.m.split('+').map(v=>MOD[L()][v]||v.replace(/^Key/, '')).join(' + ');return(m?m+' + ':'')+BT[L()][n.b]+(L()==='en'?', drag':', trascina');}
  function keyLab(id){let t='';try{t=window.__keys.label(id)||'';}catch(err){}if(!t)return L()==='en'?'(no key)':'(nessun tasto)';return L()==='en'?t.replace(/Maiusc/g,'Shift').replace(/Spazio/g,'Space'):t;}
  function inline(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\{k:(\w+)\}/g,(m,id)=>'<kbd>'+esc(keyLab(id))+'</kbd>').replace(/\{nav:(\w+)\}/g,(m,id)=>'<kbd>'+esc(navLab(id))+'</kbd>').replace(/\[\[(\w+)(?:\|([^\]]+))?\]\]/g,(m,id,lab)=>{const t=TOP.get(id);return t?'<a href="#" data-go="'+id+'">'+(lab||esc(tx(t.t)))+'</a>':'';});}
  function bodyHtml(t){const out=[];let ul=false;tx(t.b).forEach(p=>{if(p.startsWith('- ')){if(!ul){out.push('<ul>');ul=true;}out.push('<li>'+inline(p.slice(2))+'</li>');return;}if(ul){out.push('</ul>');ul=false;}if(p.startsWith('! '))out.push('<p class="gtip">'+inline(p.slice(2))+'</p>');else out.push('<p>'+inline(p)+'</p>');});if(ul)out.push('</ul>');return out.join('');}
@@ -8508,7 +8761,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Pennelli ABR migliorati, icone degli strumenti e salvataggio prima degli aggiornamenti. Reimporta i file ABR per aggiornare i preset.','Improved ABR brushes, tool icons and saving before updates. Reimport ABR files to refresh presets.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Personalizza i movimenti, la rotella e i tasti in Aiuto → Scorciatoie. Il pulsante + dei pennelli permette anche di importare file ABR.','Customize navigation, wheel and keyboard bindings in Help → Shortcuts. The brush + button also imports ABR files.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -10392,7 +10645,7 @@ canvas.addEventListener('pointerdown',closeMenus,true);
 function togglePop(v){if(tool==="heal"&&v!==false)return;const p=$('#brushPop'),lf=document.querySelector('.left'),show=v===undefined?p.hidden:v,was=!p.hidden;$('#brushOpt').setAttribute('aria-expanded',show?'true':'false');if(show){p.classList.remove('closing');p.hidden=false;if(lf)lf.classList.add('bsopen');if(window.__bs)window.__bs.open();if(!was)bsMorph(p,true);}else{window.__bs?.close();if(was)bsMorph(p,false);p.hidden=true;if(lf)lf.classList.remove('bsopen');}}
 $('#brushOpt').addEventListener('click',()=>togglePop());$('#popClose').addEventListener('click',()=>togglePop(false));
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenus();togglePop(false);openBif(false);$('#keysPop').hidden=true;}});
-$('#keysOpen').addEventListener('click',()=>{$('#keysPop').hidden=false;});$('#keysClose').addEventListener('click',()=>{$('#keysPop').hidden=true;});
+$('#keysOpen').addEventListener('click',()=>window.__keys.open());$('#keysClose').addEventListener('click',()=>{$('#keysPop').hidden=true;});
 document.addEventListener('pointerdown',e=>{if(!$('#keysPop').hidden&&!e.target.closest('#keysPop,.menus'))$('#keysPop').hidden=true;if(!$('#ctx').hidden&&!e.target.closest('#ctx'))$('#ctx').hidden=true;},true);
 /* tasto destro su un livello: i comandi più usati, lì dove servono */
 $('#layerList').addEventListener('contextmenu',e=>{const r=e.target.closest('.layer');if(!r)return;e.preventDefault();if(S)return;closeMenus();
