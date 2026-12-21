@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 121,
+ "version": 122,
  "file": "index.html",
- "sha256": "f9e6e8f41f42c182da84e8b6fa9b0a0949f83c6856514a0e3dcc9e0f8e854160",
- "note": "Compose aggiunge Neutro, Esterno giorno, Esterno notte e Interno caldo. Nuova risposta dei materiali alla luce, controluce e soglia del bloom. I progetti conservano il profilo scelto."
+ "sha256": "a320d34d3f88782534665ff5c90b5eaac3acce815cde11496a66a11a3ab279d3",
+ "note": "Compose cambia luce senza rigenerare le mappe. Bloom più leggero, riflessi più stabili e ombre più leggibili nei preset notte e interno."
 }

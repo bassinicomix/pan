@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="121">
+<meta name="lab-version" content="122">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2400,12 +2400,17 @@ vec3 environmentColor(vec3 paint,vec3 n,vec3 view,vec3 sun,vec3 back,vec3 kick,v
  float hard=min(.988,uCmE.x);
  float facing=sqrt(max(0.,dot(n,sun)));
  float lit=clamp(.5+(facing-.5-hard*relief)/max(.012,1.-hard),0.,1.);
- vec3 key=linearRGB(uLc/max(.001,uLk.w))*uLk.w*lit*shadow;
+ vec3 key=uLc*lit*shadow;
  float rough=clamp(maps.z+uCmA.y,0.,1.);
  vec3 tangent=cross(n,sun);
  vec3 glossy=normalize(n+tangent*inversesqrt(max(dot(tangent,tangent),.00001))*relief*uCmE.z);
  vec3 halfway=(sun+view)/max(.0001,length(sun+view));
- float shine=pow(clamp(dot(glossy,halfway),0.,1.),2.*exp2(12.*(1.-rough)));
+ // Broaden sub-pixel highlights at grazing angles while conserving their energy.
+ float power=2.*exp2(12.*(1.-rough));
+ vec3 dx=dFdx(glossy),dy=dFdy(glossy);
+ float variance=min(.02,.08*(dot(dx,dx)+dot(dy,dy)));
+ float filtered=power/(1.+variance*power);
+ float shine=pow(clamp(dot(glossy,halfway),0.,1.),filtered)*(filtered+2.)/(power+2.);
  float y=dot(base,vec3(.30,.60,.10));
  vec3 tint=mix(vec3(1.),base/max(.002,y),maps.w);
  vec3 reflection=key*tint*(shine*(1.-.95*rough)*maps.y*uCmE.w*uGrade.z);
@@ -2415,10 +2420,11 @@ vec3 environmentColor(vec3 paint,vec3 n,vec3 view,vec3 sun,vec3 back,vec3 kick,v
  float rim=pow(side,1.+4.*uRim.y)*mix(.25,1.,shadow)*mix(.15,edge,uRim.z);
  vec3 accent=kick*rim*min(1.7,.58+.045/max(.025,y));
  vec3 hdr=(base*(ambient+key+accent)+reflection)*uGrade.x;
- vec3 graded=mix(vec3(dot(hdr,vec3(.2126,.7152,.0722))),hdr,uGrade.y);
+ float lum=dot(hdr,vec3(.2126,.7152,.0722));
+ vec3 graded=mix(vec3(lum),hdr,mix(1.,uGrade.y,smoothstep(.005,.11,lum)));
  // Soft shoulder leaves low and mid tones almost linear.
  vec3 c=max(graded,vec3(0.));
- vec3 display=c/pow(1.+c*c,vec3(.5));
+ vec3 display=c*inversesqrt(1.+c*c);
  return mix(12.92*display,1.055*pow(display,vec3(1./2.4))-.055,step(vec3(.0031308),display));
 }
 /* come cmLit, per il controluce: rw.x sposta il confine della zona illuminata, rw.y lo rende più netto */
@@ -3818,7 +3824,8 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  {const cm=(cmOn||axV)&&CM.a?CM:null;gl.uniform1i(q.u.uCm,cm?(axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
  {const o=scene.other,on=!!(o&&o.tex);bind(4,on?o.tex:whiteT,q.u.uOther);gl.uniform1i(q.u.uOtherOn,on?(uvPos(o.set)>uvPos(scene.uvPaint)?2:1):0);gl.uniform1i(q.u.uOtherPm,on&&o.snap?1:0);gl.uniform1f(q.u.uRep,on?o.rep:1);gl.uniform3fv(q.u.uBase,BASE_COL);}
- {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const D=(NB.light.d2||1.6)*bb.r;gl.uniform3f(q.u.uP2,bb.c[0]+L2[0]*D,bb.c[1]+L2[1]*D,bb.c[2]+L2[2]*D);gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);gl.uniform3fv(q.u.uEyeF,eye);if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,envOn?l.k:1.2);{const k1=typeof l.k==='number'?l.k:1;gl.uniform3f(q.u.uLc,c1[0]*k1,c1[1]*k1,c1[2]*k1);}gl.uniform3f(q.u.uLc2,c2[0]*k2,c2[1]*k2,c2[2]*k2);gl.uniform3f(q.u.uRim,clamp(+l.rw||0,-.5,.5),clamp(+l.rs||0,0,1),clamp(+l.re||0,0,1));}else{gl.uniform3f(q.u.uRim,0,0,0);gl.uniform4f(q.u.uLk,0,0,.38,1.12);gl.uniform3f(q.u.uLc,1,1,1);gl.uniform3f(q.u.uLc2,0,0,0);}}
+ {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const D=(NB.light.d2||1.6)*bb.r;gl.uniform3f(q.u.uP2,bb.c[0]+L2[0]*D,bb.c[1]+L2[1]*D,bb.c[2]+L2[2]*D);gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);gl.uniform3fv(q.u.uEyeF,eye);if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,envOn?l.k:1.2);{const k1=typeof l.k==='number'?l.k:1;if(envOn)gl.uniform3fv(q.u.uLc,c1.map(c=>(c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4))*k1));
+ else gl.uniform3f(q.u.uLc,c1[0]*k1,c1[1]*k1,c1[2]*k1);}gl.uniform3f(q.u.uLc2,c2[0]*k2,c2[1]*k2,c2[2]*k2);gl.uniform3f(q.u.uRim,clamp(+l.rw||0,-.5,.5),clamp(+l.rs||0,0,1),clamp(+l.re||0,0,1));}else{gl.uniform3f(q.u.uRim,0,0,0);gl.uniform4f(q.u.uLk,0,0,.38,1.12);gl.uniform3f(q.u.uLc,1,1,1);gl.uniform3f(q.u.uLc2,0,0,0);}}
  gl.uniform1i(q.u.uPeel,0);bind(9,whiteT,q.u.uPriorZ);bind(10,whiteT,q.u.uPriorColor);
  if(!flatUV&&!axV&&(vm===1||vm===2)&&transparency.needed()){
   transparency.draw(q,mini,toTex,target);return;
@@ -7387,7 +7394,7 @@ function nbInit(){const pop=elx('div','nbpop isl'),hd=elx('header'),h=elx('h2','
   [rA2,rE2].forEach(r=>r.querySelector('input').addEventListener('change',keepL));NB.oppRows=[];oc.addEventListener('change',()=>{NB.light.opp=oc.checked;nbOppSync(true);dirty=true;keepL();});
   const r2=elx('div','row nbcol'),l2=elx('label','','Colore'),c2=elx('input');c2.type='color';c2.id='nbCol2';c2.value=NB.light.col2;l2.htmlFor='nbCol2';c2.addEventListener('input',()=>{NB.light.col2=c2.value;dirty=true;keepL();});r2.append(l2,c2);f2.appendChild(r2);
   const r3=sl(f2,'nbRimK','Forza',NB.light,'rimK',0,5,.01,pc,()=>{dirty=true;});r3.querySelector('input').addEventListener('change',keepL);
-  [r2,r3,rO].forEach(x=>x.classList.add('nbsub'));const showRim=()=>{rO.hidden=true;r2.hidden=r3.hidden=rA2.hidden=rE2.hidden=rD2.hidden=rW.hidden=rS.hidden=rEd.hidden=!NB.light.rim;};showRim();cb.addEventListener('change',()=>{NB.light.rim=cb.checked;showRim();dirty=true;keepL();});
+  [r2,r3,rO].forEach(x=>x.classList.add('nbsub'));const showRim=()=>{rO.hidden=true;r2.hidden=r3.hidden=rA2.hidden=rE2.hidden=rD2.hidden=rW.hidden=rS.hidden=rEd.hidden=!NB.light.rim;};NB.syncRim=showRim;showRim();cb.addEventListener('change',()=>{NB.light.rim=cb.checked;showRim();dirty=true;keepL();});
    {const rimBox=elx('fieldset','nbrim');rimBox.id='nbRimBox';[ck,rA2,rE2,rW,rS,rEd,rD2,r2,r3].forEach(e=>{e.classList.remove('nbsub');rimBox.appendChild(e);});f2.appendChild(rimBox);NB.rimBox=rimBox;}}
  f2.querySelector('legend').title=T('Tieni premuto Shift e trascina fuori dal modello per far girare la luce attorno alla vista (cambia la direzione, non l’altezza). Sul modello Shift sfuma, come nella vista del colore.');{const az=f2.querySelector('#nbAz');if(az)az.closest('.row').title=T('Tieni premuto Shift e trascina fuori dal modello per far girare la luce attorno alla vista (cambia la direzione, non l’altezza). Sul modello Shift sfuma, come nella vista del colore.');}
  const row=elx('div','nbrow'),spin=elx('button','btn','Fai girare la luce'),seg=elx('div','seg nbseg');spin.type='button';spin.id='nbSpin';spin.setAttribute('aria-pressed','false');
@@ -7874,7 +7881,10 @@ CM.tx={n:true,o:true,r:true,g:true,b:true};
  const row=elx('div','nbrow cmload'),b1=elx('button','btn','Carica Offset…'),b2=elx('button','btn','Carica Specular…');b1.type=b2.type='button';b1.id='cmLoadOff';b2.id='cmLoadSpec';b1.addEventListener('click',()=>$('#fileOff').click());b2.addEventListener('click',()=>$('#fileSpec').click());row.append(b1,b2);f.appendChild(row);
  f.appendChild(elx('p','hint','Con “+” nei livelli aggiungi un livello Offset, Specular, Roughness o Tint: lì dipingi in grigio il valore della mappa (bianco alto, nero basso) e il colore non cambia.'));
  body.insertBefore(f,first);
- pop.querySelectorAll('input[type=range]').forEach(r=>r.addEventListener('input',()=>{ax.stale=true;}));$('#cmReset').addEventListener('click',()=>{ax.stale=true;});
+ // Only texture controls affect the generated channels.
+ pop.querySelectorAll('input[type=range]').forEach(r=>{
+  if(/^cm(O[kr]|[RGB][01g])$/.test(r.id))r.addEventListener('input',()=>{ax.stale=true;});
+ });$('#cmReset').addEventListener('click',()=>{ax.stale=true;});
  Object.assign(window.__cm,{get tx(){return CM.tx;},axInfo:()=>({on:ax.on.slice(),n:ax.n}),addLayer:k=>addPaintLayer(k),importAx:(f,s)=>importAx(f,s)});}
 
 /* ---------- v77. Cursori: il valore si può scrivere (clic sul numero) e, con il puntatore sulla maniglia, la rotella va di un passo alla volta ---------- */
@@ -8052,10 +8062,10 @@ const studioLooks={
   key:[138,42,'#ffffff',.92],edge:[45,55,'#ffffff',0],glow:[0,.8],grade:[1,1,1]},
  day:{labels:['Esterno giorno','Day exterior'],sky:[.35,.49,.79],mid:[.14,.16,.24],floor:[.045,.04,.05],
   key:[126,36,'#e3c9a1',2],edge:[55,58,'#ffdea2',2.8],glow:[.24,.75],grade:[1.32,1.05,3.8]},
- night:{labels:['Esterno notte','Night exterior'],sky:[.13,.19,.4],mid:[.038,.052,.095],floor:[.05,.055,.08],
+ night:{labels:['Esterno notte','Night exterior'],sky:[.13,.19,.4],mid:[.047,.063,.11],floor:[.05,.055,.08],
   key:[42,25,'#65999b',1.05],edge:[130,52,'#82b5ff',4.6],glow:[.48,.94],grade:[1.12,1.22,5]},
  warm:{labels:['Interno caldo','Warm interior'],sky:[.31,.2,.13],mid:[.105,.075,.066],floor:[.045,.026,.016],
-  key:[151,27,'#ffbd77',2.16],edge:[12,68,'#ff9b50',2.2],glow:[.38,.54],grade:[1.24,1.08,3.2]}
+  key:[151,27,'#ffbd77',2.16],edge:[12,68,'#ff9b50',2.2],glow:[.32,.56],grade:[1.24,1.08,3.2]}
 };
 function environmentUniforms(u,enabled){
  const p=enabled&&Object.hasOwn(studioLooks,CM.bl?.profile)?studioLooks[CM.bl.profile]:null;
@@ -8085,7 +8095,7 @@ function setupStudioLooks(row){
   out.textContent=Number(range.value).toFixed(2);
  };
  range.oninput=()=>{CM.bl.threshold=+range.value;bloomUi();dirty=true;};
- range.onchange=()=>autosaveSoon();
+ for(const control of [range,$('#cmBloom'),$('#cmBloomK')])control.addEventListener('change',()=>autosaveSoon());
  function apply(){
   const id=pick.value,p=studioLooks[id],v=lookGet();
   if(p&&v.bl.profile==='classic')v.classic={light:{...v.light},bl:{...v.bl}};
@@ -8100,7 +8110,13 @@ function setupStudioLooks(row){
    }else v.light={...NB.light0};
    v.classic=null;
   }
-  lookSet(v);lyShow('all');autosaveSoon();
+  // A light change must leave pending paint and map updates intact.
+  CM.classic=v.classic;
+  Object.assign(CM.bl,v.bl);
+  Object.assign(NB.light,v.light,{spin:false});
+  syncLightingUi();
+  if(CM.show!=='all')lyShow('all');
+  dirty=true;autosaveSoon();
  }
  pick.onchange=apply;reset.onclick=apply;bloomUi();
 }
@@ -8117,17 +8133,37 @@ function lookSet(v){const d=lookDefaults();v=v&&typeof v==='object'?v:{};const m
  mix(CM.par,d.cm,v.cm);mix(CM.tx,d.tx,v.tx);mix(CM.bl,d.bl,v.bl);
  if(!Object.hasOwn(studioLooks,CM.bl.profile))CM.bl.profile='classic';
  CM.bl.threshold=clamp(CM.bl.threshold,.1,1);mix(NB.par,d.nb,v.nb);mix(NB.light,d.light,v.light);NB.light.spin=false;
- try{if(window.__cm&&window.__cm.sync)window.__cm.sync();Object.keys(CM.tx).forEach(k=>{const c=document.getElementById('cmT_'+k);if(c)c.checked=CM.tx[k];});if(typeof bloomUi==='function')bloomUi();
-  (NB.ui||[]).forEach(f=>f());[['nbInv',NB.par.inv],['nbRim',NB.light.rim],['nbOpp',NB.light.opp!==false],['nbShadow',!!NB.light.sh]].forEach(([id,x])=>{const c=document.getElementById(id);if(c)c.checked=x;});
-  [['nbCol',NB.light.col],['nbCol2',NB.light.col2]].forEach(([id,x])=>{const c=document.getElementById(id);if(c)c.value=x;});{const f=$('#nbFmt');if(f)f.value=NB.par.fmt;}{const c=$('#nbRim');if(c)c.dispatchEvent(new Event('change'));}
-  const sb=$('#nbSpin');if(sb)sb.setAttribute('aria-pressed','false');}catch(err){console.error(err);}
+ try{if(window.__cm&&window.__cm.sync)window.__cm.sync();Object.keys(CM.tx).forEach(k=>{const c=document.getElementById('cmT_'+k);if(c)c.checked=CM.tx[k];});syncLightingUi();}catch(err){console.error(err);}
  NB.stale=true;NB.liveD=true;CM.stale=true;if(typeof ax!=='undefined'&&ax)ax.stale=true;dirty=true;renderLayers();}
+function syncLightingUi(){
+ if(typeof bloomUi==='function')bloomUi();
+  (NB.ui||[]).forEach(f=>f());[['nbInv',NB.par.inv],['nbRim',NB.light.rim],['nbOpp',NB.light.opp!==false],['nbShadow',!!NB.light.sh]].forEach(([id,x])=>{const c=document.getElementById(id);if(c)c.checked=x;});
+  [['nbCol',NB.light.col],['nbCol2',NB.light.col2]].forEach(([id,x])=>{const c=document.getElementById(id);if(c)c.value=x;});{const f=$('#nbFmt');if(f)f.value=NB.par.fmt;}NB.syncRim?.();
+  const sb=$('#nbSpin');if(sb)sb.setAttribute('aria-pressed','false');}
 /* ---------- v81. Bloom leggero in Compose: le parti più luminose si allargano un poco, come nel gioco ---------- */
 var BLM=null;
-const FS_BLB=HEAD+'uniform sampler2D uT;uniform float uThr;out vec4 o;void main(){ivec2 b=ivec2(gl_FragCoord.xy)*4,sz=textureSize(uT,0);vec3 a=vec3(0.);for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec3 c=texelFetch(uT,min(b+ivec2(i,j),sz-1),0).rgb;if(uThr<0.){a+=c;continue;}vec3 energy=pow(c,vec3(2.2));energy*=inversesqrt(max(vec3(.06),1.-energy*energy));float peak=max(energy.r,max(energy.g,energy.b));float cutoff=pow(uThr,2.2);float knee=max(.001,cutoff*.5);float soft=clamp(peak-cutoff+knee,0.,2.*knee);a+=energy*max(peak-cutoff,soft*soft/(4.*knee))/max(peak,.00001);}a/=16.;if(uThr<0.)a*=clamp((max(a.r,max(a.g,a.b))-.72)/.28,0.,1.);o=vec4(a,1.);}';
-const FS_BLR=HEAD+'uniform sampler2D uT;uniform vec2 uD;uniform float uS;out vec4 o;void main(){vec2 sz=vec2(textureSize(uT,0)),uv=gl_FragCoord.xy/sz;int n=int(ceil(uS*2.5));vec3 a=vec3(0.);float ws=0.;for(int i=-n;i<=n;i++){float w=exp(-float(i*i)/(2.*uS*uS));a+=texture(uT,uv+uD*float(i)/sz).rgb*w;ws+=w;}o=vec4(a/ws,1.);}';
-const FS_BLC=HEAD+'uniform sampler2D uS,uB;uniform float uK;out vec4 o;void main(){vec2 sz=vec2(textureSize(uS,0));vec3 c=texelFetch(uS,ivec2(gl_FragCoord.xy),0).rgb;vec2 uv=gl_FragCoord.xy/sz,d=12./sz;if(uK<0.){o=vec4(c-texture(uB,uv).rgb*uK,1.);return;}vec3 halo=texture(uB,uv).rgb*.6+.1*(texture(uB,uv+d).rgb+texture(uB,uv-d).rgb+texture(uB,uv+vec2(d.x,-d.y)).rgb+texture(uB,uv+vec2(-d.x,d.y)).rgb);o=vec4(sqrt(c*c+halo*uK),1.);}';
-function bloomWanted(){return!!(CM&&CM.on&&CM.bl&&CM.bl.on&&CM.show==='all'&&NB&&NB.show&&NB.tex&&!noModel&&!uvMode);}
+const FS_BLB=HEAD+'uniform sampler2D uT;uniform float uThr;out vec4 o;void main(){ivec2 b=ivec2(gl_FragCoord.xy)*4,sz=textureSize(uT,0);vec3 a=vec3(0.);for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec3 c=texelFetch(uT,min(b+ivec2(i,j),sz-1),0).rgb;if(uThr<0.){a+=c;continue;}vec3 energy=pow(c,vec3(2.2));energy*=inversesqrt(max(vec3(.06),1.-energy*energy));float peak=max(energy.r,max(energy.g,energy.b));float cutoff=uThr;float knee=max(.001,cutoff*.5);float soft=clamp(peak-cutoff+knee,0.,2.*knee);a+=energy*max(peak-cutoff,soft*soft/(4.*knee))/max(peak,.00001);}a/=16.;if(uThr<0.)a*=clamp((max(a.r,max(a.g,a.b))-.72)/.28,0.,1.);o=vec4(a,1.);}';
+// Pair adjacent taps using hardware linear filtering. Kernel changes only on resize.
+function bloomKernel(sigma){
+ const radius=Math.min(63,Math.ceil(sigma*2.5)),pairs=[];
+ const weight=i=>Math.exp(-.5*(i/sigma)**2);
+ let total=0;
+ for(let i=-radius;i<=radius;i+=2){
+  const a=weight(i),b=i<radius?weight(i+1):0;
+  pairs.push(i+b/(a+b),a+b);total+=a+b;
+ }
+ for(let i=1;i<pairs.length;i+=2)pairs[i]/=total;
+ return new Float32Array(pairs);
+}
+const FS_BLR=HEAD+`uniform sampler2D uT;uniform vec2 uD,uPairs[64];uniform int uCount;out vec4 o;
+void main(){
+ vec2 inv=1./vec2(textureSize(uT,0)),uv=gl_FragCoord.xy*inv;
+ vec3 sum=vec3(0.);
+ for(int i=0;i<uCount;i++)sum+=texture(uT,uv+uD*inv*uPairs[i].x).rgb*uPairs[i].y;
+ o=vec4(sum,1.);
+}`;
+const FS_BLC=HEAD+'uniform sampler2D uS,uB;uniform float uK;out vec4 o;void main(){vec2 sz=vec2(textureSize(uS,0));vec3 c=texelFetch(uS,ivec2(gl_FragCoord.xy),0).rgb;vec2 uv=gl_FragCoord.xy/sz,d=vec2(clamp(min(sz.x,sz.y)*.012,4.,32.))/sz;if(uK<0.){o=vec4(c-texture(uB,uv).rgb*uK,1.);return;}vec3 halo=texture(uB,uv).rgb*.6+.1*(texture(uB,uv+d).rgb+texture(uB,uv-d).rgb+texture(uB,uv+vec2(d.x,-d.y)).rgb+texture(uB,uv+vec2(-d.x,d.y)).rgb);o=vec4(sqrt(c*c+halo*uK*(1.-c*c)),1.);}';
+function bloomWanted(){return!!(CM&&CM.on&&CM.bl&&CM.bl.on&&CM.bl.k>0&&CM.show==='all'&&NB&&NB.show&&NB.tex&&!noModel&&!uvMode);}
 function bloomFree(){if(!BLM)return;[BLM.t,BLM.a,BLM.b].forEach(t=>t&&gl.deleteTexture(t));[BLM.ms,BLM.tf,BLM.af,BLM.bf].forEach(f=>f&&gl.deleteFramebuffer(f));[BLM.rc,BLM.rd].forEach(r=>r&&gl.deleteRenderbuffer(r));BLM=null;}
 function bloomBegin(){if(BLM&&BLM.w===W&&BLM.h===H)return;bloomFree();const w=W,h=H,smp=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)||0);BLM={w,h,n:0};
  BLM.rc=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,BLM.rc);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,smp,gl.RGBA8,w,h);BLM.rd=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,BLM.rd);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,smp,gl.DEPTH_COMPONENT24,w,h);
@@ -8135,8 +8171,13 @@ function bloomBegin(){if(BLM&&BLM.w===W&&BLM.h===H)return;bloomFree();const w=W,
  BLM.t=mkTex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);BLM.tf=mkFbo([BLM.t]);BLM.qw=Math.max(1,Math.ceil(w/4));BLM.qh=Math.max(1,Math.ceil(h/4));BLM.a=mkTex(BLM.qw,BLM.qh,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);BLM.af=mkFbo([BLM.a]);BLM.b=mkTex(BLM.qw,BLM.qh,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);BLM.bf=mkFbo([BLM.b]);
  if(!P.blb){P.blb=prog(VS_FULL,FS_BLB);P.blr=prog(VS_FULL,FS_BLR);P.blc=prog(VS_FULL,FS_BLC);}gl.bindFramebuffer(F,null);}
 function bloomEnd(){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,BLM.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,BLM.tf);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(F,null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
- let q=P.blb;gl.bindFramebuffer(F,BLM.af);gl.viewport(0,0,BLM.qw,BLM.qh);gl.useProgram(q.p);bind(0,BLM.t,q.u.uT);gl.uniform1f(q.u.uThr,CM.bl.profile==='classic'?-1:CM.bl.threshold);full();
- const sg=Math.max(2.5,Math.min(BLM.qw,BLM.qh)/70);q=P.blr;gl.useProgram(q.p);gl.uniform1f(q.u.uS,sg);gl.bindFramebuffer(F,BLM.bf);bind(0,BLM.a,q.u.uT);gl.uniform2f(q.u.uD,1,0);full();gl.bindFramebuffer(F,BLM.af);bind(0,BLM.b,q.u.uT);gl.uniform2f(q.u.uD,0,1);full();
+ let q=P.blb;gl.bindFramebuffer(F,BLM.af);gl.viewport(0,0,BLM.qw,BLM.qh);gl.useProgram(q.p);bind(0,BLM.t,q.u.uT);gl.uniform1f(q.u.uThr,CM.bl.profile==='classic'?-1:CM.bl.threshold**2.2);full();
+ q=P.blr;gl.useProgram(q.p);
+ if(!BLM.kernel){
+  BLM.kernel=bloomKernel(Math.max(2.5,Math.min(BLM.qw,BLM.qh)/70));
+  gl.uniform2fv(q.u.uPairs,BLM.kernel);gl.uniform1i(q.u.uCount,BLM.kernel.length/2);
+ }
+ gl.bindFramebuffer(F,BLM.bf);bind(0,BLM.a,q.u.uT);gl.uniform2f(q.u.uD,1,0);full();gl.bindFramebuffer(F,BLM.af);bind(0,BLM.b,q.u.uT);gl.uniform2f(q.u.uD,0,1);full();
  q=P.blc;gl.bindFramebuffer(F,null);gl.viewport(0,0,W,H);gl.useProgram(q.p);bind(0,BLM.t,q.u.uS);bind(1,BLM.a,q.u.uB);gl.uniform1f(q.u.uK,CM.bl.profile==='classic'?-CM.bl.k:CM.bl.k);full();BLM.n++;}
 var bloomUi=null;
 {const mp=CM.pop.querySelector('.cmpane[data-t="mat"]'),box=elx('div','cmbloom'),lb=elx('label','chk'),cb=elx('input'),row=elx('div','row'),rl=elx('label','','Intensità'),ri=elx('input'),ro=elx('output','num');
@@ -8936,7 +8977,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Compose offre quattro preset di luce, riflessi e controluce aggiornati e una soglia regolabile per il bloom. Classico conserva la resa precedente.','Compose adds four lighting presets, updated highlights and rim lighting, and an adjustable bloom threshold. Classic keeps the previous look.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Compose cambia luce senza rigenerare le mappe. Bloom più leggero, riflessi più stabili e ombre più leggibili nei preset notte e interno.','Compose switches lights without rebuilding maps. More efficient bloom, steadier highlights and improved night and interior lighting.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
