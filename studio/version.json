@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 109,
+ "version": 110,
  "file": "index.html",
- "sha256": "6dd308891b526a667edc31d737428e241226efcbac54354eac913496fd3b689f",
- "note": "Lazo poligonale con vertici a clic e tratti a mano libera. Il secchiello ora riempie un modello intero o tutti quelli visibili e sbloccati."
+ "sha256": "87690a41d8b4cbb2821b6f5719c5989bade88934b07d9abbb7a5da722150162c",
+ "note": "Scelta del materiale per le texture, sfumatura attraverso il modello e cerotto con campionamento migliorato. Il secchiello ora indica Per oggetto."
 }
