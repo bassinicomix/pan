@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 131,
+ "version": 132,
  "file": "index.html",
- "sha256": "3d2eb9b631319dc0a88e75cfb2700e5230c6c58f82522569c254ae86f1fced91",
- "note": "Nuovo progetto con texture per materiale. Bridge selettivo e invio delle sole modifiche con la nuova app 1.0.7."
+ "sha256": "932bf77947752a3c39a62168e39119f6b97af7d9dd99d43c6ca5f90295c3ad84",
+ "note": "PAN Studio 1.0.8 · build 132. Riunisce gli strumenti per materiali e Blender con il reticolo più leggero, la protezione del tratto dai tocchi involontari e i controlli sui salvataggi. Installa l’app completa per aggiornare anche il Bridge e WinTab."
 }
