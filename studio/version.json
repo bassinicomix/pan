@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 119,
+ "version": 120,
  "file": "index.html",
- "sha256": "8bbd4e011deeb61cd07dda9b09f00291c1d0a9adc4c3f2f05ce197042a155c7c",
- "note": "Bridge rileva Blender e installa il componente PAN Studio se manca. Per l’installazione automatica occorre l’app completa 1.0.2. Sono inclusi i nuovi comandi della viewport e l’importazione ABR dal pulsante +."
+ "sha256": "77526b6113681f7364a2429bd35ac5466bdf31e09cee1b52a98449a702bc5f9b",
+ "note": "Vista → Pennelli e rotazione sotto il pennello. Regolazioni sulla mappa visibile dentro la selezione e filtro UV a distanza. Per installare il plugin Blender da Bridge serve l’app completa 1.0.2."
 }
