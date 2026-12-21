@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 129,
+ "version": 130,
  "file": "index.html",
- "sha256": "f37ed08cfb1d26091cbb0dabb1b33f1d2a8f67eebfef4493524a21e1ad961814",
- "note": "Pittura isolata per Normali, Offset e canali Specular, Roughness e Tint. Cerotto migliorato su bordi e trame. Maps → Bake → Normals → PAN final include il rilievo dipinto."
+ "sha256": "c7abca7a4071d5f14a11b497803fc89111d45d5058972410c0614b388d410b3f",
+ "note": "Filtro globale con cinque tipi di rumore, scala, contrasto e seme salvati nei preset."
 }

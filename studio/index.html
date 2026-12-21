@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="129">
+<meta name="lab-version" content="130">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -8914,6 +8914,7 @@ const GUIDE=[
  topic('wear','Occlusione, bordi e usura','Occlusion, edges and wear','bake mappe curvatura AO incavi maschera curvature cavity',{sel:'#mapBtn'},
  ['In 3D apri **Mappe → Calcolo**. Parti da Prova e calcola le quattro mappe. Raggio AO cambia la distanza delle ombre di contatto. Intensità ne regola il peso.','In 3D open **Maps → Bake**. Start with Draft and bake all four maps. AO radius changes contact shadow reach. Strength adjusts its weight.'],
  ['**Normali** offre Solo mesh, Importate e Finali di PAN. Usa Finali di PAN per includere il rilievo dipinto. A intensità zero conta solo la mesh. Ricalcola dopo aver modificato il rilievo. Le normali orientano il campionamento, ma non aggiungono geometria.','**Normals** offers Mesh only, Imported and PAN final. Use PAN final to include painted relief. At zero strength only the mesh contributes. Rebake after editing relief. Normals influence sampling without adding geometry.'],
+ ['**Soglia e finitura** nel filtro globale permette di scegliere il tipo di rumore. Con Anteprima maschera attiva, aumenta la scala per ingrandire il motivo, regola il contrasto e cambia il seme per ottenere una nuova distribuzione. Salva il preset per riutilizzarlo.','**Threshold and finish** in Global filter lets you choose a noise type. With Preview mask active, increase Scale for larger patterns, adjust Contrast and change Seed for a different distribution. Save the preset to reuse it.'],
  ['**Larghezza bordi** imposta il raggio principale della curvatura. **Raggio fine** ne usa una percentuale. Prova 25% per cogliere smussi piccoli e 100% per una singola scala. Ricalcola e confronta **Bordi** e **Incavi**.','**Edge width** sets the main curvature radius. **Fine radius** uses a fraction of it. Try 25% for small bevels or 100% for one scale. Rebake and compare **Edges** and **Cavities**.'],
  ['**Filtro globale** limita tutti i pennelli. Scegli un preset, apri **Zone incluse ed escluse** o **Soglia e finitura**, poi mostra la maschera e scegli **Attiva filtro**. Per tornare alla pittura libera scegli **Disattiva filtro**. **Copia in maschera** trasferisce una copia fissa nella maschera manuale del livello. Per un solo pennello o una maschera modificabile vedi [[influence]].','**Global filter** affects all brushes. Choose a preset, expand **Included and excluded areas** or **Threshold and finish**, preview and choose **Enable filter**. **Disable filter** removes the restriction. **Copy to mask** writes a static copy into the painted layer mask. For one brush or an editable mask see [[influence]].']);
  topic('heightPaint','Rilievo delle pennellate','Stroke relief','normal map spessore impasto creste luce pigmento',{pre:'v3',sel:'#nbPop'},
@@ -9274,7 +9275,7 @@ async function openUpdates(){
   head.append(id,elx('b','','v'+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Normali e mappe isolate hanno livelli di pittura separati. Il Cerotto segue meglio bordi e trame. In Mappe → Calcolo scegli Finali di PAN per includere il rilievo dipinto.','Normals and isolated maps use separate paint layers. Healing follows edges and texture more closely. In Maps → Bake choose PAN final to include painted relief.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Nel filtro globale scegli fra cinque tipi di rumore e regola scala, contrasto e seme. Salva il risultato come preset.','Choose from five noise types in Global filter. Adjust scale, contrast and seed, then save your settings as a preset.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -12444,11 +12445,44 @@ const mapPresets=[
  ['Patina nelle ombre',[0,0,0,100,12,60,8]]
 ];
 let mixValues=mapPresets[0][1].slice(),mixProgram;
+const defaultNoise={kind:0,scale:0,contrast:100,seed:0};
+let mixNoise={...defaultNoise};
 renderMix=function(){
  if(!bakeMap.ao||uvMode)return;
  if(!mixProgram)mixProgram=prog(VS_FULL,HEAD+`
  uniform sampler2D uEdge,uCavity,uAO,uNormal,uPosition;
  uniform vec4 uWeight;uniform vec3 uCurve;out vec4 o;
+ // Object space keeps the pattern continuous across UV islands.
+ uniform vec4 uNoise;
+ float grain(vec3 p){
+  return fract(sin(dot(p,vec3(13.71,37.4,78.1)))*4375.13);
+ }
+ float softNoise(vec3 p){
+  vec3 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  vec3 x=vec3(1,0,0),y=x.zxy,z=x.yzx;
+  return mix(mix(mix(grain(i),grain(i+x),f.x),mix(grain(i+y),grain(i+y+x),f.x),f.y),
+             mix(mix(grain(i+z),grain(i+z+x),f.x),mix(grain(i+z+y),grain(i+z+y+x),f.x),f.y),f.z);
+ }
+ float pattern(vec3 pos){
+  vec3 shift=uNoise.w*vec3(7.,13.,19.);
+  if(uNoise.x==0.)return grain(floor(pos*340./uNoise.y)+shift);
+  vec3 p=pos*32./uNoise.y+shift;
+  float n=softNoise(p);
+  if(uNoise.x==1.)return n;
+  if(uNoise.x==4.){
+   float d=1.;
+   for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)for(int c=-1;c<=1;c++){
+    vec3 cell=floor(p)+vec3(a,b,c);
+    vec3 r=fract(grain(cell)*vec3(1.,17.,113.));
+    vec3 v=cell+.25+.5*r-p;
+    d=min(d,dot(v,v));
+   }
+   return sqrt(d);
+  }
+  n=.57*n+.29*softNoise(p*2.07)+.14*softNoise(p*4.21);
+  return uNoise.x==2.?n:1.-abs(n*2.-1.);
+ }
  void main(){
   ivec2 ip=ivec2(gl_FragCoord.xy);
   vec4 p=texelFetch(uPosition,ip,0);
@@ -12459,8 +12493,11 @@ renderMix=function(){
    float w=uWeight[i];
    mask*=mix(1.,w<0.?1.-v[i]:v[i],abs(w));
   }
-  float noise=fract(sin(dot(floor(p.xyz*340.),vec3(13.71,37.4,78.1)))*4375.13);
-  mask*=1.-noise*uCurve.z;
+  if(uCurve.z>0. && p.a>0.){
+   float n=pattern(p.xyz);
+   if(uNoise.z!=1.)n=clamp(.5+(n-.5)*uNoise.z,0.,1.);
+   mask*=1.-n*uCurve.z;
+  }
   mask=smoothstep(uCurve.x,uCurve.x+max(.01,uCurve.y),mask);
   o=vec4(vec3(p.a>0.?mask:0.),p.a>0.?1.:0.);
  }`);
@@ -12469,6 +12506,7 @@ renderMix=function(){
  bind(0,bakeMap.edge.tex,q.u.uEdge);bind(1,bakeMap.cavity.tex,q.u.uCavity);
  bind(2,bakeMap.ao.tex,q.u.uAO);bind(3,nrmT[bIdx],q.u.uNormal);bind(4,posT[bIdx],q.u.uPosition);
  gl.uniform4fv(q.u.uWeight,mixValues.slice(0,4).map(n=>n/100));
+ gl.uniform4f(q.u.uNoise,mixNoise.kind,2**(mixNoise.scale/10),mixNoise.contrast/100,mixNoise.seed);
  gl.uniform3fv(q.u.uCurve,mixValues.slice(4).map(n=>n/100));
  full();gl.bindFramebuffer(F,null);dirty=true;
 };
@@ -12571,21 +12609,47 @@ renderMix=function(){
  let raf=0;
  const setMix=[names[3],names[2],tr('Verso l’alto','Upward'),names[0],tr('Soglia','Threshold'),tr('Morbidezza','Softness'),tr('Irregolarità','Noise')].map((label,i)=>
   slider(mix,label,'mix'+i,i<4?-100:0,i===4?99:100,1,mixValues[i],v=>{
-   mixValues[i]=v;presets.selectedIndex=-1;
-   if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderMix();});
+   mixValues[i]=v;changed();
   },v=>(v>0&&i<4?'+':'')+v+'%'));
- presets.onchange=()=>{mixValues=[...mapPresets,...custom][+presets.value][1].slice();setMix.forEach((f,i)=>f(mixValues[i]));renderMix();};
+ function changed(){
+  presets.selectedIndex=-1;
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderMix();});
+ }
+ const typeLine=line(mix,tr('Tipo rumore','Noise type')),type=row('select','','',typeLine);
+ type.id='mixType';
+ [tr('Grana','Grain'),tr('Morbido','Smooth'),tr('Nuvole','Clouds'),tr('Creste','Ridges'),tr('Celle','Cells')]
+  .forEach((label,i)=>type.add(new Option(label,i)));
+ type.onchange=()=>{mixNoise.kind=+type.value;changed();};
+ const noiseControls=[
+  ['scale',tr('Scala','Scale'),-20,70,v=>+((2**(v/10)).toFixed(v<0?2:1))+'×'],
+  ['contrast',tr('Contrasto','Contrast'),0,400,v=>v+'%'],
+  ['seed',tr('Seme','Seed'),0,999,String]
+ ];
+ const setNoise=noiseControls.map(([key,label,min,max,format])=>
+  slider(mix,label,'mix'+key,min,max,1,mixNoise[key],v=>{mixNoise[key]=v;changed();},format));
+ presets.onchange=()=>{
+  const [,values,noise]=[...mapPresets,...custom][+presets.value];
+  mixValues=values.slice();setMix.forEach((f,i)=>f(mixValues[i]));
+  mixNoise={...defaultNoise};
+  if(Number.isInteger(noise?.kind)&&type.options[noise.kind])mixNoise.kind=noise.kind;
+  type.value=mixNoise.kind;
+  noiseControls.forEach(([key,,min,max],i)=>{
+   if(Number.isInteger(noise?.[key]))mixNoise[key]=clamp(noise[key],min,max);
+   setNoise[i](mixNoise[key]);
+  });
+  renderMix();
+ };
  const saveLine=row('div','mapSave','',mix),name=row('input','','',saveLine);
  name.placeholder=tr('Nome preset','Preset name');name.maxLength=42;name.id='mapName';
  button('mapSave',tr('Salva','Save'),()=>{
   const n=name.value.trim();if(!n){name.focus();return;}
   if([...mapPresets,...custom].some(x=>x[0]===n)){say(tr('Nome già usato','Name already used'));return;}
-  custom.push([n,mixValues.slice()]);localStorage.setItem(storeKey,JSON.stringify(custom));
+  custom.push([n,mixValues.slice(),{...mixNoise}]);localStorage.setItem(storeKey,JSON.stringify(custom));
   populate();presets.selectedIndex=presets.length-1;name.value='';
  },saveLine);
  const channels=fold(mix,tr('Zone incluse ed escluse','Included and excluded areas'),[0,1,2,3].map(i=>lineFor('mix'+i)));
  row('p','mapHint',tr('Valori negativi per escludere, positivi per includere.','Negative values exclude, positive ones include.'),channels);
- fold(mix,tr('Soglia e finitura','Threshold and finish'),[4,5,6].map(i=>lineFor('mix'+i)));
+ fold(mix,tr('Soglia e finitura','Threshold and finish'),[...[4,5,6].map(i=>lineFor('mix'+i)),typeLine,...noiseControls.map(([key])=>lineFor('mix'+key))]);
  fold(mix,tr('Salva come preset','Save preset'),[saveLine]).id='mapSavePreset';
  const preview=button('mapPreview',tr('Anteprima maschera','Preview mask'),()=>bakeMap.mix&&!pending?setViewMode(9):generate(9),mix);
  const actions=row('div','mapGrid','',mix);
