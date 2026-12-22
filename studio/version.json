@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 140,
+ "version": 141,
  "file": "index.html",
- "sha256": "4512e4ba03fbbb218dee2d7ced98eaf70525797ec248b913e7101c7a1b7dbba9",
- "note": "Tratti più nitidi con Sampled Brush 10 12 nella cartella Base. La vista 3D conserva più dettaglio sulle superfici inclinate e riduce le righe lungo i tagli UV."
+ "sha256": "3a0510a7ebc9de9544251bd148ae5a4cab629371902bd5f4aae7c5304bba6f87",
+ "note": "Dettaglio fine per tutti i pennelli, anche per gli ABR già in libreria. Le punte grandi conservano più dettaglio. Puoi confrontare la resa dal menu Pittura."
 }

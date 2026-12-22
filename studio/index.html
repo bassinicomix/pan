@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="140">
+<meta name="lab-version" content="141">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -319,6 +319,7 @@ body:has(.dlgw) #restore{display:none}
         </div></div>
         <button class="mi" type="button" id="projectCursor" role="menuitemcheckbox"></button>
         <button class="mi" type="button" id="rotateCursor" role="menuitemcheckbox"></button>
+        <button class="mi" type="button" id="fineTips" role="menuitemcheckbox"></button>
         <button class="mi" type="button" id="penSpeed" role="menuitemcheckbox"></button>
         <button class="mi" type="button" data-chk="#optB3">Pennello sulla superficie (3D)</button>
         <button class="mi" type="button" data-chk="#optWrap">Avvolge spigoli, bordi e rilievi</button>
@@ -2768,6 +2769,7 @@ function grainSize(b){
 function grainBind(q,stage,skip=false,modelSize=R/G){
  const kind=skip?0:grainKind(B),u=q.u;
  gl.uniform1i(u.uGrainKind,kind);
+ gl.uniform1i(u.uFineTip,fineTips&&!skip?1:0);
  if(u.uAlt){const alt=tips[B.altTip];bind(15,alt?.tex||whiteT,u.uAlt);gl.uniform3f(u.uAltSize,alt?.sc[0]||1,alt?.sc[1]||1,alt?.lod0||0)}
  if(u.uExtra){const extra=!skip&&tips[B.extraGrain];bind(14,extra?.tex||whiteT,u.uExtraGrain);gl.uniform1i(u.uExtra,extra?1:0)}
  const active=stage==='dab'?kind===2:kind===3;
@@ -2782,6 +2784,19 @@ function grainBind(q,stage,skip=false,modelSize=R/G){
  gl.uniform3f(u.uGrainTileParams,B.dualSpacing||0,(B.dualScatter||0)/((B.dualScatter||0)+1),Math.max(0,tip.lod0-Math.log2(diameter)));
 }
 const TILE_GLSL=`
+uniform int uFineTip;
+// How many screen pixels one destination texel spans. In screen space
+// these are the same unit. Surface painting computes it before divergence.
+float brushPixel=1.;
+float brushBias=0.;
+float detailLevel(float lod){
+ return max(0.,lod+(uFineTip==1?brushBias-.38:0.));
+}
+vec2 detailCoord(vec2 uv,ivec2 dims,float lod){
+ if(uFineTip==0||lod>=0.)return uv;
+ vec2 sz=vec2(dims),p=uv*sz-.5,f=fract(p);
+ return uv+(f*f*(3.-2.*f)-f)*(.45*smoothstep(0.,1.5,-lod))/sz;
+}
 uniform int uGrainKind;
 uniform sampler2D uGrainTile;
 uniform vec4 uGrainForm;
@@ -2798,7 +2813,7 @@ float tileValue(vec2 p){
   f+=(fract((h.xx+h.yz)*h.zy)-.5)*uGrainTileParams.y;
  }
  if(any(greaterThan(abs(f),vec2(.5))))return 0.;
- return textureLod(uGrainTile,f+.5,uGrainTileParams.z).r;
+ return textureLod(uGrainTile,f+.5,detailLevel(uGrainTileParams.z)).r;
 }
 `;
 
@@ -2838,11 +2853,12 @@ float tipAt(sampler2D t,vec2 d,float size,float ang,vec2 sc,vec2 flip,float lod0
  float c=cos(ang),s=sin(ang);vec2 q=vec2(c*d.x+s*d.y,-s*d.x+c*d.y)/(size*sc)*flip;
  if(abs(q.x)>.5||abs(q.y)>.5)return 0.;
  if((uBrushFX&1)!=0){
-  int level=int(clamp(floor(lod0-log2(max(size,1.))),0.,floor(log2(float(max(textureSize(t,0).x,textureSize(t,0).y))))));
+  int level=int(clamp(floor(lod0-log2(max(size,1.))+brushBias),0.,floor(log2(float(max(textureSize(t,0).x,textureSize(t,0).y))))));
   ivec2 dim=textureSize(t,level);
   return texelFetch(t,clamp(ivec2((q+.5)*vec2(dim)),ivec2(0),dim-1),level).r;
  }
- return textureLod(t,q+.5,max(0.,lod0-log2(max(size,1.)))).r;}
+ float lod=lod0-log2(max(size,1.));
+ return textureLod(t,detailCoord(q+.5,textureSize(t,0),lod+brushBias),detailLevel(lod)).r;}
 float bl(float a,float b){
  if(uBMode==1)return a*b; if(uBMode==2)return min(a,b); if(uBMode==3)return max(0.,a+b-1.);
  if(uBMode==7)return clamp(a*(1.+b)-(1.-b),0.,1.);
@@ -2861,7 +2877,7 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 p0=texelFetch(uPrev0,ip,0);vec4
  for(int i=0;i<${MAXP};i++){if(i>=uN)break;vec4 d=uDab[i];vec2 dd=fc-d.xy;float r=d.z*.75;
   if(abs(dd.x)>r||abs(dd.y)>r)continue;float t;
   vec2 fz=uDabP[i].zw;
-  if(abs(fz.x)>1.5){fz.x=sign(fz.x);t=tipAt(uAlt,dd,d.z,d.w,uAltSize.xy,fz,uAltSize.z);}else if(uTipMode==0){float rad=max(d.z*.5,.75);float aa=min(1.5/rad,1.);float h=min(uHard,1.-aa);vec2 de=dd;if(abs(fz.y)>1.001){float c=cos(d.w),s=sin(d.w);de=vec2(c*dd.x+s*dd.y,(-s*dd.x+c*dd.y)*abs(fz.y));}t=1.-smoothstep(h,1.,length(de)/rad);}
+  if(abs(fz.x)>1.5){fz.x=sign(fz.x);t=tipAt(uAlt,dd,d.z,d.w,uAltSize.xy,fz,uAltSize.z);}else if(uTipMode==0){float rad=max(d.z*.5,.75*brushPixel);float aa=min((uFineTip==1?1.12*brushPixel:1.5)/rad,1.);float h=min(uHard,1.-aa);vec2 de=dd;if(abs(fz.y)>1.001){float c=cos(d.w),s=sin(d.w);de=vec2(c*dd.x+s*dd.y,(-s*dd.x+c*dd.y)*abs(fz.y));}t=1.-smoothstep(h,1.,length(de)/rad);}
   else t=tipAt(uTip,dd,d.z,d.w,uSc,fz,uLod0);
   // Effetti sulla maschera, prima di flusso e accumulo. Rumore stabile tra impronte.
   if((uBrushFX&1)!=0){
@@ -2877,13 +2893,13 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 p0=texelFetch(uPrev0,ip,0);vec4
   }
   // La trama per impronta agisce sulla copertura prima di accumulare il colore.
   if(uExtra==1)t*=textureLod(uExtraGrain,fract(dd*2./max(1.,d.z)+.5),0.).r;if(uPatOn==1&&t>0.){
-   float grain=textureLod(uPat,vec2(dd.x,-dd.y)*uPatS+.5,uPatL).r;
+   float grain=textureLod(uPat,vec2(dd.x,-dd.y)*uPatS+.5,detailLevel(uPatL)).r;
    if(uPatP.y>.5)grain=1.-grain;
    grain=clamp((grain-.5)*(1.+uPatP.w)+.5+uPatP.z,0.,1.);
    t=mix(t,min(t,patF(t,grain,uPatM)),uPatP.x);
   }
   float fl=uDabP[i].x,a=t*fl;
-  if(uPer==1){vec4 q=uDabD[i];float dv=tipAt(uTip2,fc-q.xy,uDualSize,0.,uSc2,q.zw,uLod02);a=uFB==1?bl(t*fl,dv):bl(t,dv)*fl;}
+  if(uPer==1){vec4 q=uDabD[i];float dv=tipAt(uTip2,fc-q.xy,uDualSize,0.,uSc2,q.zw,uLod02);a=uFB==1?bl(t*fl,dv):bl(t,dv)*fl;if(uFineTip==1&&uBMode==4)a=min(a,t*fl);}
   if(uDK>0.&&pd>0.){vec4 cc=texelFetch(uDD,ivec2(i,0),0);if(cc.x>0.){vec2 sc=d.xy/uRes*2.-1.;vec3 Pc=vec3(sc*(cc.x*uPj.xy+uPj.zw),-cc.x),Pp=vec3(sp*(pd*uPj.xy+uPj.zw),-pd),nv=vec3(dot(cc.yzw,uCX),dot(cc.yzw,uCY),-dot(cc.yzw,uFw));
    float tol=max(d.z*.5,2.)*(cc.x*uPj.y+uPj.w)*2./uRes.y*uDK;a*=(1.-smoothstep(tol*.5,tol*1.25,abs(dot(Pp-Pc,nv))))*(1.-smoothstep(tol*3.,tol*3.9,abs(pd-cc.x)));}}
   a*=stA;
@@ -2936,8 +2952,8 @@ const STROKE_RESULT=`${PROJECTED_STROKE}
   float textureValue=uGrainKind==2?s1.g:tileValue(gl_FragCoord.xy);
   float mask=blend(.28+.40*s1.r,textureValue);
   a*=mix(1.,.04+.96*clamp(mask,0.,1.),uAmt);
- }else if(uGrainKind==1&&uMode>0)a=s1.r>.004?s0.a*min(blend(s1.r,s1.g*uAmt)/s1.r,1./max(s0.a,1e-4)):0.;
- if(uPatOn==1&&s1.r>.004&&a>0.){float t=textureLod(uPat,vec2(uv.x,1.-uv.y)*vec2(textureSize(uDepth,0))*uPatS,uPatL).r;if(uPatP.y>.5)t=1.-t;t=clamp((t-.5)*(1.+uPatP.w)+.5+uPatP.z,0.,1.);float f=mix(s1.r,patF(s1.r,t,uPatM),uPatP.x);a*=min(f/s1.r,1./max(a,1e-4));}
+ }else if(uGrainKind==1&&uMode>0)a=s1.r>.004?s0.a*min(blend(s1.r,s1.g*uAmt)/s1.r,uFineTip==1&&uMode==4?1.:1./max(s0.a,1e-4)):0.;
+ if(uPatOn==1&&s1.r>.004&&a>0.){float t=textureLod(uPat,vec2(uv.x,1.-uv.y)*vec2(textureSize(uDepth,0))*uPatS,detailLevel(uPatL)).r;if(uPatP.y>.5)t=1.-t;t=clamp((t-.5)*(1.+uPatP.w)+.5+uPatP.z,0.,1.);float f=mix(s1.r,patF(s1.r,t,uPatM),uPatP.x);a*=min(f/s1.r,1./max(a,1e-4));}
  return vec4(s0.rgb,clamp(a*face,0.,1.));}`;
 const FS_PROJ=HEAD+PATTERN_GLSL+TILE_GLSL+GRADIENT_GLSL+`uniform int uThrough;uniform vec2 uCanvas;uniform int uGuard;uniform float uWorld;uniform sampler2D uInfluence;uniform int uInfluenced;uniform sampler2D uCondMap,uCondCavity,uCondEdge,uCondMix;uniform int uCond,uBakedDir;uniform vec4 uCondA,uCondS;uniform highp sampler2D uP,uG,uS0,uS1;uniform highp sampler2D uDepth;uniform mat4 uVP;uniform vec3 uCam;uniform int uMode,uCull,uOcc,uSym,uHasSel,uOrtho,uRaw;uniform vec3 uFwd;uniform sampler2D uSel,uN2,uState;uniform float uPx,uAmt,uSoftP;out vec4 o;
 ${GRAIN_BLEND}
@@ -3094,7 +3110,24 @@ function rpl(src,a,b){if(!src.includes(a))throw new Error('shader: manca '+a.sli
 /* come FS_DAB, ma lavora sulla texture: per ogni pixel prende il punto 3D e misura la distanza dal centro del colpo sul piano tangente */
 let FS_DAB3=FS_DAB;
 FS_DAB3=rpl(FS_DAB3,'layout(location=0)out vec4 o0;',`uniform highp sampler2D uPosT,uNrmT;uniform vec4 uC3[${MAXP}],uN3[${MAXP}],uC3d[${MAXD}],uBC;uniform vec3 uT3[${MAXP}],uB3[${MAXP}],uT3d[${MAXD}],uB3d[${MAXD}],uMir3,uEye3;uniform vec2 uPz;uniform int uWrap;\nlayout(location=0)out vec4 o0;`);
-FS_DAB3=rpl(FS_DAB3,'vec3 col=p0.rgb;float S=p0.a,U=p1.r,D=p1.g;vec2 fc=gl_FragCoord.xy;','vec3 col=p0.rgb;float S=p0.a,U=p1.r,D=p1.g;vec2 fc=gl_FragCoord.xy;o0=p0;o1=p1;vec4 Pw=texelFetch(uPosT,ip,0);if(Pw.a<=0.)return;{vec3 Qb=Pw.xyz-uBC.xyz;if(dot(Qb,Qb)>uBC.w*uBC.w)return;}vec3 Np=normalize(texelFetch(uNrmT,ip,0).xyz);float wz=1.;vec3 E3=Pw.xyz*uMir3-uEye3;float Z3=dot(E3,uFw);vec2 S3=vec2(dot(E3,uCX),dot(E3,uCY))*(uPz.x/(uPz.y>0.?uPz.y:max(Z3,1e-5)))+uRes*.5;if(uWrap==1&&uPz.y<=0.&&Z3<=1e-5)return;');
+FS_DAB3=rpl(FS_DAB3,'vec3 col=p0.rgb;float S=p0.a,U=p1.r,D=p1.g;vec2 fc=gl_FragCoord.xy;',`vec3 col=p0.rgb;float S=p0.a,U=p1.r,D=p1.g;vec2 fc=gl_FragCoord.xy;
+ o0=p0;o1=p1;
+ vec4 Pw=texelFetch(uPosT,ip,0);
+ vec3 E3=Pw.xyz*uMir3-uEye3;
+ float Z3=dot(E3,uFw),magnification=uPz.x/(uPz.y>0.?uPz.y:max(Z3,1e-5));
+ vec2 S3=vec2(dot(E3,uCX),dot(E3,uCY))*magnification+uRes*.5;
+ if(uFineTip==1){
+  // Surface texels may be much smaller than a screen pixel. Using the
+  // screen diameter alone would discard detail before writing the layer.
+  vec2 stepPx=uWrap==1?vec2(length(dFdx(S3)),length(dFdy(S3))):
+                        vec2(length(dFdx(E3)),length(dFdy(E3)))*magnification;
+  brushPixel=clamp(max(stepPx.x,stepPx.y),.125,1.);
+  brushBias=log2(brushPixel);
+ }
+ if(Pw.a<=0.)return;
+ vec3 Qb=Pw.xyz-uBC.xyz;if(dot(Qb,Qb)>uBC.w*uBC.w)return;
+ vec3 Np=normalize(texelFetch(uNrmT,ip,0).xyz);float wz=1.;
+ if(uWrap==1&&uPz.y<=0.&&Z3<=1e-5)return;`);
 FS_DAB3=rpl(FS_DAB3,'vec4 d=uDab[i];vec2 dd=fc-d.xy;float r=d.z*.75;\n  if(abs(dd.x)>r||abs(dd.y)>r)continue;float t;','vec4 d=uDab[i];vec4 c4=uC3[i];if(c4.w<=0.)continue;vec3 Q=Pw.xyz-c4.xyz;vec2 dd=uWrap==1?S3-d.xy:vec2(dot(Q,uT3[i]),dot(Q,uB3[i]))*c4.w;float r=d.z*.75;\n  if(abs(dd.x)>r||abs(dd.y)>r)continue;{vec4 n4=uN3[i];wz=uWrap==1?1.-smoothstep(n4.w*.72,n4.w,length(Q)):(1.-smoothstep(n4.w*.5,n4.w*1.25,abs(dot(Q,n4.xyz))))*smoothstep(-.1,.35,dot(Np,n4.xyz));}if(wz<=0.)continue;float t;');
 FS_DAB3=rpl(FS_DAB3,'tipAt(uTip2,fc-q.xy,','tipAt(uTip2,dd+d.xy-q.xy,');
 FS_DAB3=rpl(FS_DAB3,'  if(a<=0.)continue;\n  vec3 dc=uDabC[i];','  a*=wz;if(a<=0.)continue;\n  vec3 dc=uDabC[i];');
@@ -3972,7 +4005,7 @@ function tipFromCanvas(c){const t=gl.createTexture();gl.bindTexture(T2,t);gl.pix
  gl.generateMipmap(T2);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(T2,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(T2,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  const m=Math.max(c.width,c.height);return{tex:t,sc:[c.width/m,c.height/m],lod0:Math.log2(m),canvas:c};}
 function loadTip(name,src){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const pad=4,c=document.createElement('canvas');c.width=im.width+pad*2;c.height=im.height+pad*2;
-  const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(im,pad,pad);tips[name]=tipFromCanvas(c);ok();};im.onerror=()=>ko(new Error('punta '+name));im.src=src;});}
+  const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(im,pad,pad);tips[name]=tipFromCanvas(c);tips[name].canvas=smallCanvas(c,520);ok();};im.onerror=()=>ko(new Error('punta '+name));im.src=src;});}
 function makeSpatula(){const w=72,h=512,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),im=g.createImageData(w,h);let seed=5;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  const br=new Float32Array(h);let a=rnd(),b=rnd();for(let y=0;y<h;y++){if(y%6===0){a=b;b=rnd();}const f=(y%6)/6;let s=a+(b-a)*f;s=.55+.45*s;if(rnd()<.012)a=b=0.05;br[y]=s;}
  for(let y=0;y<h;y++){const ey=Math.min(y,h-1-y)/(h*.07);const endF=Math.min(1,ey);for(let x=0;x<w;x++){const dx=Math.abs(x-(w-1)/2)/((w-1)/2);const xf=1-Math.min(1,Math.max(0,(dx-.45)/.5));
@@ -4048,6 +4081,46 @@ function projectedScale(depth){
 const sizeAt=p=>B.size*dpr*(S?.scaleOnMesh||1)*(B.pSize?B.minSize+(1-B.minSize)*studio.pressure(B,p):1);
 // Risposta adattiva solo sulla tela. Nessuna predizione di punti non ancora ricevuti.
 let fastPen=localStorage.getItem('pan-pen-response')!=='off',queuedCursor=null;
+// The library keeps a compact preview of each ABR. Only the active brush needs
+// the larger masks. Its raw samples are already stored in the user's library.
+let fineTips=true;
+try{fineTips=localStorage.getItem('pan-fine-tips')!=='off';}catch{}
+const activeMasks=new Map(),tipLimit=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE))-8;
+function prepareTipDetail(b){
+ const keys=fineTips?[b.tip,b.dual?b.dualTip:null,b.altTip,b.extraGrain]:[];
+ for(const [key,base] of activeMasks){
+  if(keys.includes(key))continue;
+  const high=tips[key];
+  if(high){gl.deleteTexture(high.tex);tips[key]=base;}
+  else gl.deleteTexture(base.tex);
+  activeMasks.delete(key);
+ }
+ for(const key of keys){
+  if(!key||!tips[key]||activeMasks.has(key))continue;
+  const raw=abrLib.tips?.[key];
+  if(!raw||Math.max(raw.w,raw.h)<=1024)continue;
+  try{
+   const mask=grayCanvas(raw.raw,raw.w,raw.h,!!raw.fx,!!raw.fy,4,tipLimit);
+   const full=tipFromCanvas(mask);
+   full.canvas=tips[key].canvas;
+   activeMasks.set(key,tips[key]);tips[key]=full;
+  }catch(e){console.warn('PAN: using compact brush tip',e);}
+ }
+}
+function tipDetailLabel(){
+ const el=$('#fineTips');
+ el.textContent=LANG==='it'?'Dettaglio fine dei pennelli':'Fine brush detail';
+ el.setAttribute('aria-checked',String(fineTips));el.classList.toggle('on',fineTips);
+}
+tipDetailLabel();
+document.addEventListener('pan-language',tipDetailLabel);
+$('#fineTips').onclick=()=>{
+ if(S)return;
+ fineTips=!fineTips;
+ try{localStorage.setItem('pan-fine-tips',fineTips?'on':'off');}catch{}
+ tipDetailLabel();refreshParams();closeMenus();
+ for(const brush of brushes)if(brush!==B)refreshRow(brush);
+};
 function penLabel(){
  const b=$('#penSpeed');b.textContent=LANG==='it'?'Risposta adattiva della penna':'Adaptive pen response';
  b.setAttribute('aria-checked',String(fastPen));b.classList.toggle('on',fastPen);
@@ -4063,7 +4136,7 @@ function beginStroke(x,y,p,at){
   if(!P.heal)P.heal=prog(VS_FULL,FS_HEAL);
  }
  if(uvMode&&missingCond()){say('Calcola le mappe in vista 3D prima di dipingere.');return false;}condReady();if(!studio.prepare())return false;if(depthDirty)renderDepth();clearStroke();if(B.mix>0){drawScene(true);gl.bindTexture(T2,sceneT);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,B.blur?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);if(B.blur)gl.generateMipmap(T2);}if(tool!=='heal'&&!erase&&B.mix<1)pushRecent();
- S=newS(x,y,p);S.paintLayer=layers[active];
+ prepareTipDetail(B);S=newS(x,y,p);S.paintLayer=layers[active];
  if(tool==='smudge'&&B.mix>0&&!B.blur)S.shell=retouchField(false,$('#smudgeSeams').checked);
  if(B.modelSize&&!uvMode){
   const pt=pointAt({gx:x,gy:y});
@@ -4074,7 +4147,18 @@ function beginStroke(x,y,p,at){
  S.adaptive=fastPen&&!B.direct&&(lastPT==='pen'||WT.kind==='pen');
  if(tool==='heal'){S.healMap=healMap;S.healAll=$(healMap?'#healMapSource':'#healSource').value==='all';S.ink={rgb:[1,.34,.08]};}
  addSample(x,y,p,at);return true;}
-function newS(x,y,p){return{pre:[],started:false,sx:x,sy:y,pts:[],fx:x,fy:y,fp:p,rx:x,ry:y,rp:p,dir:0,initDir:0,accP:0,accD:0,firstP:true,firstD:true,last:null,prims:[],duals:[],box:null,count:0};}
+// Sample closely spaced, directional bristles more often along the path.
+// Fade out before deliberate stamp spacing or strong random rotation.
+// The saved preset and the settings in the editor are always left intact.
+function bristleDetail(b){
+ if(!fineTips||!b.tip||!b.angleJit||b.angleMode!=='dir'||b.scatter||b.count>1||b.mix||b.pencil||
+    b.sizeJit||b.airbrush||b.altTip||b.flow<.9||b.soft>.1)return 0;
+ return clamp((.10-b.spacing)/.04,0,1)*clamp((.04-b.angleJit)/.03,0,1);
+}
+function newS(x,y,p){
+ const detail=bristleDetail(B);
+ const spacing=B.spacing/(1+2*detail*clamp((B.spacing-.01)/.05,0,1));
+ return{spacing,angleJit:B.angleJit*(1-.7*detail),pre:[],started:false,sx:x,sy:y,pts:[],fx:x,fy:y,fp:p,rx:x,ry:y,rp:p,dir:0,initDir:0,accP:0,accD:0,firstP:true,firstD:true,last:null,prims:[],duals:[],box:null,count:0};}
 /* ---------- gomma e sfocatura rapide, forme rapide ---------- */
 let quick=null,Bsave=null,hold=null;
 function nrmFlat(){if(tool==='smudge')return false;const l=layers[active];if(!l||!l.nrm||l.ax||l.kind>0||target!=='content'||erase||!(B.mix>0)||!NB||!NB.show||!NB.flatSrc||!NB.flatSrc())return false;if(!quick){quick='flat';Bsave=B;}B={...B,mix:0,blur:false,dual:false,dualTip:null};return true;}
@@ -4149,7 +4233,7 @@ function advance(a,b){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
  if(S.firstP){S.firstP=false;placeP(a.x,a.y,a.p);S.accP=0;}
  const strokeDual=grainKind(B)===1&&B.dualPer!=='dab';
  if(strokeDual&&S.firstD){S.firstD=false;placeD(a.x,a.y);S.accD=0;}
- const L0=S.len||0;let t0=0;for(;;){const f0=d?t0/d:0,sp=Math.max(.75,B.spacing*sizeAt(a.p+(b.p-a.p)*f0)),need=sp-S.accP;if(d-t0<need){S.accP+=d-t0;break;}
+ const L0=S.len||0;let t0=0;for(;;){const f0=d?t0/d:0,sp=Math.max(.75,(S.spacing??B.spacing)*sizeAt(a.p+(b.p-a.p)*f0)),need=sp-S.accP;if(d-t0<need){S.accP+=d-t0;break;}
   t0+=Math.max(need,0);const f=d?t0/d:0;S.len=L0+t0;placeP(a.x+dx*f,a.y+dy*f,a.p+(b.p-a.p)*f);S.accP=0;}S.len=L0+d;
  if(strokeDual){const sp=Math.max(1,B.dualSpacing*grainSize(B)*dpr);t0=0;for(;;){const need=sp-S.accD;if(d-t0<need){S.accD+=d-t0;break;}t0+=Math.max(need,0);const f=d?t0/d:0;placeD(a.x+dx*f,a.y+dy*f);S.accD=0;}}}
 // Dinamiche condivise fra superficie e riquadro di prova.
@@ -4195,7 +4279,7 @@ function mixerCoverage(b){
  return 1-b.abrWet*(1-(b.abrLoad??1)*(1-b.mix));
 }
 function placeOne(x,y,p){const pc=studio.pressure(B,p);const dist=(S.len||0)/(dpr*B.size);let ang=tipRotation(B,dist);if(B.angleMode==='dir')ang+=S.dir;else if(B.angleMode==='init')ang+=S.initDir;else if(B.angleMode==='tilt')ang+=penTilt;else if(B.angleMode==='pressure')ang+=(pc-1)*Math.PI*2;
- if(B.angleJit)ang+=(strokeRandom()*2-1)*B.angleJit*Math.PI*2;
+ if(B.angleJit)ang+=(strokeRandom()*2-1)*(S.angleJit??B.angleJit)*Math.PI*2;
  const sj=S.cj||(S.cj=[strokeRandom()*2-1,strokeRandom()*2-1,strokeRandom()*2-1,strokeRandom()]),c=dabColor(B,pc,sj,S.ink?.hsv||hsv,S.ink?.hsv2||hsv2)||S.ink?.rgb||rgb,[kS,kF,kO]=dabDyn(B,pc,(S.len||0)/dpr,(S.vel||0)/dpr,B.size,tiltDeg);let size=sizeAt(p)*kS;
  if(B.scatter){const r=scatterRadius(B,size,pc);if(B.scatterPerp){const u=(strokeRandom()*2-1)*r;x-=Math.sin(S.dir)*u;y+=Math.cos(S.dir)*u;}else{const a=strokeRandom()*6.2832,q=Math.sqrt(strokeRandom());x+=Math.cos(a)*r*q;y+=Math.sin(a)*r*q;}}
  if(B.abrMinSize&&B.sizeJit&&!B.fade&&!B.taperIn)size=Math.max(size,B.size*dpr*(S.scaleOnMesh||1)*B.abrMinSize);
@@ -4895,7 +4979,7 @@ function resizeBrushUI(m){
  const size=b.size;
  sizeTimer=setTimeout(finish,140);
 }
-function refreshParams(){refreshers.forEach(f=>f());drawPop();if(window.__bs)refreshRow();}
+function refreshParams(){prepareTipDetail(B);refreshers.forEach(f=>f());drawPop();if(window.__bs)refreshRow();}
 function thumb(c,b){const g=c.getContext('2d');g.fillStyle='#111';g.fillRect(0,0,88,88);const t=b.tip&&tips[b.tip];
  if(t){const s=72/Math.max(t.canvas.width,t.canvas.height),w=t.canvas.width*s,h=t.canvas.height*s;g.drawImage(t.canvas,(88-w)/2,(88-h)/2,w,h);}
  else{const gr=g.createRadialGradient(44,44,34*b.hard,44,44,34);gr.addColorStop(0,'#fff');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,88,88);}}
@@ -6340,7 +6424,7 @@ function tipGrid(){tipBox.textContent='';const mk=(key,label)=>{const b=elx('but
  mk('','Punta rotonda');Object.keys(tips).forEach(k=>mk(k,tipLabel(k)));const add=elx('button','tipb add');add.type='button';add.title='Punta da un’immagine…';add.setAttribute('aria-label','Punta da un’immagine…');add.appendChild(icon('i-plus'));add.addEventListener('click',()=>tipFile.click());tipBox.appendChild(add);}
 function syncPop(){const cust=!!B.custom;nameIn.value=B.name;nameIn.readOnly=!cust;nameIn.title=cust?'Nome del pennello':'Per rinominarlo, duplicalo';grpSel.textContent='';const gs=[];brushes.forEach(b=>{if(b.id!=='sfumino'){const g=grpOf(b);if(!gs.includes(g))gs.push(g);}});
  gs.forEach(g=>{const o=elx('option','',g);o.value=g;grpSel.appendChild(o);});const nw=elx('option','','Nuovo gruppo…');nw.value='\u0000new';grpSel.appendChild(nw);grpSel.value=grpOf(B);acts.querySelector('#bDel').hidden=!cust&&!isAbr(B);acts.querySelector('#reset').hidden=!isPreset(B);tipGrid();drawPop();}
-async function tipFromImage(f){const bmp=await createImageBitmap(f),k=Math.min(1,512/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.max(2,Math.round(bmp.width*k));c.height=Math.max(2,Math.round(bmp.height*k));const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,c.width,c.height);
+async function tipFromImage(f){const bmp=await createImageBitmap(f),k=Math.min(1,Math.min(2048,tipLimit)/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.max(2,Math.round(bmp.width*k));c.height=Math.max(2,Math.round(bmp.height*k));const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,c.width,c.height);bmp.close();
  const im=g.getImageData(0,0,c.width,c.height),d=im.data;let tr=false;for(let i=3;i<d.length;i+=4)if(d[i]<250){tr=true;break;}
  for(let i=0;i<d.length;i+=4){const cov=tr?d[i+3]:255-Math.round(d[i]*.3+d[i+1]*.59+d[i+2]*.11);d[i]=d[i+1]=d[i+2]=cov;d[i+3]=255;}g.putImageData(im,0,0);
  const id='mia_'+Date.now().toString(36),url=c.toDataURL('image/png');await loadTip(id,url);mine.tips[id]=url;return id;}
@@ -10961,9 +11045,9 @@ const GUIDE=[
   en:['**Brush options** turns the brush panel into the sheet of the chosen brush; the arrow at the top left goes back to the list, and the title switches to another brush without leaving.',
    'Open [[studioBrush|Library]] to find a brush and [[influence|Surface]] to adjust effects on your model.','- **Stroke**: spacing, scatter, taper in and out, stabilisation;','- **Shape**: the tip, edge hardness, roundness, angle;','- **Grain**: a second tip working inside the stroke;','- **Dynamics**: random variation of size and opacity;','- **Colour**: variation of hue, saturation and brightness;','- **Wet mix**: how much the brush pulls colour already laid down;','- **Pen**: what pressure controls.',
    'Draw in the **test pad** on the right. Changes update your existing strokes. **Clear** removes them. “Reset this brush” goes back to the starting values.']}},
- {id:'abr',t:{it:'Pennelli di Photoshop (.abr)',en:'Photoshop brushes (.abr)'},k:'importa abr photoshop punte trama motivo texture pattern grana seconda punta dispersione import tips dual scatter',show:{menu:'[data-click="#fileAbr"]'},
-  b:{it:['Premi **+** nei pennelli e scegli **Importa pennelli (.abr)** oppure usa File → Importa → **Importa un file .abr**. Il gruppo prende il nome del file.','PAN legge punta, dimensione, spaziatura, angolo e rotondità; pressione su dimensione, rotondità, opacità e flusso con i loro minimi; variazioni casuali; il tratto che si assottiglia lungo il percorso; dispersione e numero di colpi, anche legati alla pressione; variazioni di colore; la **seconda punta** (qui “Grana”) con metodo, scala, spaziatura, dispersione e numero di colpi; e la **trama**, il motivo che dà la grana al tratto, con metodo, profondità, grandezza e inversione. La grandezza della trama è in pixel dello schermo e non cambia con la dimensione del pennello, come in Photoshop.','- Tutto resta regolabile nelle [[bopt]]: la trama ha la sua pagina, **Trama**, e una trama importata si può dare a qualsiasi pennello.','- Le punte più grandi di 1024 punti vengono ridotte, e un pennello oltre i 600 px parte da 600.','! Non hanno un equivalente: bordi bagnati, dissolvenza a passi di angolo e rotondità, rotazione e rotella della penna, numero di colpi e dispersione legati all’inclinazione (restano al valore pieno), trama applicata a ogni singolo colpo (viene applicata al tratto).','“Togli i pennelli importati” li rimuove tutti; punte e trame usate da un tuo pennello restano.'],
-  en:['Use **+** in Brushes and choose **Import brushes (.abr)** or use File → Import → **Import an .abr file**. The group takes the file name.','PAN reads tip, size, spacing, angle and roundness; pressure on size, roundness, opacity and flow with their minimums; random variations; the stroke thinning out along its path; scatter and dab count, also tied to pressure; colour variations; the **second tip** (here “Grain”) with mode, scale, spacing, scatter and count; and the **texture**, the pattern that gives the stroke its grain, with mode, depth, size and invert. The texture size is in screen pixels and does not change with the brush size, as in Photoshop.','- Everything stays adjustable in [[bopt]]: the texture has its own page, **Texture**, and an imported texture can be given to any brush.','- Tips larger than 1024 points are reduced, and a brush above 600 px starts at 600.','! No equivalent for: wet edges, stepped fade of angle and roundness, pen rotation and wheel, dab count and scatter tied to tilt (they stay at full value), texture applied to each single dab (it is applied to the stroke).','“Remove imported brushes” removes them all.']}}]},
+ {id:'abr',t:{it:'Pennelli di Photoshop (.abr)',en:'Photoshop brushes (.abr)'},k:'importa abr photoshop punte dettaglio fine nitidezza fine detail sharpness trama motivo texture pattern grana seconda punta dispersione import tips dual scatter',show:{menu:'[data-click="#fileAbr"]'},
+  b:{it:['Premi **+** nei pennelli e scegli **Importa pennelli (.abr)** oppure usa File → Importa → **Importa un file .abr**. Il gruppo prende il nome del file.','PAN legge punta, dimensione, spaziatura, angolo e rotondità; pressione su dimensione, rotondità, opacità e flusso con i loro minimi; variazioni casuali; il tratto che si assottiglia lungo il percorso; dispersione e numero di colpi, anche legati alla pressione; variazioni di colore; la **seconda punta** (qui “Grana”) con metodo, scala, spaziatura, dispersione e numero di colpi; e la **trama**, il motivo che dà la grana al tratto, con metodo, profondità, grandezza e inversione. La grandezza della trama è in pixel dello schermo e non cambia con la dimensione del pennello, come in Photoshop.','- Tutto resta regolabile nelle [[bopt]]: la trama ha la sua pagina, **Trama**, e una trama importata si può dare a qualsiasi pennello.','- **Pittura → Dettaglio fine dei pennelli** è attivo per tutti i pennelli, anche per gli ABR già in libreria. PAN usa il campione salvato della punta attiva fino a circa 4K. Per confrontare i nuovi tratti puoi disattivarlo. Un pennello oltre i 600 px parte da 600.','! Non hanno un equivalente: bordi bagnati, dissolvenza a passi di angolo e rotondità, rotazione e rotella della penna, numero di colpi e dispersione legati all’inclinazione (restano al valore pieno), trama applicata a ogni singolo colpo (viene applicata al tratto).','“Togli i pennelli importati” li rimuove tutti; punte e trame usate da un tuo pennello restano.'],
+  en:['Use **+** in Brushes and choose **Import brushes (.abr)** or use File → Import → **Import an .abr file**. The group takes the file name.','PAN reads tip, size, spacing, angle and roundness; pressure on size, roundness, opacity and flow with their minimums; random variations; the stroke thinning out along its path; scatter and dab count, also tied to pressure; colour variations; the **second tip** (here “Grain”) with mode, scale, spacing, scatter and count; and the **texture**, the pattern that gives the stroke its grain, with mode, depth, size and invert. The texture size is in screen pixels and does not change with the brush size, as in Photoshop.','- Everything stays adjustable in [[bopt]]: the texture has its own page, **Texture**, and an imported texture can be given to any brush.','- **Paint → Fine brush detail** is on by default for all brushes, including ABRs already in your library. PAN uses the stored sample for the active tip up to about 4K. Turn it off to compare new strokes. Brushes larger than 600 px start at 600.','! No equivalent for: wet edges, stepped fade of angle and roundness, pen rotation and wheel, dab count and scatter tied to tilt (they stay at full value), texture applied to each single dab (it is applied to the stroke).','“Remove imported brushes” removes them all.']}}]},
 {id:'tools',t:{it:'Selezioni e riempimenti',en:'Selections and fills'},topics:[
  {id:'select',t:{it:'Lazo e bacchetta magica',en:'Lasso and magic wand'},k:'selezione seleziona contorno sfuma tolleranza deseleziona inverti selection feather tolerance',show:{sel:'#tool_lasso'},
   b:{it:['- **Lazo** ({k:tLasso}): disegni un contorno sul modello; può partire anche dal vuoto.','- **Bacchetta magica** ({k:tWand}): un clic seleziona i colori simili; Tolleranza decide quanto simili, con **Attraversa i tagli UV** la ricerca continua sulla faccia adiacente se anche lì il colore rientra nella tolleranza. Disattiva la voce per restare sull’isola UV.',
@@ -11460,6 +11544,13 @@ async function abrImport(e){const f=e.target.files[0];e.target.value='';if(!f||S
    abrLib.brushes[abrLib.brushes.indexOf(prev)]=b;
    if(idx>=0)brushes[idx]={...DEF,...b};
   }
+  // A revised ABR can reuse a sample ID. Retire both cached sizes so
+  // switching detail or selecting the brush cannot revive the old mask.
+  for(const key of Object.keys(pack.tips)){
+   if(!tips[key])continue;
+   if(activeMasks.has(key)){gl.deleteTexture(activeMasks.get(key).tex);activeMasks.delete(key);}
+   gl.deleteTexture(tips[key].tex);delete tips[key];
+  }
   addAbr(pack);abrLib.brushes.push(...fresh);abrLib.tips=Object.assign(abrLib.tips||{},pack.tips);abrLib.pats=Object.assign(abrLib.pats||{},pack.pats);selectBrush(brushes.findIndex(b=>b.id===pack.brushes[0].id));setTool('brush');
   const n=pack.brushes.length,st=pack.stat;say(LANG==='it'?'Importati '+n+' pennelli nel gruppo «'+pack.group+'»: '+st.tex+' con trama, '+st.dual+' con grana, '+st.scatter+' con dispersione.'+(st.skip?' '+st.skip+' non li so leggere.':''):'Imported '+n+' brushes into the group “'+pack.group+'”: '+st.tex+' with texture, '+st.dual+' with grain, '+st.scatter+' with scatter.'+(st.skip?' '+st.skip+' could not be read.':''),9000);
   try{await idbSet('pennelli',abrLib);}catch(err){say('Pennelli importati, ma non sono riuscito a tenerli per la prossima apertura: sono troppi per lo spazio che il sistema concede.',9000);}}catch(err){console.error(err);say(err.message||'Non riesco a leggere questo file .abr.',7000);}}
@@ -11552,7 +11643,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Tratti più nitidi con Sampled Brush 10 12 nella cartella Base. La vista 3D conserva più dettaglio sulle superfici inclinate e riduce le righe lungo i tagli UV.','Sharper strokes with Sampled Brush 10 12 in the Base folder. The 3D view keeps more detail on angled surfaces and reduces lines along UV seams.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Dettaglio fine per tutti i pennelli, anche per gli ABR già in libreria. Le punte grandi conservano più dettaglio. Puoi confrontare la resa dal menu Pittura.','Fine detail for all brushes, including ABRs already in your library. Large tips retain more detail. Compare strokes using the new setting in the Paint menu.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
