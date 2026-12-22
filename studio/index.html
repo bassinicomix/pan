@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="141">
+<meta name="lab-version" content="143">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -377,6 +377,11 @@ body:has(.dlgw) #restore{display:none}
         <button class="mi" type="button" data-sel="#optProj=1">Ortogonale<kbd>P</kbd></button>
         </div></div>
         <hr>
+        <div class="sub"><button class="mi more" type="button" id="textureFilterMenu"></button><div class="mlist subl" role="menu">
+          <button class="mi" type="button" role="menuitemradio" data-texture-filter="0"></button>
+          <button class="mi" type="button" role="menuitemradio" data-texture-filter="1"></button>
+          <button class="mi" type="button" role="menuitemradio" data-texture-filter="2"></button>
+        </div></div>
         <p class="mlabel">Cosa mostra il modello</p>
         <button class="mi" type="button" data-sel="#viewSel=1">Colore con la luce<kbd>1</kbd></button>
         <button class="mi" type="button" data-sel="#viewSel=2">Solo il colore dipinto<kbd>2</kbd></button>
@@ -2648,7 +2653,7 @@ vec3 cmLit(vec3 alb,vec3 N,vec3 Ln,vec3 Vv,vec3 lc,vec4 mm,float dk){float off=m
 // The mask contains UV coverage, independent of the pigment's alpha.
 // Compute a single footprint for colour, normals and packed channels.
 uniform highp sampler2D uCoverage;
-uniform int uGrid;
+uniform int uGrid,uTextureFilter;
 vec2 sampleUV,gradX,gradY;
 ivec2 edgeBase;
 vec4 edgeWeight;
@@ -2689,7 +2694,78 @@ vec4 surfaceSample(sampler2D t){
  for(int i=0;i<4;i++)if(edgeWeight[i]>0.)value+=edgeWeight[i]*texelFetch(t,edgeBase+ivec2(i&1,i>>1),0);
  return value;
 }
-void main(){surfaceFootprint();if(hid())discard;vec4 cc=surfaceSample(uLayer);if(uOtherOn>0){vec4 ot=texture(uOther,vUv2*uRep);if(uOtherPm==0)ot.rgb*=ot.a;cc=uOtherOn==1?cc+ot*(1.-cc.a):ot+cc*(1.-ot.a);}
+// Colour only. Positive cubic B-spline weights avoid ringing, and keeping
+// samples premultiplied avoids dark fringes on transparent brush marks.
+vec4 viewportColour(){
+ vec4 original=surfaceSample(uLayer);
+ if(uTextureFilter==0||uCm>1||uView>2||uLk.y>.5)return original;
+ vec2 dim=vec2(textureSize(uLayer,0));
+ float span=max(length(gradX*dim),length(gradY*dim));
+ float strength=1.-smoothstep(.38,1.,span);
+ if(strength<=0.)return original;
+ vec2 uv=vSurface*dim,base=floor(uv-.5)+.5,f=uv-base,r=1.-f;
+ vec2 p=r*r*r/6.,q=(4.-6.*f*f+3.*f*f*f)/6.;
+ vec2 s=(4.-6.*r*r+3.*r*r*r)/6.,t=f*f*f/6.;
+ vec2 w[6];
+ int radius=uTextureFilter==1?2:3;
+ if(radius==2){
+  w[0]=p;w[1]=q;w[2]=s;w[3]=t;
+ }else{
+  // Soft mode adds a short symmetric kernel.
+  const float a=.32,b=1.-2.*a;
+  w[0]=a*p;w[1]=b*p+a*q;w[2]=a*(p+s)+b*q;
+  w[3]=a*(q+t)+b*s;w[4]=b*t+a*s;w[5]=a*t;
+ }
+ float grid=float(max(uGrid,1)),material=floor(vId.y+.5);
+ vec2 size=dim/grid,lo=vec2(mod(material,grid),floor(material/grid))*size,hi=lo+size;
+ vec2 margin=min(uv-lo,hi-uv);
+ vec4 colour=vec4(0.);
+ if(uGrid>0&&(edgeSample||min(margin.x,margin.y)<float(radius)||textureLod(uCoverage,vSurface,float(radius)).r<1.)){
+  // At a cut, apply the same filter but normalise only the weights on
+  // this island. Never infer UV coverage from painted alpha.
+  float sum=0.;vec2 mean=vec2(0.),sq=vec2(0.);
+  vec4 cx=vec4(0.),cy=vec4(0.),low=vec4(1.),high=vec4(0.);
+  ivec2 origin=ivec2(floor(uv));
+  for(int j=0;j<2*radius;j++)for(int i=0;i<2*radius;i++){
+   vec2 at=base+vec2(i,j)+float(1-radius);
+   if(any(lessThan(at,lo))||any(greaterThanEqual(at,hi)))continue;
+   ivec2 texel=ivec2(at);
+   if(texelFetch(uCoverage,texel,0).r<.5)continue;
+   ivec2 d=texel-origin;
+   if(any(greaterThan(abs(d),ivec2(1)))){
+    ivec2 stepTo=sign(d);
+    if(texelFetch(uCoverage,texel-stepTo,0).r<.5||texelFetch(uCoverage,origin+stepTo,0).r<.5)continue;
+   }
+   float k=w[i].x*w[j].y;
+   vec4 v=texelFetch(uLayer,texel,0);
+   vec2 delta=at-uv;
+   mean+=k*delta;sq+=k*delta*delta;
+   cx+=v*(k*delta.x);cy+=v*(k*delta.y);
+   low=min(low,v);high=max(high,v);
+   colour+=v*k;sum+=k;
+  }
+  if(sum<.001)return original;
+  colour/=sum;
+  // A truncated kernel shifts its centre into the island. Counter that
+  // shift with the local slope, bounded by the colours we actually saw.
+  vec2 variance=max(sq-mean*mean/sum,vec2(0.));
+  vec2 offset=mean/(variance+.06*sum);
+  vec4 shift=(cx-mean.x*colour)*offset.x+(cy-mean.y*colour)*offset.y;
+  colour=clamp(colour-shift/sum,low,high);
+  colour.rgb=min(colour.rgb,vec3(colour.a));
+ }else{
+  // Four or nine bilinear reads instead of sixteen or thirty-six.
+  vec2 pos[3],pair[3];
+  for(int i=0;i<radius;i++){
+   pair[i]=w[2*i]+w[2*i+1];
+   pos[i]=(base+float(2*i+1-radius)+w[2*i+1]/pair[i])/dim;
+  }
+  for(int j=0;j<radius;j++)for(int i=0;i<radius;i++)
+   colour+=textureLod(uLayer,vec2(pos[i].x,pos[j].y),0.)*(pair[i].x*pair[j].y);
+ }
+ return mix(original,colour,strength);
+}
+void main(){surfaceFootprint();if(hid())discard;vec4 cc=viewportColour();if(uOtherOn>0){vec4 ot=texture(uOther,vUv2*uRep);if(uOtherPm==0)ot.rgb*=ot.a;cc=uOtherOn==1?cc+ot*(1.-cc.a):ot+cc*(1.-ot.a);}
  // Solo le viste colore seguono la copertura. Le mappe tecniche restano leggibili.
  bool paint=(uView==1||uView==2)&&uCm<=1&&uLk.y<.5;
  float coverage=paint?cc.a:1.;
@@ -3025,7 +3101,11 @@ vec3 adj(vec3 b,int kind,vec4 A,vec4 Bp,sampler2D lut){
  if(kind==5){vec3 c=vec3(dot(uM[0],b),dot(uM[1],b),dot(uM[2],b))+A.xyz;if(A.w>.5)c=vec3(c.r);return clamp(c,0.,1.);}
  if(kind==6){vec3 c=pow(max(b,vec3(0.)),vec3(exp2(-A.x*1.5)));float k=A.y>=0.?1.+A.y*1.5:1.+A.y,p=A.z>0.?A.z:.5;return clamp((c-p)*k+p,0.,1.);}
  return vec3(lutAt(lut,b.r),lutAt(lut,b.g),lutAt(lut,b.b));}
-float bif(float v,vec4 r){float lo=r.y>r.x?clamp((v-r.x)/(r.y-r.x),0.,1.):step(r.x,v),hi=r.w>r.z?clamp((r.w-v)/(r.w-r.z),0.,1.):step(v,r.w);return lo*hi;}
+float bif(float v,vec4 r){
+ // Live straight RGB can overshoot white by a rounding error when divided
+ // by alpha. Match the stored layer's range before testing either endpoint.
+ v=clamp(v,0.,1.);
+ float lo=r.y>r.x?clamp((v-r.x)/(r.y-r.x),0.,1.):step(r.x,v),hi=r.w>r.z?clamp((r.w-v)/(r.w-r.z),0.,1.):step(v,r.w);return lo*hi;}
 `;
 const FS_COMP=HEAD+`uniform int uMu;
 uniform sampler2D uPrev,uL,uStroke,uMask,uBaseL,uBaseMask,uLut,uProc,uBaseProc;uniform int uUseProc,uUseBaseProc;
@@ -4597,6 +4677,31 @@ const transparency=(()=>{
 
 // Limit anisotropy to the display pass. The same composite texture also
 // feeds painting, baking, sampling and export, with their original filters.
+// This preference affects only the displayed colour, never painting,
+// sampling, raw maps, UV inspection or exported textures.
+let textureFilter=2;
+try{
+ const saved=localStorage.getItem('pan-viewport-texture-filter');
+ if(['0','1','2'].includes(saved))textureFilter=Number(saved);
+}catch{}
+const textureFilterItems=Array.from(document.querySelectorAll('[data-texture-filter]'));
+function filterLabels(){
+ const it=LANG==='it';
+ $('#textureFilterMenu').textContent=it?'Filtro texture 3D':'3D texture filter';
+ const names=it?['Nitido','Bilanciato','Morbido']:['Sharp','Balanced','Soft'];
+ textureFilterItems.forEach((b,i)=>{
+  b.textContent=names[i];
+  b.classList.toggle('on',i===textureFilter);
+  b.setAttribute('aria-checked',String(i===textureFilter));
+ });
+}
+filterLabels();
+document.addEventListener('pan-language',filterLabels);
+textureFilterItems.forEach((b,i)=>b.onclick=()=>{
+ textureFilter=i;
+ try{localStorage.setItem('pan-viewport-texture-filter',String(i));}catch{}
+ filterLabels();closeMenus();dirty=true;overview.changed();
+});
 const surfaceFiltering=(()=>{
  const ext=gl.getExtension('EXT_texture_filter_anisotropic');
  if(!ext)return null;
@@ -4628,6 +4733,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  gl.uniform1i(q.u.uPeel,0);bind(9,whiteT,q.u.uPriorZ);bind(10,whiteT,q.u.uPriorColor);
  const protect=!flatUV&&!tilMode()&&!!coverageTex;
  bind(12,protect?coverageTex:whiteT,q.u.uCoverage);gl.uniform1i(q.u.uGrid,protect?G:0);
+ gl.uniform1i(q.u.uTextureFilter,!toTex&&!flatUV&&(protect||tilMode())&&(displayMode===1||displayMode===2||displayMode===4)?textureFilter:0);
  const filtered=protect&&!toTex&&surfaceFiltering;
  if(filtered)gl.bindSampler(colourUnit,surfaceFiltering);
  try{
@@ -10988,11 +11094,13 @@ const GUIDE=[
    'With a pen the side button counts as the right button. With the pen lifted: Ctrl + Alt and move to zoom, Shift + Alt and move to pan.',
    '- Holding **Shift while orbiting** snaps the view to the main directions (front, side, top…).','- {k:fit} frames the model; View → Bring the model back to the centre resets everything.','- View → **Rotate around the last stroke** is on by default. After the first stroke, the view rotates around the point you just painted. Turn it off to orbit the center of the view.',
    'There is a small tolerance zone around the model: if a stroke slips slightly off the edge, the view does not rotate.']}},
- {id:'views',t:{it:'Le viste del modello',en:'Model views'},k:'illuminato colore normali compose uv wireframe reticolo prospettica ortogonale occlusione curvatura lit unlit orthographic',show:{sel:'.vseg, #viewSel'},
+ {id:'views',t:{it:'Le viste del modello',en:'Model views'},k:'filtro texture 3d antialiasing bilanciato morbido nitido texture filter balanced soft sharp illuminato colore normali compose uv wireframe reticolo prospettica ortogonale occlusione curvatura lit unlit orthographic',show:{sel:'.vseg, #viewSel'},
   b:{it:['In alto a destra scegli cosa mostra il modello:','- **Illuminato** ({k:v1}): il colore con una luce semplice.','- **Colore** ({k:v2}): solo il colore dipinto, senza luce. È quello che finisce nella texture.','- **Normali** ({k:v3}): il rilievo ricavato dalla pittura, vedi [[normal]].','- **Compose** ({k:v4}): il modello con il materiale del gioco, vedi [[compose]].',
+   'Con **Vista → Filtro texture 3D** scegli come vedere i tratti da vicino. **Morbido** è il filtro predefinito e sfuma i contorni. **Bilanciato** attenua i gradini in modo più leggero e **Nitido** mantiene la resa originale. Il filtro riguarda la visualizzazione del colore sul modello. Vista UV, contagocce, mappe isolate e file esportati restano invariati.',
    'Altre viste dal menu Vista: occlusione ambientale ({k:v5}) e curvatura ({k:v6}), utili dopo [[generate]].',
    '- {k:wire} mostra il reticolo del modello.','- {k:uv} apre la vista UV piatta: si può dipingere anche lì.','- {k:persp} passa da prospettica a ortogonale.'],
   en:['At the top right you choose what the model shows:','- **Lit** ({k:v1}): colour with a simple light.','- **Colour** ({k:v2}): just the painted colour, no light. This is what ends up in the texture.','- **Normals** ({k:v3}): the relief derived from the painting, see [[normal]].','- **Compose** ({k:v4}): the model with the game material, see [[compose]].',
+   'Use **View → 3D texture filter** to see strokes up close. **Soft** is the default and smooths the edges. **Balanced** reduces stair steps more gently and **Sharp** keeps the original look. The filter only changes the colour displayed on the model. The UV view, eyedropper, isolated maps and exported files stay unchanged.',
    'More views in the View menu: ambient occlusion ({k:v5}) and curvature ({k:v6}), useful after [[generate]].',
    '- {k:wire} shows the model wireframe.','- {k:uv} opens the flat UV view: you can paint there too.','- {k:persp} switches between perspective and orthographic.']}}]},
 {id:'painting',t:{it:'Dipingere',en:'Painting'},topics:[
@@ -11643,7 +11751,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Dettaglio fine per tutti i pennelli, anche per gli ABR già in libreria. Le punte grandi conservano più dettaglio. Puoi confrontare la resa dal menu Pittura.','Fine detail for all brushes, including ABRs already in your library. Large tips retain more detail. Compare strokes using the new setting in the Paint menu.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Morbido è il filtro predefinito per le texture 3D. In Vista puoi scegliere anche Nitido o Bilanciato. I file esportati restano invariati. Corretti i puntini scuri durante le pennellate bianche.','Soft is the default 3D texture filter. You can also choose Sharp or Balanced in View. Exported files stay unchanged. Fixed dark specks while painting white strokes.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{

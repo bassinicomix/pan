@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 141,
+ "version": 143,
  "file": "index.html",
- "sha256": "3a0510a7ebc9de9544251bd148ae5a4cab629371902bd5f4aae7c5304bba6f87",
- "note": "Dettaglio fine per tutti i pennelli, anche per gli ABR già in libreria. Le punte grandi conservano più dettaglio. Puoi confrontare la resa dal menu Pittura."
+ "sha256": "e2670af8e33a09331ec5eb977c50ed32b2d9898bd3b6fedd78ed4b819626f702",
+ "note": "Morbido è il filtro predefinito per le texture 3D. In Vista puoi scegliere anche Nitido o Bilanciato. I file esportati restano invariati. Corretti i puntini scuri durante le pennellate bianche."
 }
