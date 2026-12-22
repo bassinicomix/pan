@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="143">
+<meta name="lab-version" content="144">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -210,6 +210,8 @@ body:has(.dlgw) #restore{display:none}
         <button class="mi" type="button" data-sel="#model=cube">Cubo</button>
         </div></div>
         <div class="sub"><button class="mi more" type="button">Risoluzione per materiale</button><div class="mlist subl">
+        <button class="mi" type="button" id="materialSizes">Personalizza per materiale…</button>
+        <hr>
         <p class="mlabel">Ridimensiona livelli e maschere</p>
         <button class="mi" type="button" data-sel="#res=1024">1024 px</button>
         <button class="mi" type="button" data-sel="#res=2048">2048 px</button>
@@ -381,6 +383,7 @@ body:has(.dlgw) #restore{display:none}
           <button class="mi" type="button" role="menuitemradio" data-texture-filter="0"></button>
           <button class="mi" type="button" role="menuitemradio" data-texture-filter="1"></button>
           <button class="mi" type="button" role="menuitemradio" data-texture-filter="2"></button>
+          <button class="mi" type="button" role="menuitemradio" data-texture-filter="3"></button>
         </div></div>
         <p class="mlabel">Cosa mostra il modello</p>
         <button class="mi" type="button" data-sel="#viewSel=1">Colore con la luce<kbd>1</kbd></button>
@@ -2052,6 +2055,13 @@ dialog.brushProgress{width:auto;padding:20px 30px;color:var(--text);font-variant
 .startMaps section{padding:10px 12px;margin:9px 0;background:var(--raise);border-radius:8px;overflow-wrap:anywhere}
 .startMaps section div{display:grid;grid-template-columns:90px minmax(0,1fr) 24px;gap:8px;align-items:center;margin:7px 0}
 .startMaps .btn{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--panel)}
+.matSizeRow,.materialSizes label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.materialSizes label+label{border-top:1px solid var(--line)}
+.materialSizes label span{overflow-wrap:anywhere;min-width:0}
+.materialSizes select.matSize,.startMaps select.matSize{flex:0 0 auto;width:auto;min-width:114px}
+.startMaps .matSizeRow{color:var(--muted);font-size:12px}
+#materialResolution .materialSizes{max-height:46vh;overflow:auto;padding-right:6px}
+#atlasSummary.atlasWarning,#materialResolution .atlasWarning{color:#e4b466}
 .startMaps summary{color:var(--muted);cursor:pointer;font-size:12px}
 .startMaps small{white-space:pre-wrap}
 
@@ -2374,7 +2384,7 @@ body.noui .previewDivider,.previewDivider[hidden],.previewMenu[hidden]{display:n
 
 <div id="ctl" hidden>
   <select id="model" aria-label="Modello"><option value="sword">Spada di Bruma</option><option value="rock">Roccia</option><option value="plane">Tela piatta</option><option value="sphere">Sfera</option><option value="cube">Cubo</option></select>
-  <select id="res" aria-label="Risoluzione"><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select>
+  <select id="res" aria-label="Risoluzione"><option value="mixed" disabled>Auto</option><option value="256">256</option><option value="512">512</option><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select>
   <select id="optSym" aria-label="Simmetria"><option value="0">Nessuna</option><option value="1">X</option><option value="2">Y</option><option value="3">Z</option><option value="4">Y ×4</option><option value="6">Y ×6</option><option value="8">Y ×8</option></select>
   <select id="optProj" aria-label="Proiezione"><option value="0">Prospettica</option><option value="1">Ortogonale</option></select>
   <select id="lAdj" aria-label="Regolazione"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
@@ -2565,7 +2575,7 @@ function setLang(l){if(l!=='en'&&l!=='it')return;LANG=l;try{localStorage.setItem
 Object.assign(I18N_EN,{'Proteggi la parte scelta':'Protect selected part','Radiale Y ×4':'Radial Y ×4','Radiale Y ×6':'Radial Y ×6','Radiale Y ×8':'Radial Y ×8','Seleziona':'Select','Isola UV':'UV island','Spessore Normal':'Normal thickness','Trascina colore':'Colour drag','Mescola colore':'Colour mix','Dimensione sul modello':'Size on model','Adattività':'Speed response','Morbida':'Soft','Radente':'Grazing','Inversa':'Reverse'});
 Object.assign(I18N_EN,{'Anteprima 2':'Preview 2','Anteprima 3':'Preview 3','Anteprima 4':'Preview 4','Nuova anteprima':'New preview','Anteprima':'Preview','Segui rotazione':'Follow rotation','Fissa':'Fixed','Copia angolo':'Copy angle'});
 Object.assign(I18N_EN,{'Mano libera':'Freehand','Poligonale':'Polygonal','Per oggetto':'Per object','Attraversa il modello':'Through model','Tutti':'All','Riempi':'Fill','Riempi tutti i modelli visibili e sbloccati':'Fill all visible unlocked models'});
-/*I18N+*/Object.assign(I18N_EN,{"Libreria":"Library","Superficie":"Surface","Avvolge" : "Wrap", "Nitidezza": "Sharpness", "Solo sui bordi": "Edges only", "Quanto il controluce si scosta da dietro verso quel lato: a 0° è esattamente dietro al modello, a 90° è di fianco.": "How far the rim light moves from behind toward that side: at 0° it is exactly behind the model, at 90° it is side-on.", "Fin dove arriva la luce girando attorno alle forme: valori negativi la tengono solo sui lati rivolti a lei, positivi la portano più verso di te.": "How far the light reaches around the forms: negative values keep it only on the sides facing it, positive ones bring it further toward you.", "Quanto è netto il confine della zona illuminata. A zero segue la morbidezza del materiale.": "How hard the border of the lit area is. At zero it follows the softness of the material.", "Tiene la luce solo dove la superficie è vista di taglio, cioè sui bordi delle forme.": "Keeps the light only where the surface is seen at a grazing angle, that is on the edges of the forms.", "Seconda luce: sta sempre dietro al modello rispetto a chi guarda, anche quando lo giri, e lo illumina da dietro passando dal materiale come la principale. Non fa ombre.": "Second light: it always stays behind the model as you look at it, also when you turn it, and lights it from behind through the material like the main one. It casts no shadows."});Object.assign(I18N_EN,{"Punta di": "Tip of", "Punta importata": "Imported tip", "Segue la pressione": "Follows pressure", "I colpi seguono la pressione": "Dab count follows pressure", "Si assottiglia in": "Thins out over", "Fino a": "Down to", " diam.": " diam.", "mai": "never"});Object.assign(I18N_EN,{"Apertura": "Spread", "Da che lato arriva il controluce, visto da te: 90° dall’alto, 0° da destra.": "Which side the backlight comes from, as you see it: 90° from above, 0° from the right.", "Quanto il controluce gira verso quel lato: a 0° è esattamente dietro al modello.": "How far the backlight swings towards that side: at 0° it is exactly behind the model.", "Seconda luce: sta sempre dietro al modello rispetto a chi guarda e ne accende i bordi, anche quando giri il modello. Non fa ombre.": "Second light: it always stays behind the model as you look at it and lights up its edges, even when you turn the model. It casts no shadows."});Object.assign(I18N_EN,{"Trama": "Texture", "Motivo della trama": "Texture pattern", "Nessuna trama": "No texture", "Colore scherma": "Color dodge", "Altezza lineare": "Linear height", "Profondità": "Depth", "Le trame arrivano con i pennelli importati da Photoshop (.abr): una volta importate si possono dare a qualsiasi pennello.": "Textures come with brushes imported from Photoshop (.abr): once imported they can be given to any brush.", "Dispersa anche lungo il tratto": "Scattered along the stroke too", "Solo ai lati del tratto": "Only to the sides of the stroke", "Leggo i pennelli…": "Reading the brushes…", "Pennelli importati, ma non sono riuscito a tenerli per la prossima apertura: sono troppi per lo spazio che il sistema concede.": "Brushes imported, but I could not keep them for the next start: they are too many for the space the system allows."});Object.assign(I18N_EN,{"Avvolge spigoli, bordi e rilievi": "Wraps around edges, borders and relief", "Il pennello avvolge: colora ciò che il cerchio copre e che sta vicino al punto toccato, anche oltre uno spigolo.": "The brush wraps: it colors what the circle covers near the touched point, even past an edge.", "Il pennello resta piatto sul punto che tocca, come prima.": "The brush stays flat on the point it touches, as before.", "Usa come proiezione un’immagine dal disco; con lo strumento attivo puoi anche incollarla (Ctrl V)": "Use an image from disk as the projection; with the tool active you can also paste one (Ctrl V)", "Immagine caricata: sistemala con le maniglie, poi premi ✥ e dipingi per riportarla sul modello.": "Image loaded: place it with the handles, then press ✥ and paint to transfer it onto the model.", "Non riesco a leggere quell’immagine.": "I can't read that image.", "Non riesco a leggere quell’immagine: prova con un PNG o un JPG.": "I can't read that image: try a PNG or a JPG.", "Trascina un riquadro sull’area da prendere, anche partendo da fuori dal modello, oppure carica un’immagine: resterà in trasparenza sullo schermo.": "Drag a box over the area to take, even starting outside the model, or load an image: it will stay on screen, see-through."});Object.assign(I18N_EN,{"Torna ai pennelli": "Back to brushes", "Offset 0 · dal colore": "Offset 0 · from the color", "Specular 0 · dal colore": "Specular 0 · from the color", "Roughness 0 · dal colore": "Roughness 0 · from the color", "Tint 0 · dal colore": "Tint 0 · from the color", "Questa mappa non ha ancora un livello: creane uno con il +.": "This map has no layer yet: create one with +.", "Scegli un livello fra quelli in elenco per dipingerci.": "Pick one of the listed layers to paint on it.", "Tutto": "All", "Spec": "Spec", "Rough": "Rough", "Risultato: il modello come nel gioco": "Result: the model as in the game", "Solo Specular (canale R)": "Specular only (R channel)", "Solo Roughness (canale G)": "Roughness only (G channel)", "Solo Tint (canale B)": "Tint only (B channel)", "Texture Specular intera (RGB)": "Whole Specular texture (RGB)", "Mappa": "Map", "Pittura e rilievo insieme": "Paint and relief together", "Solo il rilievo, in grigio": "Relief only, in grey", "La normal map com’è nel file": "The normal map as in the file", "Nuovo livello di questo tipo": "New layer of this type", "Mostra solo questa mappa": "Show only this map", "Torna a tutte le mappe": "Back to all maps", "Accendi o spegni questa texture nella vista": "Turn this texture on or off in the view", "Copia la mappa in un livello, per correggerla direttamente": "Copy the map into a layer, to correct it directly", "Regolazioni di questa mappa": "Settings of this map", "La mappa ricavata dal colore. Sopra puoi aggiungere livelli e regolazioni": "The map derived from the color. You can add layers and adjustments above it", "copia": "copy", "Apri o chiudi": "Open or close", "Mappa copiata in un livello: ora la correggi come una pittura.": "Map copied into a layer: now you can correct it like a painting.", "Clic: prende il colore. Zoom e sposta come nella vista.": "Click: picks the color. Zoom and pan as in the view.", "Rimpicciolisci": "Zoom out", "Zoom e spostamento valgono anche nell’immagine di riferimento.": "Zoom and pan also apply in the reference image.", "Guida di PAN…": "PAN guide…", "Cambia pennello": "Change brush"});Object.assign(I18N_EN,{"Importa": "Import", "Texture come livello…": "Texture as a layer…", "Offset come livello…": "Offset as a layer…", "Specular (R, G, B) come livelli…": "Specular (R, G, B) as layers…", "Normal map del materiale": "Material normal map", "Selezione e file": "Selection and file", "Formato della normal map": "Normal map format", "Pittura sulla maschera": "Painting the mask", "Maschera del livello": "Layer mask", "Esporta…": "Export…", "Proprietà del livello": "Layer properties", "Proprietà": "Properties", "Questo elenco mostra le scelte di partenza.": "This list shows the default choices."});Object.assign(I18N_EN,{"Gira attorno a": "Rotate around", "Vista: la luce segue la camera. X, Y o Z: la luce resta ferma rispetto al modello e Direzione la fa girare attorno a quell’asse; Altezza la porta verso l’asse.": "View: the light follows the camera. X, Y or Z: the light stays fixed to the model, Direction turns it around that axis and Height tilts it toward the axis."});Object.assign(I18N_EN,{"Luminosità e contrasto": "Brightness/Contrast", "Livelli di input": "Input Levels", "Livelli di output": "Output Levels", "Neri": "Shadows", "Bianchi": "Highlights", "Uscita neri": "Output black", "Uscita bianchi": "Output white", "Bloom leggero": "Light bloom", "Le parti più luminose si allargano un poco, come nel gioco. Solo nella vista: le texture esportate non cambiano.": "The brightest parts spread a little, as in the game. Only in the view: the exported textures do not change."});I18N_RE.push([/^Il primo livello (Offset|Specular|Roughness|Tint) parte dalla mappa di adesso: puoi correggerlo con Livelli, Curve, il lazo…$/,m=>'The first '+m[1]+' layer starts from the current map: you can correct it with Levels, Curves, the lasso…']);Object.assign(I18N_EN,{"Controluce": "Rim light", "Lontananza": "Distance", "Seconda luce: un punto dietro al modello che ne illumina i bordi. Non fa ombre.": "Second light: a point behind the model that lights its edges. It casts no shadows.", "Quanto è lontana dal modello: più è vicina, più illumina solo i bordi vicini.": "How far it is from the model: the closer, the more it lights only the nearby edges."});Object.assign(I18N_EN,{"Seconda luce: punto di controluce": "Second light: rim point light", "Distanza dal modello": "Distance from the model", "Distanza dal centro del modello, in raggi del modello: più è vicina, più la luce cala sulle parti lontane": "Distance from the centre of the model, in model radii: the closer it is, the more the light falls off on the far parts"});Object.assign(I18N_EN,{"Seconda luce (controluce)": "Second light (rim light)", "Ombre portate della luce principale": "Cast shadows from the main light", "Opposta alla principale": "Opposite the main light"});Object.assign(I18N_EN,{"Movimenti morbidi della vista": "Smooth view movements", "Velocità di rotazione": "Rotation speed"});Object.assign(I18N_EN,{"Diagnostica delle prestazioni…": "Performance diagnostics…", "Diagnostica delle prestazioni": "Performance diagnostics", "Se la vista va a scatti, apri questa finestra in quel momento, copia il testo e mandamelo.": "If the view stutters, open this window at that moment, copy the text and send it to me.", "Rifai la superficie ora": "Rebuild the surface now", "Diagnostica copiata.": "Diagnostics copied.", "Seleziona e copia il testo con Ctrl C.": "Select the text and copy it with Ctrl C.", "Grafica": "Graphics", "Superficie a bassa latenza (meno ritardo della penna)": "Low-latency surface (less pen lag)", "Se a tutto schermo la vista ogni tanto va a scatti, prova a spegnerla e riapri PAN.": "If the view sometimes stutters in full screen, try turning it off and reopen PAN.", "Vale dal prossimo avvio di PAN.": "It applies the next time PAN starts."});Object.assign(I18N_EN,{"Carica Offset…":"Load Offset…","Carica Specular…":"Load Specular…"});Object.assign(I18N_EN,{"Ribalta in orizzontale": "Flip horizontally", "Ribalta in verticale": "Flip vertically", "Ruota di 90° a sinistra": "Rotate 90° left", "Ruota di 90° a destra": "Rotate 90° right", "Sposta, ruota e scala con le maniglie": "Move, rotate and scale with the handles", "Riporta com’era: dritta, al 100%": "Reset: straight, at 100%", "Trascina per scalare": "Drag to scale", "Trascina per ruotare (Maiusc: di 15° in 15°)": "Drag to rotate (Shift: in 15° steps)", "Specchia in verticale": "Mirror vertically", "Rotazione": "Rotation", "Trascina un riquadro sull’area da prendere, anche partendo da fuori dal modello: resterà in trasparenza sullo schermo.": "Drag a box over the area to take, even starting outside the model: it will stay on screen, see-through.", "Servono almeno due livelli di colore visibili da unire.": "You need at least two visible color layers to merge.", "Scegli almeno due livelli di colore da unire.": "Pick at least two color layers to merge.", "Tra i livelli da unire ce n’è uno bloccato: togli il lucchetto.": "One of the layers to merge is locked: unlock it.", "Unisci (gli scelti, o con quello sotto)": "Merge (the picked ones, or with the one below)", "Unisci i visibili": "Merge visible", "Unisci i livelli scelti, o con quello sotto": "Merge the picked layers, or with the one below", "Unisci i livelli visibili": "Merge the visible layers", "Colora": "Colorize", "Materiale": "Material", "Luce": "Light"});I18N_RE.push([/^Uniti i (\d+) livelli visibili in «(.*)»\.$/,m=>'Merged the '+m[1]+' visible layers into “'+m[2]+'”.'],[/^Uniti (\d+) livelli in «(.*)»\.$/,m=>'Merged '+m[1]+' layers into “'+m[2]+'”.']);Object.assign(I18N_EN,{"Texture accese": "Textures on", "Spegni una texture per vedere il modello senza. Vale solo per la vista: l’esportazione non cambia.": "Turn a texture off to see the model without it. It only affects the view: the export does not change.", "Carica una Offset…": "Load an Offset…", "Carica una Specular…": "Load a Specular…", "Con “+” nei livelli aggiungi un livello Offset, Specular, Roughness o Tint: lì dipingi in grigio il valore della mappa (bianco alto, nero basso) e il colore non cambia.": "With “+” in the layers you add an Offset, Specular, Roughness or Tint layer: there you paint the map value in grey (white high, black low) and the colour does not change.", "Livello Offset": "Offset layer", "Livello Specular": "Specular layer", "Livello Roughness": "Roughness layer", "Livello Tint": "Tint layer", "sposta la luce sulle pennellate": "shifts the light on the strokes", "quanto riflette": "how much it reflects", "quanto è largo e opaco il riflesso": "how wide and dull the highlight is", "quanto il riflesso prende il colore": "how much the highlight takes the colour", "Si uniscono solo livelli dello stesso tipo.": "Only layers of the same kind can be merged.", "Importa una Offset come livello…": "Import an Offset as a layer…", "Importa una Specular (R, G, B) come livelli…": "Import a Specular (R, G, B) as layers…", "Specular caricata in tre livelli: Specular (R), Roughness (G) e Tint (B).": "Specular loaded into three layers: Specular (R), Roughness (G) and Tint (B).", "Offset caricata in un livello Offset.": "Offset loaded into an Offset layer.", "Apri un modello…": "Open a model…"});I18N_RE.push([/^Livello (Offset|Specular|Roughness|Tint): dipingi in grigio il valore della mappa\. Con “Mostra” nel pannello vedi solo quella\.$/,m=>m[1]+' layer: paint the map value in grey. With “Show” in the panel you see only that map.'],[/^Scheda grafica: (.*)$/,m=>'Graphics card: '+m[1]],[/^PAN sta usando la grafica integrata \((.*)\) e non la scheda (NVIDIA|AMD): per questo può andare a scatti\. In Windows: .*$/,m=>'PAN is using the integrated graphics ('+m[1]+') and not the '+m[2]+' card: this is why it can stutter. In Windows: Settings → System → Display → Graphics, add PAN and choose “High performance”, then reopen PAN.']);Object.assign(I18N_EN,{"Compose: come nel gioco": "Compose: as in the game", "Compose": "Compose", "compose, come nel gioco": "compose, as in the game", "Vista: compose (come nel gioco)": "View: compose (as in the game)", "Il modello con il materiale del gioco: colore, rilievo, Offset e Specular ricavati dalla pittura. Quello che regoli qui finisce nelle texture esportate.": "The model with the game material: colour, relief, Offset and Specular derived from the painting. What you adjust here goes into the exported textures.", "Mostra": "Show", "Risultato": "Result", "Solo Offset": "Offset only", "Solo Specular (R)": "Specular only (R)", "Solo Roughness (G)": "Roughness only (G)", "Solo Tint (B)": "Tint only (B)", "Texture Specular (RGB)": "Specular texture (RGB)", "Raggio": "Radius", "Sul nero": "On black", "Sul bianco": "On white", "Specular · canale R": "Specular · R channel", "Roughness · canale G": "Roughness · G channel", "Tint · canale B": "Tint · B channel", "Materiale e luce del gioco": "Game material and light", "Questi cinque valori non entrano nelle texture: servono a provare qui la resa, con gli stessi nomi dei materiali e delle luci del gioco.": "These five values do not go into the textures: they are for trying the look here, with the same names as the game's materials and lights.", "Valori di partenza": "Starting values", "Quali texture": "Which textures", "Color: la pittura": "Color: the painting", "Offset: grigio, a metà risoluzione": "Offset: grey, at half resolution", "Specular: R riflesso, G roughness, B tint": "Specular: R specular, G roughness, B tint", "Normal: il rilievo dalla pittura": "Normal: the relief from the painting", "Offset e Specular si regolano nella vista Compose (tasto 4) e sono sempre PNG. Con più di una texture ottieni uno zip.": "Offset and Specular are adjusted in the Compose view (key 4) and are always PNG. With more than one texture you get a zip.", "Non c’è niente da esportare con queste scelte.": "There is nothing to export with these choices."});I18N_RE.push([/^Salvato uno zip con (\d+) texture\.$/,m=>'Saved a zip with '+m[1]+' textures.']);Object.assign(I18N_EN,{"Scorciatoie e movimenti":"Shortcuts and movements","Scorciatoie e movimenti…":"Shortcuts and movements…","Cambia scorciatoie e movimenti…":"Change shortcuts and movements…","Tasti e movimenti":"Keys and movements","Qui scegli come muoverti nella vista e quali tasti usare. Ogni scelta vale subito e resta alla riapertura.":"Here you choose how to move in the view and which keys to use. Every choice works right away and is kept when you reopen.","Movimenti con penna e mouse":"Movements with pen and mouse","Schema":"Scheme","Alt + pulsanti (3DCoat, Maya, Substance)":"Alt + buttons (3DCoat, Maya, Substance)","Tasto centrale (Blender)":"Middle button (Blender)","Personalizzato":"Custom","Ruota il modello":"Rotate the model","Ruota il modello (seconda scelta)":"Rotate the model (second choice)","Sposta la vista":"Pan the view","Sposta la vista (seconda scelta)":"Pan the view (second choice)","Dimensione del pennello":"Brush size","non assegnato":"not assigned","nessuno":"none","Maiusc":"Shift","Ctrl + Maiusc":"Ctrl + Shift","Alt + Maiusc":"Alt + Shift","Spazio":"Space","tasto destro o pulsante della penna":"right button or pen button","tasto centrale":"middle button","tasto sinistro o punta della penna":"left button or pen tip","Se zoom e dimensione del pennello hanno la stessa scelta, sul modello cambia il pennello e sul vuoto fa zoom. La rotella fa sempre zoom; trascinare sul vuoto ruota sempre.":"If zoom and brush size share the same choice, on the model it changes the brush and on empty space it zooms. The wheel always zooms; dragging on empty space always rotates.","Se zoom e dimensione del pennello hanno la stessa scelta, sul modello cambia il pennello e sul vuoto fa zoom. La rotella fa sempre zoom; trascinare sul vuoto ruota sempre. Con queste scelte il movimento a penna sollevata con Alt + Ctrl o Alt + Maiusc non è attivo.":"If zoom and brush size share the same choice, on the model it changes the brush and on empty space it zooms. The wheel always zooms; dragging on empty space always rotates. With these choices the movement with the pen lifted, using Alt + Ctrl or Alt + Shift, is not active.","Mentre dipingi: tasto tenuto premuto insieme alla punta":"While painting: key held together with the tip","Gomma rapida":"Quick eraser","Sfumatura rapida":"Quick blur","Prendi il colore":"Pick the colour","Sposta la luce, fuori dal modello (vista del rilievo)":"Move the light, outside the model (relief view)","“Prendi il colore” ha anche il suo tasto nell’elenco qui sotto.":"“Pick the colour” also has its own key in the list below.","Tasti":"Keys","Clic su una combinazione e poi premi i tasti nuovi. Esc lascia com’era, Canc o ⌫ la toglie.":"Click a combination, then press the new keys. Esc leaves it as it was, Del or ⌫ removes it.","premi i tasti…":"press the keys…","premi di nuovo qui":"click here again","Torna alla scelta di partenza":"Back to the starting choice","Riporta tutto alle scelte di partenza":"Put everything back to the starting choices","Tutto come all’inizio.":"Everything as at the start.","La punta da sola serve a dipingere: per un movimento va scelta insieme a un tasto.":"The tip alone is for painting: for a movement it must be chosen together with a key.","Lo spazio è riservato ai movimenti: scegline un altro.":"Space is reserved for movements: choose another one.","F11 e F12 sono riservati al programma (schermo intero, strumenti).":"F11 and F12 are reserved for the program (full screen, tools).","Questo elenco mostra le scelte di partenza. ":"This list shows the starting choices. ","Pennello e colore":"Brush and colour","Salva con nome":"Save as","Nascondi o mostra il contorno della selezione":"Hide or show the selection outline","Raggruppa i livelli scelti":"Group the chosen layers","Inverti i colori del livello":"Invert the layer’s colours","Correggi i colori: tonalità e saturazione":"Adjust colours: hue and saturation","Correggi i colori: livelli":"Adjust colours: levels","Correggi i colori: curve":"Adjust colours: curves","Correggi i colori: bilanciamento":"Adjust colours: balance","Secchiello":"Bucket","Particelle":"Particles","Pennello più grande":"Bigger brush","Pennello più piccolo":"Smaller brush","Prendi il colore sotto il cursore (tenendolo premuto)":"Pick the colour under the cursor (while held)","Nero e bianco":"Black and white","Pennello 1":"Brush 1","Pennello 2":"Brush 2","Pennello 3":"Brush 3","Pennello 4":"Brush 4","Pennello 5":"Brush 5","Vista: colore con la luce":"View: lit colour","Vista: solo il colore":"View: colour only","Vista: rilievo (normal map)":"View: relief (normal map)","Vista: occlusione ambientale":"View: ambient occlusion","Vista: curvatura":"View: curvature","Prospettica o ortogonale":"Perspective or orthographic","Wireframe":"Wireframe","Inquadra il modello":"Frame the model"});I18N_RE.push([/^Era già usat[oa]: ho tolto la (scelta|combinazione) a “(.+)”\.$/,m=>'It was already in use: I took the '+(m[1]==='scelta'?'choice':'combination')+' away from “'+T(m[2])+'”.']);Object.assign(I18N_EN,{"Rilievo dalla pittura":"Relief from the painting"});Object.assign(I18N_EN,{"rilievo dalla pittura (normal map)":"relief from the painting (normal map)","Normal ":"Normal "});Object.assign(I18N_EN,{"Normal 0 · dalla pittura":"Normal 0 · from the painting","Il rilievo ricavato dal colore. Clic per le regolazioni":"The relief taken from the colour. Click for its settings","Nascondi il rilievo che viene dal colore":"Hide the relief that comes from the colour","Mostra il rilievo che viene dal colore":"Show the relief that comes from the colour","Regolazioni del rilievo":"Relief settings","Livello normal":"Normal layer","cambia solo il rilievo":"changes the relief only","Livello di colore":"Colour layer","Il chiaro della pittura diventa rilievo, lo scuro incavo. Con “+” nei livelli aggiungi un livello normal: lì il chiaro alza, lo scuro scava, lo sfumino spiana, e il colore non cambia.":"Light paint becomes raised, dark paint becomes recessed. With “+” in the layers you add a normal layer: there light raises, dark carves, the smudge tool flattens, and the colour does not change.","Almeno un livello di colore deve restare.":"At least one colour layer must remain.","Un livello normal si unisce solo con un altro livello normal.":"A normal layer can only be merged with another normal layer."});Object.assign(I18N_EN,{"Sfuma sui tagli UV":"Soften at UV cuts","Seconda luce opposta (controluce)":"Second light, opposite (rim light)","Forza":"Strength","Tieni premuto Shift e trascina fuori dal modello per far girare la luce attorno alla vista (cambia la direzione, non l’altezza). Sul modello Shift sfuma, come nella vista del colore.":"Hold Shift and drag outside the model to turn the light around the view (it changes the direction, not the height). On the model Shift blurs, as in the colour view."});Object.assign(I18N_EN,{"Normal map dalla pittura":"Normal map from the painting","Normal map dalla pittura…":"Normal map from the painting…","Il chiaro della pittura diventa rilievo, lo scuro incavo. Muovi i cursori: il modello si aggiorna subito.":"Light paint becomes raised, dark paint becomes recessed. Move the sliders: the model updates right away.","Rilievo":"Relief","Forme grandi":"Large forms","Forme medie":"Medium forms","Dettagli fini":"Fine details","Scala delle forme":"Form scale","Inverti: lo scuro è in rilievo":"Invert: dark is raised","Normale del modello":"Model’s normals","Il rilievo dipinto si somma alla normal map già caricata sul modello.":"The painted relief is added on top of the normal map already loaded on the model.","Il modello non ha una normal map sua: il rilievo parte dalla superficie liscia.":"The model has no normal map of its own: the relief starts from the smooth surface.","Luce di prova":"Test light","Direzione":"Direction","Altezza":"Height","Riflesso":"Highlight","Fai girare la luce":"Spin the light","Pittura e rilievo":"Paint and relief","Solo rilievo":"Relief only","Esportazione":"Export","Esporta la normal map…":"Export the normal map…","Apri prima un modello.":"Open a model first.","Normal map esportata (OpenGL).":"Normal map exported (OpenGL).","Normal map esportata (DirectX).":"Normal map exported (DirectX).","Non sono riuscito a esportare la normal map.":"I could not export the normal map.","Particelle":"Particles","Particelle (R)":"Particles (R)","Tieni premuto sul modello: le gocce nascono sotto il cerchio, scorrono lungo la superficie e lasciano la scia. Colore e punta sono quelli del pennello scelto.":"Press and hold on the model: drops are born under the circle, run along the surface and leave their trail. Colour and tip are those of the chosen brush.","Tipo":"Kind","Colature":"Drips","Pioggia":"Rain","Polvere che si posa":"Settling dust","Venature":"Veins","Personalizzato":"Custom","Quantità":"Amount","Spessore":"Thickness","Lunghezza":"Length","Come si muovono":"How they move","Gravità":"Gravity","Spinta propria":"Own push","Deviazione":"Wander","Variazione colore":"Colour variation","Variazione spessore":"Thickness variation","Il basso":"Down","del modello":"of the model","dello schermo":"of the screen","Le particelle si usano nella vista 3D, su una texture non ripetuta.":"Particles work in the 3D view, on a texture that is not tiled."});Object.assign(I18N_EN,{"Opzioni del riferimento": "Reference options", "Cambia immagine…": "Change image…", "Carica un’immagine…": "Load an image…", "Stacca in una finestra": "Detach into a window"});Object.assign(I18N_EN,{"Opzioni dell’elenco": "List options", "Anteprima": "Preview", "Vista": "View", "Grandezza": "Size", "Tratto": "Stroke", "Punta": "Tip", "Elenco": "List", "Griglia": "Grid", "Categorie delle opzioni": "Option categories", "Forma": "Shape", "Grana": "Grain", "Dinamica": "Dynamics", "Colore": "Colour", "Mescolanza": "Wet mix", "Penna": "Pen", "Informazioni": "About", "Bordo": "Edge", "Nome e gruppo": "Name and group", "Punta della grana": "Grain tip", "Nessuna grana": "No grain", "Come lavora la grana": "How the grain works", "Prova qui il pennello.": "Try the brush here.", "Pulisci": "Clear", "Riquadro di prova del pennello": "Brush test pad", "Pennello personale: le modifiche restano salvate.": "Your own brush: changes are saved.", "Pennello di base: le modifiche valgono fino alla chiusura. Per tenerle, duplicalo.": "Built-in brush: changes last until you close the program. To keep them, duplicate it.", "Pennello importato da Photoshop.": "Brush imported from Photoshop.", "Lo sfumino mescola sempre: per lui questa opzione non serve.": "The smudge tool always mixes: it does not need this option.", "Colore di ogni colpo": "Colour of each dab", "Verso il secondario": "Toward the secondary", "Applicata": "Applied", "Lungo il tratto": "Along the stroke", "A ogni colpo": "At every dab", "Dispersione": "Scatter", "Colpi per passo": "Dabs per step", "Variazione dei colpi": "Dab count variation", "Dissolvenza": "Fall-off", "Inizio del tratto": "Start of the stroke", "Lunghezza": "Length", "Assottiglia": "Thin out", "Sfuma": "Fade", "Rotondità": "Roundness", "Variazione": "Variation", "Specchia a caso ↔": "Flip at random ↔", "Specchia a caso ↕": "Flip at random ↕", "Variazione casuale": "Random variation", "Velocità del tratto": "Stroke speed", "Inclinazione della penna": "Pen tilt", "Minimi con la pressione": "Minimums with pressure", "Opacità minima": "Minimum opacity", "Flusso minimo": "Minimum flow", "Colore dell’intero tratto": "Colour of the whole stroke", "Colore con la pressione": "Colour with pressure", "Mescola con il colore sotto": "Mix with the colour underneath", "Riferimento": "Reference", "Livelli": "Layers", "Materiali": "Materials", "Oggetti": "Objects", "Cambia…": "Change…", "Trascina per spostare gli strumenti": "Drag to move the tools", "Disposizione dei pannelli": "Panel layout", "Predefinita": "Default", "Strumenti a destra": "Tools on the right", "Due colonne": "Two columns", "La mia disposizione": "My layout", "Salva questa come mia": "Save this as mine", "Disposizione predefinita.": "Default layout.", "Strumenti a destra, pannelli a sinistra.": "Tools on the right, panels on the left.", "Pannelli su due colonne.": "Panels in two columns.", "La tua disposizione.": "Your layout.", "Disposizione salvata: la ritrovi in Vista → Disposizione dei pannelli.": "Layout saved: you will find it in View → Panel layout."});Object.assign(I18N_EN,{"Impostazioni…": "Settings…", "Impostazioni": "Settings", "Penna e tavoletta": "Pen and tablet", "Lettura della penna": "Pen input", "Driver della tavoletta": "Tablet driver", "Prova la penna": "Try the pen", "Cursore di Windows": "Windows cursor", "Il modo predefinito. Nel programma della tavoletta Windows Ink deve restare acceso.": "The default. In the tablet's own software Windows Ink must stay on.", "PAN legge pressione e inclinazione direttamente dal driver, come i programmi di pittura classici. Nel programma della tavoletta spegni Windows Ink per PAN: posizione e tasti della penna arrivano come quelli del mouse.": "PAN reads pressure and tilt straight from the driver, like classic painting programs. In the tablet's own software turn Windows Ink off for PAN: pen position and buttons arrive like those of the mouse.", "La lettura dal driver c’è solo nell’app per Windows.": "Reading from the driver is only available in the Windows app.", "Lettura dal driver non riuscita: ": "Reading from the driver failed: ", "Tavoletta": "Tablet", " livelli di pressione": " pressure levels", " · inclinazione": " · tilt", " letture al secondo": " readings per second", "Disegna qui sopra.": "Draw in the box above.", "Riquadro di prova della penna": "Pen test area", "penna, da Windows Ink": "pen, from Windows Ink", "penna, dal driver della tavoletta": "pen, from the tablet driver", "mouse, senza pressione": "mouse, no pressure", "Con Windows Ink, se i tasti della penna fanno clic dove era rimasto il mouse, PAN porta il cursore sotto la punta. Automatico lo fa solo quando serve.": "With Windows Ink, if the pen buttons click where the mouse was left, PAN brings the cursor under the tip. Automatic does it only when needed.", "solo su Windows": "only on Windows", "il driver della tavoletta non mette a disposizione WinTab (manca wintab32.dll): installa o reinstalla il driver": "the tablet driver does not provide WinTab (wintab32.dll is missing): install or reinstall the driver", "il driver non risponde: la tavoletta è collegata e il suo programma è in esecuzione?": "the driver is not answering: is the tablet connected and its software running?", "il driver non dichiara i livelli di pressione della penna": "the driver does not report pen pressure levels", "il driver non fornisce il contesto predefinito": "the driver does not provide its default context", "il driver ha rifiutato l’apertura (un altro programma tiene occupata la tavoletta?)": "the driver refused to open (is another program holding the tablet?)", "il driver non fornisce pressione e tasti nei pacchetti": "the driver does not provide pressure and buttons"});I18N_RE.push([/^Non riesco a leggere la tavoletta dal driver \((.*)\)\. Per ora uso Windows Ink\.$/,m=>'Cannot read the tablet from the driver ('+T(m[1])+'). Using Windows Ink for now.']);Object.assign(I18N_EN,{"Cursore di Windows e penna": "Windows cursor and pen", "Automatico": "Automatic", "Segue sempre la penna": "Always follows the pen", "Non lo sposta mai": "Never moves it", "Il cursore di Windows ora segue la penna.": "The Windows cursor now follows the pen.", "PAN non sposta più il cursore di Windows.": "PAN no longer moves the Windows cursor.", "PAN porta il cursore sotto la penna solo se Windows non lo fa da solo.": "PAN brings the cursor under the pen only if Windows does not do it by itself."});Object.assign(I18N_EN,{"Mostra i poligoni come nel file (quad) invece dei triangoli": "Show the polygons as in the file (quads) instead of triangles", "Questo modello è arrivato già a triangoli, o il progetto è stato salvato prima di questa versione: per vedere i quad usa File → Reimporta il modello.": "This model came in already triangulated, or the project was saved before this version: to see quads use File → Reimport the model."});Object.assign(I18N_EN,{"Collega i file .pan a PAN": "Link .pan files to PAN", "Collego i file .pan a PAN…": "Linking .pan files to PAN…"});Object.assign(I18N_EN,{"Nascondi la selezione": "Hide the selection", "Non c’è una selezione da nascondere.": "There is no selection to hide.", "Selezione nascosta: resta attiva. Ctrl H la mostra di nuovo.": "Selection hidden: it stays active. Ctrl H shows it again.", "Selezione di nuovo visibile.": "Selection visible again.", "nasconde o mostra il contorno della selezione": "hides or shows the selection outline", "Opzioni del riferimento": "Reference options", "Riporta nella colonna": "Put back in the column", "Il riferimento è in una finestra staccata.": "The reference is in a separate window.", "Cambia immagine…": "Change image…", "Ingrandisci nel pannello": "Enlarge in the panel", "Riduci nel pannello": "Shrink in the panel", "Stacca in una finestra": "Detach into a window", "Togli l’immagine": "Remove the image"});Object.assign(I18N_EN,{"Qui dentro Claude i progetti si aprono dal loro file (.pan o .zip).": "Inside Claude, projects are opened from their file (.pan or .zip).", "Dentro Claude il progetto si scarica come .zip: l’app lo apre e al primo salvataggio lo trasforma in .pan.": "Inside Claude the project downloads as a .zip: the app opens it and turns it into a .pan at the first save.", "Qui puoi trascinare un file OBJ, FBX o un progetto .pan.": "You can drop an OBJ or FBX file, or a .pan project, here.", "Questo progetto è stato salvato con una versione più recente di PAN: aggiorna il programma per aprirlo.": "This project was saved with a newer version of PAN: update the program to open it.", "Questo file non è un progetto di PAN, oppure è danneggiato.": "This file is not a PAN project, or it is damaged.", "Il progetto aperto ha modifiche non ancora salvate su file: aprendone un altro vanno perse.": "The open project has changes not yet saved to a file: opening another one loses them.", "Apri": "Open"});I18N_FR.push([' È nel vecchio formato .zip: al prossimo salvataggio scegli dove creare il file .pan.',' It is in the old .zip format: at the next save, choose where to create the .pan file.']);I18N_RE.push([/^Aprire (.+)\?$/,m=>'Open '+m[1]+'?']);Object.assign(I18N_EN,{"Proiezione": "Projection", "Proiezione (T)": "Projection (T)", "proiezione": "projection", "Forma": "Shape", "Forma dell’area": "Shape of the area", "Rettangolo": "Rectangle", "Bordo morbido": "Soft edge", "Visibilità": "Visibility", "Quanto si vede l’immagine sullo schermo": "How visible the image is on screen", "Scala": "Scale", "Specchia in orizzontale": "Flip horizontally", "Sposta l’immagine": "Move the image", "Prendi un’altra area": "Take another area", "Togli": "Remove", "Trascina sul modello l’area da prendere: resterà in trasparenza sullo schermo.": "Drag over the model to take an area: it stays on screen, see-through.", "Trascina per spostare l’immagine sullo schermo.": "Drag to move the image on screen.", "Ruota il modello e dipingi: il pennello riporta l’immagine dove passi.": "Rotate the model and paint: the brush lays the image down where you pass.", "Area troppo piccola: trascina un riquadro più grande sul modello.": "Area too small: drag a larger box over the model.", "In quell’area non c’è il modello: trascina sopra la parte da prendere.": "There is no model in that area: drag over the part you want to take.", "Area presa: ruota il modello e dipingi dove vuoi riportarla.": "Area taken: rotate the model and paint where you want to lay it down.", "La proiezione si prende nella vista 3D.": "The projection is taken in the 3D view."});Object.assign(I18N_EN,{"Sfondo della vista": "View background", "Righe orizzontali": "Horizontal lines", "Distanza": "Spacing", "Intensità": "Strength", "Righe chiare invece che scure": "Light lines instead of dark", "Grana di carta": "Paper grain", "Vignettatura": "Vignette", "Interfaccia": "Interface", "Assi X, Y, Z in alto a sinistra": "X, Y, Z axes at the top left", "Aperture animate di menu e pannelli": "Animated opening of menus and panels", "Inquadra il modello": "Frame the model", "Assi del modello: clic su una punta per guardare da quel lato": "Model axes: click a tip to look from that side", "Colore del reticolo": "Wireframe color", "Opacità del reticolo": "Wireframe opacity", "Modo di scegliere il colore": "Color picker type", "Ruota": "Wheel", "Quadrato": "Square", "Cursori": "Sliders", "Campioni": "Swatches", "I miei colori": "My colors", "Aggiungi il colore attuale": "Add the current color", "Ancora nessuno: scegli un colore e aggiungilo qui.": "None yet: pick a color and add it here.", "inquadra il modello": "frame the model"});I18N_RE.push([/^(#[0-9a-f]{6}) \(tasto destro: toglie\)$/i,'$1 (right click: remove)']);Object.assign(I18N_EN,{"Ctrl Maiusc N":"Ctrl Shift N","nuovo livello":"new layer"});Object.assign(I18N_EN,{"Nessun modello": "No model", "Crea un progetto o apri un modello per iniziare a dipingere.": "Create a project or open a model to start painting.", "Apri un modello…": "Open a model…", "Oppure trascina qui un file OBJ, FBX o un progetto.": "Or drop an OBJ or FBX file, or a project, here.", "Prima serve un modello: crea un progetto o aprine uno.": "You need a model first: create a project or open one.", "Per cambiare modello o progetto usa il menu File.": "To change model or project, use the File menu.", "Qui puoi trascinare un file OBJ, FBX o un progetto .zip.": "You can drop an OBJ or FBX file, or a .zip project, here."});
+/*I18N+*/Object.assign(I18N_EN,{"Personalizza per materiale…":"Customize per material…","Libreria":"Library","Superficie":"Surface","Avvolge" : "Wrap", "Nitidezza": "Sharpness", "Solo sui bordi": "Edges only", "Quanto il controluce si scosta da dietro verso quel lato: a 0° è esattamente dietro al modello, a 90° è di fianco.": "How far the rim light moves from behind toward that side: at 0° it is exactly behind the model, at 90° it is side-on.", "Fin dove arriva la luce girando attorno alle forme: valori negativi la tengono solo sui lati rivolti a lei, positivi la portano più verso di te.": "How far the light reaches around the forms: negative values keep it only on the sides facing it, positive ones bring it further toward you.", "Quanto è netto il confine della zona illuminata. A zero segue la morbidezza del materiale.": "How hard the border of the lit area is. At zero it follows the softness of the material.", "Tiene la luce solo dove la superficie è vista di taglio, cioè sui bordi delle forme.": "Keeps the light only where the surface is seen at a grazing angle, that is on the edges of the forms.", "Seconda luce: sta sempre dietro al modello rispetto a chi guarda, anche quando lo giri, e lo illumina da dietro passando dal materiale come la principale. Non fa ombre.": "Second light: it always stays behind the model as you look at it, also when you turn it, and lights it from behind through the material like the main one. It casts no shadows."});Object.assign(I18N_EN,{"Punta di": "Tip of", "Punta importata": "Imported tip", "Segue la pressione": "Follows pressure", "I colpi seguono la pressione": "Dab count follows pressure", "Si assottiglia in": "Thins out over", "Fino a": "Down to", " diam.": " diam.", "mai": "never"});Object.assign(I18N_EN,{"Apertura": "Spread", "Da che lato arriva il controluce, visto da te: 90° dall’alto, 0° da destra.": "Which side the backlight comes from, as you see it: 90° from above, 0° from the right.", "Quanto il controluce gira verso quel lato: a 0° è esattamente dietro al modello.": "How far the backlight swings towards that side: at 0° it is exactly behind the model.", "Seconda luce: sta sempre dietro al modello rispetto a chi guarda e ne accende i bordi, anche quando giri il modello. Non fa ombre.": "Second light: it always stays behind the model as you look at it and lights up its edges, even when you turn the model. It casts no shadows."});Object.assign(I18N_EN,{"Trama": "Texture", "Motivo della trama": "Texture pattern", "Nessuna trama": "No texture", "Colore scherma": "Color dodge", "Altezza lineare": "Linear height", "Profondità": "Depth", "Le trame arrivano con i pennelli importati da Photoshop (.abr): una volta importate si possono dare a qualsiasi pennello.": "Textures come with brushes imported from Photoshop (.abr): once imported they can be given to any brush.", "Dispersa anche lungo il tratto": "Scattered along the stroke too", "Solo ai lati del tratto": "Only to the sides of the stroke", "Leggo i pennelli…": "Reading the brushes…", "Pennelli importati, ma non sono riuscito a tenerli per la prossima apertura: sono troppi per lo spazio che il sistema concede.": "Brushes imported, but I could not keep them for the next start: they are too many for the space the system allows."});Object.assign(I18N_EN,{"Avvolge spigoli, bordi e rilievi": "Wraps around edges, borders and relief", "Il pennello avvolge: colora ciò che il cerchio copre e che sta vicino al punto toccato, anche oltre uno spigolo.": "The brush wraps: it colors what the circle covers near the touched point, even past an edge.", "Il pennello resta piatto sul punto che tocca, come prima.": "The brush stays flat on the point it touches, as before.", "Usa come proiezione un’immagine dal disco; con lo strumento attivo puoi anche incollarla (Ctrl V)": "Use an image from disk as the projection; with the tool active you can also paste one (Ctrl V)", "Immagine caricata: sistemala con le maniglie, poi premi ✥ e dipingi per riportarla sul modello.": "Image loaded: place it with the handles, then press ✥ and paint to transfer it onto the model.", "Non riesco a leggere quell’immagine.": "I can't read that image.", "Non riesco a leggere quell’immagine: prova con un PNG o un JPG.": "I can't read that image: try a PNG or a JPG.", "Trascina un riquadro sull’area da prendere, anche partendo da fuori dal modello, oppure carica un’immagine: resterà in trasparenza sullo schermo.": "Drag a box over the area to take, even starting outside the model, or load an image: it will stay on screen, see-through."});Object.assign(I18N_EN,{"Torna ai pennelli": "Back to brushes", "Offset 0 · dal colore": "Offset 0 · from the color", "Specular 0 · dal colore": "Specular 0 · from the color", "Roughness 0 · dal colore": "Roughness 0 · from the color", "Tint 0 · dal colore": "Tint 0 · from the color", "Questa mappa non ha ancora un livello: creane uno con il +.": "This map has no layer yet: create one with +.", "Scegli un livello fra quelli in elenco per dipingerci.": "Pick one of the listed layers to paint on it.", "Tutto": "All", "Spec": "Spec", "Rough": "Rough", "Risultato: il modello come nel gioco": "Result: the model as in the game", "Solo Specular (canale R)": "Specular only (R channel)", "Solo Roughness (canale G)": "Roughness only (G channel)", "Solo Tint (canale B)": "Tint only (B channel)", "Texture Specular intera (RGB)": "Whole Specular texture (RGB)", "Mappa": "Map", "Pittura e rilievo insieme": "Paint and relief together", "Solo il rilievo, in grigio": "Relief only, in grey", "La normal map com’è nel file": "The normal map as in the file", "Nuovo livello di questo tipo": "New layer of this type", "Mostra solo questa mappa": "Show only this map", "Torna a tutte le mappe": "Back to all maps", "Accendi o spegni questa texture nella vista": "Turn this texture on or off in the view", "Copia la mappa in un livello, per correggerla direttamente": "Copy the map into a layer, to correct it directly", "Regolazioni di questa mappa": "Settings of this map", "La mappa ricavata dal colore. Sopra puoi aggiungere livelli e regolazioni": "The map derived from the color. You can add layers and adjustments above it", "copia": "copy", "Apri o chiudi": "Open or close", "Mappa copiata in un livello: ora la correggi come una pittura.": "Map copied into a layer: now you can correct it like a painting.", "Clic: prende il colore. Zoom e sposta come nella vista.": "Click: picks the color. Zoom and pan as in the view.", "Rimpicciolisci": "Zoom out", "Zoom e spostamento valgono anche nell’immagine di riferimento.": "Zoom and pan also apply in the reference image.", "Guida di PAN…": "PAN guide…", "Cambia pennello": "Change brush"});Object.assign(I18N_EN,{"Importa": "Import", "Texture come livello…": "Texture as a layer…", "Offset come livello…": "Offset as a layer…", "Specular (R, G, B) come livelli…": "Specular (R, G, B) as layers…", "Normal map del materiale": "Material normal map", "Selezione e file": "Selection and file", "Formato della normal map": "Normal map format", "Pittura sulla maschera": "Painting the mask", "Maschera del livello": "Layer mask", "Esporta…": "Export…", "Proprietà del livello": "Layer properties", "Proprietà": "Properties", "Questo elenco mostra le scelte di partenza.": "This list shows the default choices."});Object.assign(I18N_EN,{"Gira attorno a": "Rotate around", "Vista: la luce segue la camera. X, Y o Z: la luce resta ferma rispetto al modello e Direzione la fa girare attorno a quell’asse; Altezza la porta verso l’asse.": "View: the light follows the camera. X, Y or Z: the light stays fixed to the model, Direction turns it around that axis and Height tilts it toward the axis."});Object.assign(I18N_EN,{"Luminosità e contrasto": "Brightness/Contrast", "Livelli di input": "Input Levels", "Livelli di output": "Output Levels", "Neri": "Shadows", "Bianchi": "Highlights", "Uscita neri": "Output black", "Uscita bianchi": "Output white", "Bloom leggero": "Light bloom", "Le parti più luminose si allargano un poco, come nel gioco. Solo nella vista: le texture esportate non cambiano.": "The brightest parts spread a little, as in the game. Only in the view: the exported textures do not change."});I18N_RE.push([/^Il primo livello (Offset|Specular|Roughness|Tint) parte dalla mappa di adesso: puoi correggerlo con Livelli, Curve, il lazo…$/,m=>'The first '+m[1]+' layer starts from the current map: you can correct it with Levels, Curves, the lasso…']);Object.assign(I18N_EN,{"Controluce": "Rim light", "Lontananza": "Distance", "Seconda luce: un punto dietro al modello che ne illumina i bordi. Non fa ombre.": "Second light: a point behind the model that lights its edges. It casts no shadows.", "Quanto è lontana dal modello: più è vicina, più illumina solo i bordi vicini.": "How far it is from the model: the closer, the more it lights only the nearby edges."});Object.assign(I18N_EN,{"Seconda luce: punto di controluce": "Second light: rim point light", "Distanza dal modello": "Distance from the model", "Distanza dal centro del modello, in raggi del modello: più è vicina, più la luce cala sulle parti lontane": "Distance from the centre of the model, in model radii: the closer it is, the more the light falls off on the far parts"});Object.assign(I18N_EN,{"Seconda luce (controluce)": "Second light (rim light)", "Ombre portate della luce principale": "Cast shadows from the main light", "Opposta alla principale": "Opposite the main light"});Object.assign(I18N_EN,{"Movimenti morbidi della vista": "Smooth view movements", "Velocità di rotazione": "Rotation speed"});Object.assign(I18N_EN,{"Diagnostica delle prestazioni…": "Performance diagnostics…", "Diagnostica delle prestazioni": "Performance diagnostics", "Se la vista va a scatti, apri questa finestra in quel momento, copia il testo e mandamelo.": "If the view stutters, open this window at that moment, copy the text and send it to me.", "Rifai la superficie ora": "Rebuild the surface now", "Diagnostica copiata.": "Diagnostics copied.", "Seleziona e copia il testo con Ctrl C.": "Select the text and copy it with Ctrl C.", "Grafica": "Graphics", "Superficie a bassa latenza (meno ritardo della penna)": "Low-latency surface (less pen lag)", "Se a tutto schermo la vista ogni tanto va a scatti, prova a spegnerla e riapri PAN.": "If the view sometimes stutters in full screen, try turning it off and reopen PAN.", "Vale dal prossimo avvio di PAN.": "It applies the next time PAN starts."});Object.assign(I18N_EN,{"Carica Offset…":"Load Offset…","Carica Specular…":"Load Specular…"});Object.assign(I18N_EN,{"Ribalta in orizzontale": "Flip horizontally", "Ribalta in verticale": "Flip vertically", "Ruota di 90° a sinistra": "Rotate 90° left", "Ruota di 90° a destra": "Rotate 90° right", "Sposta, ruota e scala con le maniglie": "Move, rotate and scale with the handles", "Riporta com’era: dritta, al 100%": "Reset: straight, at 100%", "Trascina per scalare": "Drag to scale", "Trascina per ruotare (Maiusc: di 15° in 15°)": "Drag to rotate (Shift: in 15° steps)", "Specchia in verticale": "Mirror vertically", "Rotazione": "Rotation", "Trascina un riquadro sull’area da prendere, anche partendo da fuori dal modello: resterà in trasparenza sullo schermo.": "Drag a box over the area to take, even starting outside the model: it will stay on screen, see-through.", "Servono almeno due livelli di colore visibili da unire.": "You need at least two visible color layers to merge.", "Scegli almeno due livelli di colore da unire.": "Pick at least two color layers to merge.", "Tra i livelli da unire ce n’è uno bloccato: togli il lucchetto.": "One of the layers to merge is locked: unlock it.", "Unisci (gli scelti, o con quello sotto)": "Merge (the picked ones, or with the one below)", "Unisci i visibili": "Merge visible", "Unisci i livelli scelti, o con quello sotto": "Merge the picked layers, or with the one below", "Unisci i livelli visibili": "Merge the visible layers", "Colora": "Colorize", "Materiale": "Material", "Luce": "Light"});I18N_RE.push([/^Uniti i (\d+) livelli visibili in «(.*)»\.$/,m=>'Merged the '+m[1]+' visible layers into “'+m[2]+'”.'],[/^Uniti (\d+) livelli in «(.*)»\.$/,m=>'Merged '+m[1]+' layers into “'+m[2]+'”.']);Object.assign(I18N_EN,{"Texture accese": "Textures on", "Spegni una texture per vedere il modello senza. Vale solo per la vista: l’esportazione non cambia.": "Turn a texture off to see the model without it. It only affects the view: the export does not change.", "Carica una Offset…": "Load an Offset…", "Carica una Specular…": "Load a Specular…", "Con “+” nei livelli aggiungi un livello Offset, Specular, Roughness o Tint: lì dipingi in grigio il valore della mappa (bianco alto, nero basso) e il colore non cambia.": "With “+” in the layers you add an Offset, Specular, Roughness or Tint layer: there you paint the map value in grey (white high, black low) and the colour does not change.", "Livello Offset": "Offset layer", "Livello Specular": "Specular layer", "Livello Roughness": "Roughness layer", "Livello Tint": "Tint layer", "sposta la luce sulle pennellate": "shifts the light on the strokes", "quanto riflette": "how much it reflects", "quanto è largo e opaco il riflesso": "how wide and dull the highlight is", "quanto il riflesso prende il colore": "how much the highlight takes the colour", "Si uniscono solo livelli dello stesso tipo.": "Only layers of the same kind can be merged.", "Importa una Offset come livello…": "Import an Offset as a layer…", "Importa una Specular (R, G, B) come livelli…": "Import a Specular (R, G, B) as layers…", "Specular caricata in tre livelli: Specular (R), Roughness (G) e Tint (B).": "Specular loaded into three layers: Specular (R), Roughness (G) and Tint (B).", "Offset caricata in un livello Offset.": "Offset loaded into an Offset layer.", "Apri un modello…": "Open a model…"});I18N_RE.push([/^Livello (Offset|Specular|Roughness|Tint): dipingi in grigio il valore della mappa\. Con “Mostra” nel pannello vedi solo quella\.$/,m=>m[1]+' layer: paint the map value in grey. With “Show” in the panel you see only that map.'],[/^Scheda grafica: (.*)$/,m=>'Graphics card: '+m[1]],[/^PAN sta usando la grafica integrata \((.*)\) e non la scheda (NVIDIA|AMD): per questo può andare a scatti\. In Windows: .*$/,m=>'PAN is using the integrated graphics ('+m[1]+') and not the '+m[2]+' card: this is why it can stutter. In Windows: Settings → System → Display → Graphics, add PAN and choose “High performance”, then reopen PAN.']);Object.assign(I18N_EN,{"Compose: come nel gioco": "Compose: as in the game", "Compose": "Compose", "compose, come nel gioco": "compose, as in the game", "Vista: compose (come nel gioco)": "View: compose (as in the game)", "Il modello con il materiale del gioco: colore, rilievo, Offset e Specular ricavati dalla pittura. Quello che regoli qui finisce nelle texture esportate.": "The model with the game material: colour, relief, Offset and Specular derived from the painting. What you adjust here goes into the exported textures.", "Mostra": "Show", "Risultato": "Result", "Solo Offset": "Offset only", "Solo Specular (R)": "Specular only (R)", "Solo Roughness (G)": "Roughness only (G)", "Solo Tint (B)": "Tint only (B)", "Texture Specular (RGB)": "Specular texture (RGB)", "Raggio": "Radius", "Sul nero": "On black", "Sul bianco": "On white", "Specular · canale R": "Specular · R channel", "Roughness · canale G": "Roughness · G channel", "Tint · canale B": "Tint · B channel", "Materiale e luce del gioco": "Game material and light", "Questi cinque valori non entrano nelle texture: servono a provare qui la resa, con gli stessi nomi dei materiali e delle luci del gioco.": "These five values do not go into the textures: they are for trying the look here, with the same names as the game's materials and lights.", "Valori di partenza": "Starting values", "Quali texture": "Which textures", "Color: la pittura": "Color: the painting", "Offset: grigio, a metà risoluzione": "Offset: grey, at half resolution", "Specular: R riflesso, G roughness, B tint": "Specular: R specular, G roughness, B tint", "Normal: il rilievo dalla pittura": "Normal: the relief from the painting", "Offset e Specular si regolano nella vista Compose (tasto 4) e sono sempre PNG. Con più di una texture ottieni uno zip.": "Offset and Specular are adjusted in the Compose view (key 4) and are always PNG. With more than one texture you get a zip.", "Non c’è niente da esportare con queste scelte.": "There is nothing to export with these choices."});I18N_RE.push([/^Salvato uno zip con (\d+) texture\.$/,m=>'Saved a zip with '+m[1]+' textures.']);Object.assign(I18N_EN,{"Scorciatoie e movimenti":"Shortcuts and movements","Scorciatoie e movimenti…":"Shortcuts and movements…","Cambia scorciatoie e movimenti…":"Change shortcuts and movements…","Tasti e movimenti":"Keys and movements","Qui scegli come muoverti nella vista e quali tasti usare. Ogni scelta vale subito e resta alla riapertura.":"Here you choose how to move in the view and which keys to use. Every choice works right away and is kept when you reopen.","Movimenti con penna e mouse":"Movements with pen and mouse","Schema":"Scheme","Alt + pulsanti (3DCoat, Maya, Substance)":"Alt + buttons (3DCoat, Maya, Substance)","Tasto centrale (Blender)":"Middle button (Blender)","Personalizzato":"Custom","Ruota il modello":"Rotate the model","Ruota il modello (seconda scelta)":"Rotate the model (second choice)","Sposta la vista":"Pan the view","Sposta la vista (seconda scelta)":"Pan the view (second choice)","Dimensione del pennello":"Brush size","non assegnato":"not assigned","nessuno":"none","Maiusc":"Shift","Ctrl + Maiusc":"Ctrl + Shift","Alt + Maiusc":"Alt + Shift","Spazio":"Space","tasto destro o pulsante della penna":"right button or pen button","tasto centrale":"middle button","tasto sinistro o punta della penna":"left button or pen tip","Se zoom e dimensione del pennello hanno la stessa scelta, sul modello cambia il pennello e sul vuoto fa zoom. La rotella fa sempre zoom; trascinare sul vuoto ruota sempre.":"If zoom and brush size share the same choice, on the model it changes the brush and on empty space it zooms. The wheel always zooms; dragging on empty space always rotates.","Se zoom e dimensione del pennello hanno la stessa scelta, sul modello cambia il pennello e sul vuoto fa zoom. La rotella fa sempre zoom; trascinare sul vuoto ruota sempre. Con queste scelte il movimento a penna sollevata con Alt + Ctrl o Alt + Maiusc non è attivo.":"If zoom and brush size share the same choice, on the model it changes the brush and on empty space it zooms. The wheel always zooms; dragging on empty space always rotates. With these choices the movement with the pen lifted, using Alt + Ctrl or Alt + Shift, is not active.","Mentre dipingi: tasto tenuto premuto insieme alla punta":"While painting: key held together with the tip","Gomma rapida":"Quick eraser","Sfumatura rapida":"Quick blur","Prendi il colore":"Pick the colour","Sposta la luce, fuori dal modello (vista del rilievo)":"Move the light, outside the model (relief view)","“Prendi il colore” ha anche il suo tasto nell’elenco qui sotto.":"“Pick the colour” also has its own key in the list below.","Tasti":"Keys","Clic su una combinazione e poi premi i tasti nuovi. Esc lascia com’era, Canc o ⌫ la toglie.":"Click a combination, then press the new keys. Esc leaves it as it was, Del or ⌫ removes it.","premi i tasti…":"press the keys…","premi di nuovo qui":"click here again","Torna alla scelta di partenza":"Back to the starting choice","Riporta tutto alle scelte di partenza":"Put everything back to the starting choices","Tutto come all’inizio.":"Everything as at the start.","La punta da sola serve a dipingere: per un movimento va scelta insieme a un tasto.":"The tip alone is for painting: for a movement it must be chosen together with a key.","Lo spazio è riservato ai movimenti: scegline un altro.":"Space is reserved for movements: choose another one.","F11 e F12 sono riservati al programma (schermo intero, strumenti).":"F11 and F12 are reserved for the program (full screen, tools).","Questo elenco mostra le scelte di partenza. ":"This list shows the starting choices. ","Pennello e colore":"Brush and colour","Salva con nome":"Save as","Nascondi o mostra il contorno della selezione":"Hide or show the selection outline","Raggruppa i livelli scelti":"Group the chosen layers","Inverti i colori del livello":"Invert the layer’s colours","Correggi i colori: tonalità e saturazione":"Adjust colours: hue and saturation","Correggi i colori: livelli":"Adjust colours: levels","Correggi i colori: curve":"Adjust colours: curves","Correggi i colori: bilanciamento":"Adjust colours: balance","Secchiello":"Bucket","Particelle":"Particles","Pennello più grande":"Bigger brush","Pennello più piccolo":"Smaller brush","Prendi il colore sotto il cursore (tenendolo premuto)":"Pick the colour under the cursor (while held)","Nero e bianco":"Black and white","Pennello 1":"Brush 1","Pennello 2":"Brush 2","Pennello 3":"Brush 3","Pennello 4":"Brush 4","Pennello 5":"Brush 5","Vista: colore con la luce":"View: lit colour","Vista: solo il colore":"View: colour only","Vista: rilievo (normal map)":"View: relief (normal map)","Vista: occlusione ambientale":"View: ambient occlusion","Vista: curvatura":"View: curvature","Prospettica o ortogonale":"Perspective or orthographic","Wireframe":"Wireframe","Inquadra il modello":"Frame the model"});I18N_RE.push([/^Era già usat[oa]: ho tolto la (scelta|combinazione) a “(.+)”\.$/,m=>'It was already in use: I took the '+(m[1]==='scelta'?'choice':'combination')+' away from “'+T(m[2])+'”.']);Object.assign(I18N_EN,{"Rilievo dalla pittura":"Relief from the painting"});Object.assign(I18N_EN,{"rilievo dalla pittura (normal map)":"relief from the painting (normal map)","Normal ":"Normal "});Object.assign(I18N_EN,{"Normal 0 · dalla pittura":"Normal 0 · from the painting","Il rilievo ricavato dal colore. Clic per le regolazioni":"The relief taken from the colour. Click for its settings","Nascondi il rilievo che viene dal colore":"Hide the relief that comes from the colour","Mostra il rilievo che viene dal colore":"Show the relief that comes from the colour","Regolazioni del rilievo":"Relief settings","Livello normal":"Normal layer","cambia solo il rilievo":"changes the relief only","Livello di colore":"Colour layer","Il chiaro della pittura diventa rilievo, lo scuro incavo. Con “+” nei livelli aggiungi un livello normal: lì il chiaro alza, lo scuro scava, lo sfumino spiana, e il colore non cambia.":"Light paint becomes raised, dark paint becomes recessed. With “+” in the layers you add a normal layer: there light raises, dark carves, the smudge tool flattens, and the colour does not change.","Almeno un livello di colore deve restare.":"At least one colour layer must remain.","Un livello normal si unisce solo con un altro livello normal.":"A normal layer can only be merged with another normal layer."});Object.assign(I18N_EN,{"Sfuma sui tagli UV":"Soften at UV cuts","Seconda luce opposta (controluce)":"Second light, opposite (rim light)","Forza":"Strength","Tieni premuto Shift e trascina fuori dal modello per far girare la luce attorno alla vista (cambia la direzione, non l’altezza). Sul modello Shift sfuma, come nella vista del colore.":"Hold Shift and drag outside the model to turn the light around the view (it changes the direction, not the height). On the model Shift blurs, as in the colour view."});Object.assign(I18N_EN,{"Normal map dalla pittura":"Normal map from the painting","Normal map dalla pittura…":"Normal map from the painting…","Il chiaro della pittura diventa rilievo, lo scuro incavo. Muovi i cursori: il modello si aggiorna subito.":"Light paint becomes raised, dark paint becomes recessed. Move the sliders: the model updates right away.","Rilievo":"Relief","Forme grandi":"Large forms","Forme medie":"Medium forms","Dettagli fini":"Fine details","Scala delle forme":"Form scale","Inverti: lo scuro è in rilievo":"Invert: dark is raised","Normale del modello":"Model’s normals","Il rilievo dipinto si somma alla normal map già caricata sul modello.":"The painted relief is added on top of the normal map already loaded on the model.","Il modello non ha una normal map sua: il rilievo parte dalla superficie liscia.":"The model has no normal map of its own: the relief starts from the smooth surface.","Luce di prova":"Test light","Direzione":"Direction","Altezza":"Height","Riflesso":"Highlight","Fai girare la luce":"Spin the light","Pittura e rilievo":"Paint and relief","Solo rilievo":"Relief only","Esportazione":"Export","Esporta la normal map…":"Export the normal map…","Apri prima un modello.":"Open a model first.","Normal map esportata (OpenGL).":"Normal map exported (OpenGL).","Normal map esportata (DirectX).":"Normal map exported (DirectX).","Non sono riuscito a esportare la normal map.":"I could not export the normal map.","Particelle":"Particles","Particelle (R)":"Particles (R)","Tieni premuto sul modello: le gocce nascono sotto il cerchio, scorrono lungo la superficie e lasciano la scia. Colore e punta sono quelli del pennello scelto.":"Press and hold on the model: drops are born under the circle, run along the surface and leave their trail. Colour and tip are those of the chosen brush.","Tipo":"Kind","Colature":"Drips","Pioggia":"Rain","Polvere che si posa":"Settling dust","Venature":"Veins","Personalizzato":"Custom","Quantità":"Amount","Spessore":"Thickness","Lunghezza":"Length","Come si muovono":"How they move","Gravità":"Gravity","Spinta propria":"Own push","Deviazione":"Wander","Variazione colore":"Colour variation","Variazione spessore":"Thickness variation","Il basso":"Down","del modello":"of the model","dello schermo":"of the screen","Le particelle si usano nella vista 3D, su una texture non ripetuta.":"Particles work in the 3D view, on a texture that is not tiled."});Object.assign(I18N_EN,{"Opzioni del riferimento": "Reference options", "Cambia immagine…": "Change image…", "Carica un’immagine…": "Load an image…", "Stacca in una finestra": "Detach into a window"});Object.assign(I18N_EN,{"Opzioni dell’elenco": "List options", "Anteprima": "Preview", "Vista": "View", "Grandezza": "Size", "Tratto": "Stroke", "Punta": "Tip", "Elenco": "List", "Griglia": "Grid", "Categorie delle opzioni": "Option categories", "Forma": "Shape", "Grana": "Grain", "Dinamica": "Dynamics", "Colore": "Colour", "Mescolanza": "Wet mix", "Penna": "Pen", "Informazioni": "About", "Bordo": "Edge", "Nome e gruppo": "Name and group", "Punta della grana": "Grain tip", "Nessuna grana": "No grain", "Come lavora la grana": "How the grain works", "Prova qui il pennello.": "Try the brush here.", "Pulisci": "Clear", "Riquadro di prova del pennello": "Brush test pad", "Pennello personale: le modifiche restano salvate.": "Your own brush: changes are saved.", "Pennello di base: le modifiche valgono fino alla chiusura. Per tenerle, duplicalo.": "Built-in brush: changes last until you close the program. To keep them, duplicate it.", "Pennello importato da Photoshop.": "Brush imported from Photoshop.", "Lo sfumino mescola sempre: per lui questa opzione non serve.": "The smudge tool always mixes: it does not need this option.", "Colore di ogni colpo": "Colour of each dab", "Verso il secondario": "Toward the secondary", "Applicata": "Applied", "Lungo il tratto": "Along the stroke", "A ogni colpo": "At every dab", "Dispersione": "Scatter", "Colpi per passo": "Dabs per step", "Variazione dei colpi": "Dab count variation", "Dissolvenza": "Fall-off", "Inizio del tratto": "Start of the stroke", "Lunghezza": "Length", "Assottiglia": "Thin out", "Sfuma": "Fade", "Rotondità": "Roundness", "Variazione": "Variation", "Specchia a caso ↔": "Flip at random ↔", "Specchia a caso ↕": "Flip at random ↕", "Variazione casuale": "Random variation", "Velocità del tratto": "Stroke speed", "Inclinazione della penna": "Pen tilt", "Minimi con la pressione": "Minimums with pressure", "Opacità minima": "Minimum opacity", "Flusso minimo": "Minimum flow", "Colore dell’intero tratto": "Colour of the whole stroke", "Colore con la pressione": "Colour with pressure", "Mescola con il colore sotto": "Mix with the colour underneath", "Riferimento": "Reference", "Livelli": "Layers", "Materiali": "Materials", "Oggetti": "Objects", "Cambia…": "Change…", "Trascina per spostare gli strumenti": "Drag to move the tools", "Disposizione dei pannelli": "Panel layout", "Predefinita": "Default", "Strumenti a destra": "Tools on the right", "Due colonne": "Two columns", "La mia disposizione": "My layout", "Salva questa come mia": "Save this as mine", "Disposizione predefinita.": "Default layout.", "Strumenti a destra, pannelli a sinistra.": "Tools on the right, panels on the left.", "Pannelli su due colonne.": "Panels in two columns.", "La tua disposizione.": "Your layout.", "Disposizione salvata: la ritrovi in Vista → Disposizione dei pannelli.": "Layout saved: you will find it in View → Panel layout."});Object.assign(I18N_EN,{"Impostazioni…": "Settings…", "Impostazioni": "Settings", "Penna e tavoletta": "Pen and tablet", "Lettura della penna": "Pen input", "Driver della tavoletta": "Tablet driver", "Prova la penna": "Try the pen", "Cursore di Windows": "Windows cursor", "Il modo predefinito. Nel programma della tavoletta Windows Ink deve restare acceso.": "The default. In the tablet's own software Windows Ink must stay on.", "PAN legge pressione e inclinazione direttamente dal driver, come i programmi di pittura classici. Nel programma della tavoletta spegni Windows Ink per PAN: posizione e tasti della penna arrivano come quelli del mouse.": "PAN reads pressure and tilt straight from the driver, like classic painting programs. In the tablet's own software turn Windows Ink off for PAN: pen position and buttons arrive like those of the mouse.", "La lettura dal driver c’è solo nell’app per Windows.": "Reading from the driver is only available in the Windows app.", "Lettura dal driver non riuscita: ": "Reading from the driver failed: ", "Tavoletta": "Tablet", " livelli di pressione": " pressure levels", " · inclinazione": " · tilt", " letture al secondo": " readings per second", "Disegna qui sopra.": "Draw in the box above.", "Riquadro di prova della penna": "Pen test area", "penna, da Windows Ink": "pen, from Windows Ink", "penna, dal driver della tavoletta": "pen, from the tablet driver", "mouse, senza pressione": "mouse, no pressure", "Con Windows Ink, se i tasti della penna fanno clic dove era rimasto il mouse, PAN porta il cursore sotto la punta. Automatico lo fa solo quando serve.": "With Windows Ink, if the pen buttons click where the mouse was left, PAN brings the cursor under the tip. Automatic does it only when needed.", "solo su Windows": "only on Windows", "il driver della tavoletta non mette a disposizione WinTab (manca wintab32.dll): installa o reinstalla il driver": "the tablet driver does not provide WinTab (wintab32.dll is missing): install or reinstall the driver", "il driver non risponde: la tavoletta è collegata e il suo programma è in esecuzione?": "the driver is not answering: is the tablet connected and its software running?", "il driver non dichiara i livelli di pressione della penna": "the driver does not report pen pressure levels", "il driver non fornisce il contesto predefinito": "the driver does not provide its default context", "il driver ha rifiutato l’apertura (un altro programma tiene occupata la tavoletta?)": "the driver refused to open (is another program holding the tablet?)", "il driver non fornisce pressione e tasti nei pacchetti": "the driver does not provide pressure and buttons"});I18N_RE.push([/^Non riesco a leggere la tavoletta dal driver \((.*)\)\. Per ora uso Windows Ink\.$/,m=>'Cannot read the tablet from the driver ('+T(m[1])+'). Using Windows Ink for now.']);Object.assign(I18N_EN,{"Cursore di Windows e penna": "Windows cursor and pen", "Automatico": "Automatic", "Segue sempre la penna": "Always follows the pen", "Non lo sposta mai": "Never moves it", "Il cursore di Windows ora segue la penna.": "The Windows cursor now follows the pen.", "PAN non sposta più il cursore di Windows.": "PAN no longer moves the Windows cursor.", "PAN porta il cursore sotto la penna solo se Windows non lo fa da solo.": "PAN brings the cursor under the pen only if Windows does not do it by itself."});Object.assign(I18N_EN,{"Mostra i poligoni come nel file (quad) invece dei triangoli": "Show the polygons as in the file (quads) instead of triangles", "Questo modello è arrivato già a triangoli, o il progetto è stato salvato prima di questa versione: per vedere i quad usa File → Reimporta il modello.": "This model came in already triangulated, or the project was saved before this version: to see quads use File → Reimport the model."});Object.assign(I18N_EN,{"Collega i file .pan a PAN": "Link .pan files to PAN", "Collego i file .pan a PAN…": "Linking .pan files to PAN…"});Object.assign(I18N_EN,{"Nascondi la selezione": "Hide the selection", "Non c’è una selezione da nascondere.": "There is no selection to hide.", "Selezione nascosta: resta attiva. Ctrl H la mostra di nuovo.": "Selection hidden: it stays active. Ctrl H shows it again.", "Selezione di nuovo visibile.": "Selection visible again.", "nasconde o mostra il contorno della selezione": "hides or shows the selection outline", "Opzioni del riferimento": "Reference options", "Riporta nella colonna": "Put back in the column", "Il riferimento è in una finestra staccata.": "The reference is in a separate window.", "Cambia immagine…": "Change image…", "Ingrandisci nel pannello": "Enlarge in the panel", "Riduci nel pannello": "Shrink in the panel", "Stacca in una finestra": "Detach into a window", "Togli l’immagine": "Remove the image"});Object.assign(I18N_EN,{"Qui dentro Claude i progetti si aprono dal loro file (.pan o .zip).": "Inside Claude, projects are opened from their file (.pan or .zip).", "Dentro Claude il progetto si scarica come .zip: l’app lo apre e al primo salvataggio lo trasforma in .pan.": "Inside Claude the project downloads as a .zip: the app opens it and turns it into a .pan at the first save.", "Qui puoi trascinare un file OBJ, FBX o un progetto .pan.": "You can drop an OBJ or FBX file, or a .pan project, here.", "Questo progetto è stato salvato con una versione più recente di PAN: aggiorna il programma per aprirlo.": "This project was saved with a newer version of PAN: update the program to open it.", "Questo file non è un progetto di PAN, oppure è danneggiato.": "This file is not a PAN project, or it is damaged.", "Il progetto aperto ha modifiche non ancora salvate su file: aprendone un altro vanno perse.": "The open project has changes not yet saved to a file: opening another one loses them.", "Apri": "Open"});I18N_FR.push([' È nel vecchio formato .zip: al prossimo salvataggio scegli dove creare il file .pan.',' It is in the old .zip format: at the next save, choose where to create the .pan file.']);I18N_RE.push([/^Aprire (.+)\?$/,m=>'Open '+m[1]+'?']);Object.assign(I18N_EN,{"Proiezione": "Projection", "Proiezione (T)": "Projection (T)", "proiezione": "projection", "Forma": "Shape", "Forma dell’area": "Shape of the area", "Rettangolo": "Rectangle", "Bordo morbido": "Soft edge", "Visibilità": "Visibility", "Quanto si vede l’immagine sullo schermo": "How visible the image is on screen", "Scala": "Scale", "Specchia in orizzontale": "Flip horizontally", "Sposta l’immagine": "Move the image", "Prendi un’altra area": "Take another area", "Togli": "Remove", "Trascina sul modello l’area da prendere: resterà in trasparenza sullo schermo.": "Drag over the model to take an area: it stays on screen, see-through.", "Trascina per spostare l’immagine sullo schermo.": "Drag to move the image on screen.", "Ruota il modello e dipingi: il pennello riporta l’immagine dove passi.": "Rotate the model and paint: the brush lays the image down where you pass.", "Area troppo piccola: trascina un riquadro più grande sul modello.": "Area too small: drag a larger box over the model.", "In quell’area non c’è il modello: trascina sopra la parte da prendere.": "There is no model in that area: drag over the part you want to take.", "Area presa: ruota il modello e dipingi dove vuoi riportarla.": "Area taken: rotate the model and paint where you want to lay it down.", "La proiezione si prende nella vista 3D.": "The projection is taken in the 3D view."});Object.assign(I18N_EN,{"Sfondo della vista": "View background", "Righe orizzontali": "Horizontal lines", "Distanza": "Spacing", "Intensità": "Strength", "Righe chiare invece che scure": "Light lines instead of dark", "Grana di carta": "Paper grain", "Vignettatura": "Vignette", "Interfaccia": "Interface", "Assi X, Y, Z in alto a sinistra": "X, Y, Z axes at the top left", "Aperture animate di menu e pannelli": "Animated opening of menus and panels", "Inquadra il modello": "Frame the model", "Assi del modello: clic su una punta per guardare da quel lato": "Model axes: click a tip to look from that side", "Colore del reticolo": "Wireframe color", "Opacità del reticolo": "Wireframe opacity", "Modo di scegliere il colore": "Color picker type", "Ruota": "Wheel", "Quadrato": "Square", "Cursori": "Sliders", "Campioni": "Swatches", "I miei colori": "My colors", "Aggiungi il colore attuale": "Add the current color", "Ancora nessuno: scegli un colore e aggiungilo qui.": "None yet: pick a color and add it here.", "inquadra il modello": "frame the model"});I18N_RE.push([/^(#[0-9a-f]{6}) \(tasto destro: toglie\)$/i,'$1 (right click: remove)']);Object.assign(I18N_EN,{"Ctrl Maiusc N":"Ctrl Shift N","nuovo livello":"new layer"});Object.assign(I18N_EN,{"Nessun modello": "No model", "Crea un progetto o apri un modello per iniziare a dipingere.": "Create a project or open a model to start painting.", "Apri un modello…": "Open a model…", "Oppure trascina qui un file OBJ, FBX o un progetto.": "Or drop an OBJ or FBX file, or a project, here.", "Prima serve un modello: crea un progetto o aprine uno.": "You need a model first: create a project or open one.", "Per cambiare modello o progetto usa il menu File.": "To change model or project, use the File menu.", "Qui puoi trascinare un file OBJ, FBX o un progetto .zip.": "You can drop an OBJ or FBX file, or a .zip project, here."});
 Object.assign(I18N_EN,{"I miei pennelli":"My brushes","Gruppo":"Group","Nuovo gruppo…":"New group…","Nuovo gruppo":"New group","Crea il gruppo":"Create group","Punta":"Tip","Punta rotonda":"Round tip","Punta da un’immagine…":"Tip from an image…","Nome del pennello":"Brush name","Per rinominarlo, duplicalo":"Duplicate it to rename it","Pennello eliminato.":"Brush deleted.","Nuovo pennello":"New brush","Nuovo pennello…":"New brush…","Pennello nuovo":"New brush","Nome":"Name","Rotonda":"Round","Da un’immagine":"From an image","Un’immagine in bianco e nero: il nero dipinge. Con un PNG trasparente dipinge la parte opaca.":"A black and white image: black paints. With a transparent PNG the opaque part paints.","Crea il pennello":"Create brush","Non hai scelto l’immagine della punta: ho creato un pennello rotondo.":"You did not choose the tip image: I created a round brush.","Importa pennelli di Photoshop (.abr)…":"Import Photoshop brushes (.abr)…","personale":"custom"});I18N_FR.push(...[["Pennello duplicato: le modifiche a «","Brush duplicated: changes to «"],["» restano salvate.","» are kept."]]);I18N_FR.sort((a,b)=>b[0].length-a[0].length);
 Object.assign(I18N_EN,{"corregge i colori del livello: tonalità, livelli, curve, bilanciamento": "adjusts the layer colors: hue, levels, curves, balance", "secchiello": "bucket"});
 Object.assign(I18N_EN,{"Campiona":"Sample","Colore visibile":"Visible color","Livello attivo":"Active layer","Bordi morbidi":"Soft edges","Sfuma":"Feather","Contrasta":"Sharpen","Selezione sfumata.":"Selection feathered.","Selezione contrastata.":"Selection sharpened.","Correggi i colori del livello":"Adjust the layer colors","Le correzioni dirette agiscono su un livello di pittura: selezionane uno.":"Direct adjustments act on a paint layer: select one.","Non riesco a preparare la correzione.":"I can't prepare the adjustment.","Anteprima":"Preview","Applica":"Apply","Applica o annulla la correzione prima di dipingere. Per ruotare il modello usa il tasto destro.":"Apply or cancel the adjustment before painting. To rotate the model use the right button.","Secchiello":"Bucket","Secchiello (K)":"Bucket (K)","Clic sul modello: riempie con il colore scelto il livello attivo.":"Click on the model: fills the active layer with the chosen color.","Area":"Area","Colore simile":"Similar color","Poligono piano":"Flat polygon","Parte collegata":"Connected part","Con le UV ripetute o nella vista UV il secchiello riempie solo per colore simile.":"With repeating UVs or in the UV view the bucket only fills by similar color."});I18N_FR.push(...[["Si applica ai colori di «","Applies to the colors of «"],["», solo dentro la selezione.","», only inside the selection."]]);I18N_FR.sort((a,b)=>b[0].length-a[0].length);
@@ -2598,7 +2608,7 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(uP,ip,0);vec4 n=te
    float d=float(i*i+j*j);if(d>=best||q.x<0||q.y<0||q.x>=sz.x||q.y>=sz.y)continue;vec4 pp=texelFetch(uP,q,0);
    if(pp.a>0.){p=vec4(pp.xyz,.5);n=texelFetch(uN,q,0);g=texelFetch(uG,q,0);best=d;}}}
  oP=p;oN=n;oG=g;}`;
-const VS_SCENE=MESH_IN+'uniform mat4 uVP;uniform vec3 uEye,uFwd;out vec2 vUv;out vec2 vId;out float vW;out vec3 vN;out vec3 vP;centroid out vec2 vSurface;out vec2 vUv2;void main(){vSurface=aUv;vUv=aUv;vUv2=aUv2;vId=aId;vN=aNrm;vP=aPos;gl_Position=uVP*vec4(aPos,1.);vW=dot(aPos-uEye,uFwd);}';
+const VS_SCENE=MESH_IN+'layout(location=6)in vec4 aJoin0;layout(location=7)in vec4 aJoin1;layout(location=8)in vec4 aJoin2;centroid out vec4 vJoin0,vJoin1,vJoin2;uniform mat4 uVP;uniform vec3 uEye,uFwd;out vec2 vUv;out vec2 vId;out float vW;out vec3 vN;out vec3 vP;centroid out vec2 vSurface;out vec2 vUv2;void main(){vJoin0=aJoin0;vJoin1=aJoin1;vJoin2=aJoin2;vSurface=aUv;vUv=aUv;vUv2=aUv2;vId=aId;vN=aNrm;vP=aPos;gl_Position=uVP*vec4(aPos,1.);vW=dot(aPos-uEye,uFwd);}';
 const GL_VIS='uniform sampler2D uState;in vec2 vId;bool hid(){return texelFetch(uState,ivec2(int(vId.x+.5),0),0).r<.5||texelFetch(uState,ivec2(int(vId.y+.5),1),0).r<.5;}\n';
 const FS_SCENE=HEAD+GL_VIS+`uniform int uPeel;
 uniform highp sampler2D uPriorZ,uPriorColor;
@@ -2658,6 +2668,15 @@ vec2 sampleUV,gradX,gradY;
 ivec2 edgeBase;
 vec4 edgeWeight;
 bool edgeSample;
+void materialBounds(vec2 dim,out vec2 lo,out vec2 hi){
+ float grid=float(max(uGrid,1)),material=floor(vId.y+.5);
+ if(uGrid>1){
+  vec3 rect=floor(texelFetch(uState,ivec2(int(material),2),0).rgb*255.+.5)*256.;
+  if(rect.z>0.){lo=rect.xy;hi=lo+rect.z;return;}
+ }
+ lo=vec2(mod(material,grid),floor(material/grid))*dim/grid;
+ hi=lo+dim/grid;
+}
 void surfaceFootprint(){
  vec2 dim=vec2(textureSize(uLayer,0));
  gradX=dFdx(vUv);gradY=dFdy(vUv);
@@ -2671,9 +2690,7 @@ void surfaceFootprint(){
  f=mix(f,f*f*(3.-2.*f),.48*(1.-smoothstep(.35,1.,span)));
  sampleUV=(floor(st)+.5+f)/dim;
  float r=max(1.,span*scale);
- float grid=float(uGrid),material=floor(vId.y+.5);
- vec2 cell=vec2(mod(material,grid),floor(material/grid));
- vec2 lo=cell*dim/grid,hi=(cell+1.)*dim/grid;
+ vec2 lo,hi;materialBounds(dim,lo,hi);
  bool nearCell=uGrid>1&&any(lessThan(min(sampleUV*dim-lo,hi-sampleUV*dim),vec2(2.5*r)));
  if(!nearCell&&textureGrad(uCoverage,sampleUV,gradX,gradY).r>.999)return;
  // At a cut, reconstruct from the covered texels only. A dark or transparent
@@ -2696,6 +2713,20 @@ vec4 surfaceSample(sampler2D t){
 }
 // Colour only. Positive cubic B-spline weights avoid ringing, and keeping
 // samples premultiplied avoids dark fringes on transparent brush marks.
+centroid in vec4 vJoin0,vJoin1,vJoin2;
+float signalRange(vec4 c){return max(max(c.x,c.y),max(c.z,c.w));}
+vec4 joinAt(vec4 col,vec4 edge,vec2 uv,vec2 dim,vec2 lo,vec2 hi){
+ float L=length(edge.xy);
+ if(L<.999||L>=2.8)return col;
+ float d=max(0.,L-1.);
+ vec2 a=uv+(1.35-d)*edge.xy/L,b=edge.zw;
+ if(any(lessThan(min(a,b),lo+.5))||any(greaterThan(max(a,b),hi-.5)))return col;
+ if(min(textureLod(uCoverage,a/dim,0.).r,textureLod(uCoverage,b/dim,0.).r)<.999)return col;
+ vec4 left=textureLod(uLayer,a/dim,0.),right=textureLod(uLayer,b/dim,0.);
+ // Leave deliberate hard colour or transparency changes intact.
+ float k=(1.-smoothstep(.20,.42,signalRange(abs(left-right))))*(1.-smoothstep(.0,1.8,d));
+ return mix(col,(left+right)*.5,k);
+}
 vec4 viewportColour(){
  vec4 original=surfaceSample(uLayer);
  if(uTextureFilter==0||uCm>1||uView>2||uLk.y>.5)return original;
@@ -2716,15 +2747,14 @@ vec4 viewportColour(){
   w[0]=a*p;w[1]=b*p+a*q;w[2]=a*(p+s)+b*q;
   w[3]=a*(q+t)+b*s;w[4]=b*t+a*s;w[5]=a*t;
  }
- float grid=float(max(uGrid,1)),material=floor(vId.y+.5);
- vec2 size=dim/grid,lo=vec2(mod(material,grid),floor(material/grid))*size,hi=lo+size;
+ vec2 lo,hi;materialBounds(dim,lo,hi);
  vec2 margin=min(uv-lo,hi-uv);
- vec4 colour=vec4(0.);
+ vec4 colour=vec4(0.),low=vec4(1.),high=vec4(0.);
  if(uGrid>0&&(edgeSample||min(margin.x,margin.y)<float(radius)||textureLod(uCoverage,vSurface,float(radius)).r<1.)){
   // At a cut, apply the same filter but normalise only the weights on
   // this island. Never infer UV coverage from painted alpha.
   float sum=0.;vec2 mean=vec2(0.),sq=vec2(0.);
-  vec4 cx=vec4(0.),cy=vec4(0.),low=vec4(1.),high=vec4(0.);
+  vec4 cx=vec4(0.),cy=vec4(0.);
   ivec2 origin=ivec2(floor(uv));
   for(int j=0;j<2*radius;j++)for(int i=0;i<2*radius;i++){
    vec2 at=base+vec2(i,j)+float(1-radius);
@@ -2760,8 +2790,23 @@ vec4 viewportColour(){
    pair[i]=w[2*i]+w[2*i+1];
    pos[i]=(base+float(2*i+1-radius)+w[2*i+1]/pair[i])/dim;
   }
-  for(int j=0;j<radius;j++)for(int i=0;i<radius;i++)
-   colour+=textureLod(uLayer,vec2(pos[i].x,pos[j].y),0.)*(pair[i].x*pair[j].y);
+  for(int j=0;j<radius;j++)for(int i=0;i<radius;i++){
+   vec4 v=textureLod(uLayer,vec2(pos[i].x,pos[j].y),0.);
+   low=min(low,v);high=max(high,v);
+   colour+=v*(pair[i].x*pair[j].y);
+  }
+ }
+ if(uTextureFilter==3){
+  // Use the range over the existing footprint so subtle grain stays visible.
+  float contrast=signalRange(max(original,high)-min(original,low));
+  float amount=mix(.08,1.,smoothstep(.11,.29,contrast));
+  vec4 result=mix(original,colour,strength*amount);
+  if(uGrid>0){
+   result=joinAt(result,vJoin0,uv,dim,lo,hi);
+   result=joinAt(result,vJoin1,uv,dim,lo,hi);
+   result=joinAt(result,vJoin2,uv,dim,lo,hi);
+  }
+  return result;
  }
  return mix(original,colour,strength);
 }
@@ -3323,24 +3368,216 @@ function toggleWire(){if(uvMode)wireUv=!wireUv;else wire3d=!wire3d;$('#optWire')
 var G=1,uvMode=false,cam3d=null,wire=null;const MAXR=4096;
 function gridFor(n){return Math.max(1,Math.ceil(Math.sqrt(n)));}
 function fitR(){let r=+$('#res').value||2048;const cap=Math.min(MAXR,gl.getParameter(gl.MAX_TEXTURE_SIZE));while(r*G>cap&&r>256)r/=2;return r*G;}
-function tileOf(i){const r=R/G;return{x:(i%G)*r,y:((i/G)|0)*r,r};}
-function atlasUvs(d,src){const nv=src.length/10,o=new Float32Array(nv*2);for(let t=0;t<nv;t+=3){const fu=Math.floor((d[t*2]+d[t*2+2]+d[t*2+4])/3+1e-6),fv=Math.floor((d[t*2+1]+d[t*2+3]+d[t*2+5])/3+1e-6),mt=src[t*10+9]|0,tx=mt%G,ty=(mt/G)|0;
-  for(let k=0;k<3;k++){o[(t+k)*2]=(clamp(d[(t+k)*2]-fu,0,1)+tx)/G;o[(t+k)*2+1]=(clamp(d[(t+k)*2+1]-fv,0,1)+ty)/G;}}return o;}
+// The uniform layout used by older projects remains implicit. Mixed projects
+// store square pixel bounds in material order, independent of the packing order.
+function atlasLimit(){return Math.min(MAXR,gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));}
+function uniformSize(count,requested){
+ let r=requested;
+ while(r*gridFor(count)>atlasLimit()&&r>256)r/=2;
+ return r;
+}
+function tileOf(i){return scene.tiles?.[i]||gridTile(i,G,R);}
+function gridTile(i,g,side){const r=side/g;return{x:(i%g)*r,y:Math.floor(i/g)*r,r};}
+function materialSizes(){return scene.materials.map((_,i)=>tileOf(i).r);}
+function sizeRange(sizes=materialSizes()){
+ const a=Math.min(...sizes),b=Math.max(...sizes);
+ return a===b?String(a):a+'–'+b;
+}
+function planAtlas(sizes){
+ const cap=atlasLimit(),n=sizes.length;
+ if(!n||n>256||sizes.some(r=>![256,512,1024,2048,4096].includes(r)))return null;
+ const sum=sizes.reduce((a,r)=>a+r*r,0);
+ if(sum>cap*cap)return null;
+ if(sizes.every(r=>r===sizes[0])){
+  const side=gridFor(n)*sizes[0];return side<=cap?{side,tiles:null}:null;
+ }
+ // Aligned power-of-two squares. Larger materials go first so smaller
+ // maps can always fill the remaining quadrants of a full-size atlas.
+ const order=sizes.map((r,i)=>({r,i})).sort((a,b)=>b.r-a.r||a.i-b.i);
+ const step=order.at(-1).r;
+ for(let side=Math.ceil(Math.sqrt(sum)/step)*step;side<=cap;side+=step){
+  // Use only sizes compatible with the tile and mip passes.
+  const cells=side/step,used=new Uint8Array(cells*cells),tiles=new Array(n);
+  let count=0;
+  for(const {r,i} of order){
+   const units=r/step;
+   place:for(let y=0;y+units<=cells;y+=units)for(let x=0;x+units<=cells;x+=units){
+    if(used[y*cells+x])continue;
+    for(let j=0;j<units;j++)used.fill(1,(y+j)*cells+x,(y+j)*cells+x+units);
+    tiles[i]={x:x*step,y:y*step,r};count++;break place;
+   }
+  }
+  if(count===n)return {side,tiles};
+ }
+ return null;
+}
+function validateAtlas(meta){
+ const {tiles,materials,G:g}=meta.model;
+ if(!tiles)return;
+ if(!Array.isArray(materials)||!Array.isArray(tiles)||tiles.length!==materials.length||g!==gridFor(tiles.length))throw Error('Invalid material layout');
+ const plan=planAtlas(tiles.map(t=>t?.r));
+ if(!plan?.tiles||plan.side!==meta.R||tiles.some(({x,y,r},i)=>x!==plan.tiles[i].x||y!==plan.tiles[i].y||r!==plan.tiles[i].r))throw Error('Invalid material layout');
+}
+function materialState(data){
+ if(scene.tiles)scene.tiles.forEach(({x,y,r},i)=>{
+  const k=2048+4*i;
+  data[k]=x/256;data[k+1]=y/256;data[k+2]=r/256;
+ });
+ return data;
+}
+function sourceSize(row){
+ return Math.max(row.color?.size||0,row.normal?.size||0,row.rgb?.size||0,2*(row.o?.size||0));
+}
+function automaticSizes(rows,requested){
+ const fallback=uniformSize(rows.length,requested);
+ return rows.map(row=>{
+  const source=sourceSize(row);
+  return source?([256,512,...RES_OPT].find(v=>v>=source)||4096):fallback;
+ });
+}
+function sizePicker(name,value,fn,auto=false){
+ const select=elx('select','matSize');
+ select.setAttribute('aria-label',(LANG==='it'?'Risoluzione · ':'Resolution · ')+name);
+ if(auto)select.add(new Option('Auto','0'));
+ for(const px of [256,512,...RES_OPT])select.add(new Option(px+' px',px));
+ select.value=String(value);select.onchange=()=>fn(+select.value);
+ return select;
+}
+function capacityMessage(){
+ return LANG==='it'?'Spazio insufficiente per queste dimensioni. Riduci la risoluzione di uno o più materiali.':'These sizes do not fit. Lower the resolution of one or more materials.';
+}
+function setResolutionField(){
+ const r=$('#res');
+ r.value=scene.tiles?'mixed':String(R/G);
+}
+function changeAtlas(plan){
+ if(!plan||S||fileBusy||!mesh||noModel)return false;
+ setUvMode(false);
+ const prev=scene.tiles;
+ scene.tiles=plan.tiles;
+ relayout(G,plan.side,prev);
+ setResolutionField();syncState();setMesh(mesh.src);bakeUV();selClear();uploadNormals();refreshSnap();depthDirty=true;
+ compose();renderLayers();renderParts();autosaveSoon();docInfo();
+ say((LANG==='it'?'Risoluzione per materiale · ':'Resolution per material · ')+sizeRange()+' px');
+ return true;
+}
+async function askMaterialSizes(materials,before,incoming=false){
+ const it=LANG==='it',sizes=before.slice();
+ const ok=await dlg(it?'Risoluzione per materiale':'Resolution per material',api=>{
+  const hint=elx('p','hint'),list=elx('div','materialSizes');
+  const help=elx('p','hint',it?'Aumentare la risoluzione lascia più spazio per dipingere. Per recuperare i dettagli importa la texture originale.':'Larger sizes give you more room to paint. Import the original texture to recover detail.');
+  if(incoming)help.textContent=it?'Le mappe di Blender più grandi delle dimensioni scelte verranno ridotte.':'Larger maps from Blender will be downsampled to the selected sizes.';
+  api.body.append(list,hint,help);
+  api.btn(it?'Annulla':'Cancel',null);
+  const apply=api.btn(it?'Continua':'Continue',true,true);
+  function refresh(){
+   const plan=planAtlas(sizes);
+   hint.textContent=plan?('Atlas · '+plan.side+' × '+plan.side+' px') : capacityMessage();
+   hint.classList.toggle('atlasWarning',!plan);
+   apply.disabled=!plan||(!incoming&&sizes.every((v,i)=>v===before[i]));
+  }
+  materials.forEach((m,i)=>{
+   const name=typeof m==='string'?m:m.name;
+   const label=elx('label');label.append(elx('span','',name),sizePicker(name,before[i],v=>{sizes[i]=v;refresh()}));list.append(label);
+  });
+  refresh();
+ },{id:'materialResolution',w:500});
+ return ok?sizes:null;
+}
+async function chooseMaterialSizes(){
+ if(S||fileBusy||!mesh||noModel)return;
+ const original=scene,rev=fileRev,sizes=await askMaterialSizes(scene.materials,materialSizes());
+ if(!sizes||scene!==original||fileRev!==rev||S||fileBusy)return;
+ if(await allowReplace(sizeRange(sizes)+' px',true))changeAtlas(planAtlas(sizes));
+}
+$('#materialSizes').onclick=()=>{closeMenus();chooseMaterialSizes();};
+
+function atlasUvs(d,src){const nv=src.length/10,o=new Float32Array(nv*2);for(let t=0;t<nv;t+=3){const fu=Math.floor((d[t*2]+d[t*2+2]+d[t*2+4])/3+1e-6),fv=Math.floor((d[t*2+1]+d[t*2+3]+d[t*2+5])/3+1e-6),mt=src[t*10+9]|0,tile=tileOf(mt);
+  for(let k=0;k<3;k++){o[(t+k)*2]=(tile.x+clamp(d[(t+k)*2]-fu,0,1)*tile.r)/R;o[(t+k)*2+1]=(tile.y+clamp(d[(t+k)*2+1]-fv,0,1)*tile.r)/R;}}return o;}
 function otherUv(nv,src){const o=scene.other,u=o&&scene.uvs&&scene.uvs[o.set];if(!u||u.d.length!==nv*2)return new Float32Array(nv*2);return o.snap&&!(u.til&&G===1)?atlasUvs(u.d,src):u.d;}
 function snapDoc(){compose();const t=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR),f=mkFbo([t]);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,cfbo[cIdx]);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,f);gl.blitFramebuffer(0,0,R,R,0,0,R,R,gl.COLOR_BUFFER_BIT,gl.NEAREST);
  gl.bindFramebuffer(F,null);gl.deleteFramebuffer(f);gl.bindTexture(T2,t);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(T2);return t;}
 function refreshSnap(){const i=scene.uvs.findIndex(u=>u.doc);if(i<0||(scene.other&&!scene.other.snap))return;const sv=[layers,groups,active],d=scene.uvs[i].doc;layers=d.layers;groups=d.groups;active=d.active;const tex=snapDoc();layers=sv[0];groups=sv[1];active=sv[2];
  if(scene.other&&scene.other.tex)gl.deleteTexture(scene.other.tex);scene.other={set:i,snap:true,tex,rep:1};snapWrap();gl.bindBuffer(gl.ARRAY_BUFFER,mesh.ob);gl.bufferData(gl.ARRAY_BUFFER,otherUv(mesh.n,mesh.src),gl.STATIC_DRAW);compose();}
 
+// Per face, map a strip along each split edge to the opposite UV island.
+// Build only on demand. No changes to the colour atlas or its mip chain.
+function viewportJoins(){
+ if(mesh.joinR===R)return;
+ const {n,src:s}=mesh;
+ mesh.joinR=R;
+ if(!n||n>1500000)return;
+ const adj=triAdj();
+ const next=i=>i%3===2?i-2:i+1;
+ const at=(i,c)=>s[10*i+c];
+ const uv=i=>{
+  const a=i-i%3,m=at(i,9);
+  const local=c=>clamp(at(i,c)-Math.floor((at(a,c)+at(a+1,c)+at(a+2,c))/3+1e-6),0,1);
+  const tile=tileOf(m);return [tile.x+local(6)*tile.r,tile.y+local(7)*tile.r];
+ };
+ const face=i=>{
+  const a=uv(i),b=uv(next(i)),c=uv(next(next(i)));
+  const x=b[0]-a[0],y=b[1]-a[1],L=Math.hypot(x,y);
+  if(L<3)return null;
+  const u=x/L,v=y/L,h=(c[1]-a[1])*u-(c[0]-a[0])*v;
+  if(Math.abs(h)<3)return null;
+  return {a,b,c,u,v,L,nx:-v*Math.sign(h),ny:u*Math.sign(h)};
+ };
+ const normal=i=>{
+  const d=(j,k)=>at(j,k)-at(i,k),j=next(i),k=next(j);
+  const a=d(j,1)*d(k,2)-d(j,2)*d(k,1),b=d(j,2)*d(k,0)-d(j,0)*d(k,2),c=d(j,0)*d(k,1)-d(j,1)*d(k,0);
+  const L=Math.hypot(a,b,c)||1;
+  return [a/L,b/L,c/L];
+ };
+ // The first vector points inward and has length 1 + distance in texels.
+ // The second points to the corresponding coordinate just inside the other face.
+ let data=null;
+ function link(i,f,g){
+  data??=new Float32Array(n*12);
+  for(const p of [f.a,f.b,f.c]){
+   const x=p[0]-f.a[0],y=p[1]-f.a[1],t=(x*f.u+y*f.v)/f.L;
+   const o=i*12+4*(f.edge%3),d=1+x*f.nx+y*f.ny;
+   data[o]=d*f.nx;data[o+1]=d*f.ny;
+   data[o+2]=g.b[0]-g.u*t*g.L+g.nx*1.35;
+   data[o+3]=g.b[1]-g.v*t*g.L+g.ny*1.35;
+   i=next(i);
+  }
+ }
+ for(let i=0;i<n;i++){
+  const j=adj[i];
+  if(j<=i||adj[j]!==i||at(i,9)!==at(j,9)||at(i,8)!==at(j,8))continue;
+  const k=next(j);
+  if(Math.abs(at(i,0)-at(k,0))+Math.abs(at(i,1)-at(k,1))+Math.abs(at(i,2)-at(k,2))>2e-5)continue;
+  if(at(i,6)===at(k,6)&&at(i,7)===at(k,7)&&at(next(i),6)===at(j,6)&&at(next(i),7)===at(j,7))continue;
+  const f=face(i),g=face(j);
+  if(!f||!g||Math.max(f.L,g.L)>2*Math.min(f.L,g.L))continue;
+  if(Math.hypot(f.a[0]-g.b[0],f.a[1]-g.b[1])<.01&&Math.hypot(f.b[0]-g.a[0],f.b[1]-g.a[1])<.01)continue;
+  const a=normal(i),b=normal(j);
+  if(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]<.85)continue;
+  f.edge=i;g.edge=j;link(i,f,g);link(j,g,f);
+ }
+ if(!data&&!mesh.joinBuffer)return;
+ gl.bindVertexArray(mesh.vao);
+ if(data){
+  mesh.joinBuffer??=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.joinBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+ }
+ for(let j=0;j<3;j++){
+  if(data){gl.enableVertexAttribArray(6+j);gl.vertexAttribPointer(6+j,4,gl.FLOAT,false,48,16*j);}
+  else gl.disableVertexAttribArray(6+j);
+ }
+ gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
+}
 function setMesh(src){dropRetouch();
  if(bakeMap.uvDir){freeSurf(bakeMap.uvDir);delete bakeMap.uvDir;}
  for(const id of ['healSeams','smudgeSeams'])$('#'+id).disabled=uvMode||tilMode();
- polygonLasso.cancel();pivot=null;const rawT=tilMode();let ou=0,ov=0;if(rawT){ou=1e9;ov=1e9;for(let i=0;i<src.length;i+=10){ou=Math.min(ou,src[i+6]);ov=Math.min(ov,src[i+7]);}ou=Math.floor(ou+1e-4);ov=Math.floor(ov+1e-4);let mu=-1e9,mv=-1e9;for(let i=0;i<src.length;i+=10){mu=Math.max(mu,src[i+6]);mv=Math.max(mv,src[i+7]);}tileN=[Math.max(1,Math.ceil(mu-ou-1e-4)),Math.max(1,Math.ceil(mv-ov-1e-4))];}else tileN=[1,1];if(mesh){gl.deleteBuffer(mesh.vbo);gl.deleteBuffer(mesh.ob);gl.deleteVertexArray(mesh.vao);}
+ polygonLasso.cancel();pivot=null;const rawT=tilMode();let ou=0,ov=0;if(rawT){ou=1e9;ov=1e9;for(let i=0;i<src.length;i+=10){ou=Math.min(ou,src[i+6]);ov=Math.min(ov,src[i+7]);}ou=Math.floor(ou+1e-4);ov=Math.floor(ov+1e-4);let mu=-1e9,mv=-1e9;for(let i=0;i<src.length;i+=10){mu=Math.max(mu,src[i+6]);mv=Math.max(mv,src[i+7]);}tileN=[Math.max(1,Math.ceil(mu-ou-1e-4)),Math.max(1,Math.ceil(mv-ov-1e-4))];}else tileN=[1,1];if(mesh){if(mesh.joinBuffer)gl.deleteBuffer(mesh.joinBuffer);gl.deleteBuffer(mesh.vbo);gl.deleteBuffer(mesh.ob);gl.deleteVertexArray(mesh.vao);}
  const nv=src.length/10,data=new Float32Array((nv+(uvMode?4:0))*13);
  for(let t=0;t<nv;t+=3){const a=t*10,b=a+10,c=a+20,e=[src[b]-src[a],src[b+1]-src[a+1],src[b+2]-src[a+2]],g=[src[c]-src[a],src[c+1]-src[a+1],src[c+2]-src[a+2]];
   let n=[e[1]*g[2]-e[2]*g[1],e[2]*g[0]-e[0]*g[2],e[0]*g[1]-e[1]*g[0]];const l=Math.hypot(n[0],n[1],n[2]);
-  const fu=Math.floor((src[a+6]+src[b+6]+src[c+6])/3+1e-6),fv=Math.floor((src[a+7]+src[b+7]+src[c+7])/3+1e-6),mt=src[a+9]|0,tx=mt%G,ty=(mt/G)|0;
-  for(let k=0;k<3;k++){const i=(t+k)*10,o=(t+k)*13;data.set(src.subarray(i,i+8),o);data[o+6]=(clamp(src[i+6]-fu,0,1)+tx)/G;data[o+7]=(clamp(src[i+7]-fv,0,1)+ty)/G;if(rawT){data[o+6]=src[i+6]-ou;data[o+7]=src[i+7]-ov;}if(l>1e-12){data[o+8]=n[0]/l;data[o+9]=n[1]/l;data[o+10]=n[2]/l;}else{data[o+8]=src[i+3];data[o+9]=src[i+4];data[o+10]=src[i+5];}data[o+11]=src[i+8];data[o+12]=src[i+9];
+  const fu=Math.floor((src[a+6]+src[b+6]+src[c+6])/3+1e-6),fv=Math.floor((src[a+7]+src[b+7]+src[c+7])/3+1e-6),mt=src[a+9]|0,tile=tileOf(mt);
+  for(let k=0;k<3;k++){const i=(t+k)*10,o=(t+k)*13;data.set(src.subarray(i,i+8),o);data[o+6]=(tile.x+clamp(src[i+6]-fu,0,1)*tile.r)/R;data[o+7]=(tile.y+clamp(src[i+7]-fv,0,1)*tile.r)/R;if(rawT){data[o+6]=src[i+6]-ou;data[o+7]=src[i+7]-ov;}if(l>1e-12){data[o+8]=n[0]/l;data[o+9]=n[1]/l;data[o+10]=n[2]/l;}else{data[o+8]=src[i+3];data[o+9]=src[i+4];data[o+10]=src[i+5];}data[o+11]=src[i+8];data[o+12]=src[i+9];
    if(uvMode){const fx=clamp(src[i+6]-fu,0,1)*2-1,fy=clamp(src[i+7]-fv,0,1)*2-1;data[o]=fx;data[o+1]=fy;data[o+2]=0;data[o+3]=0;data[o+4]=0;data[o+5]=1;data[o+8]=0;data[o+9]=0;data[o+10]=1;}}
   }
  if(wire){gl.deleteBuffer(wire.vbo);gl.deleteVertexArray(wire.vao);wire=null;}
@@ -3370,9 +3607,9 @@ function setMesh(src){dropRetouch();
 }
 /* ---------- oggetti e materiali del modello ---------- */
 let scene={objects:[],materials:[]},stateT=null,partTab='materials';
-function syncState(){surfaceEpoch++;const d=new Uint8Array(256*2*4);for(let i=0;i<256;i++){for(let r=0;r<2;r++){const it=(r?scene.materials:scene.objects)[i],k=(r*256+i)*4;d[k]=(!it||it.visible)&&(r!==0||!isolated||isolated===it)&&!(uvMode&&r===1&&i!==(scene.cur||0))?255:0;d[k+1]=it&&it.locked?255:0;d[k+3]=255;}}
+function syncState(){surfaceEpoch++;const d=materialState(new Uint8Array(256*3*4));for(let i=0;i<256;i++){for(let r=0;r<2;r++){const it=(r?scene.materials:scene.objects)[i],k=(r*256+i)*4;d[k]=(!it||it.visible)&&(r!==0||!isolated||isolated===it)&&!(uvMode&&r===1&&i!==(scene.cur||0))?255:0;d[k+1]=it&&it.locked?255:0;d[k+3]=255;}}
  if(!stateT){stateT=gl.createTexture();gl.bindTexture(T2,stateT);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(T2,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(T2,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
- gl.bindTexture(T2,stateT);gl.texImage2D(T2,0,gl.RGBA8,256,2,0,gl.RGBA,gl.UNSIGNED_BYTE,d);depthDirty=dirty=true;}
+ gl.bindTexture(T2,stateT);gl.texImage2D(T2,0,gl.RGBA8,256,3,0,gl.RGBA,gl.UNSIGNED_BYTE,d);depthDirty=dirty=true;}
 const mkPart=n=>({name:n,visible:true,locked:false});
 const uvPos=i=>scene.uvOrder.indexOf(i);
 function detectTile(){if(scene.uvs.length!==2)return null;const out=scene.uvs.map(u=>{let n=0;for(let i=0;i<u.d.length;i++)if(u.d[i]<-.01||u.d[i]>1.01)n++;return n/Math.max(1,u.d.length);}),nm=scene.uvs.map(u=>/til|ripet|repeat/i.test(u.name)?1:/patch|paint|dipint/i.test(u.name)?-1:0);
@@ -3393,9 +3630,9 @@ function setPaintUv(i){if(S||i===scene.uvPaint||!scene.uvs[i])return;const cur=s
  if(B.doc){layers=B.doc.layers;groups=B.doc.groups;active=B.doc.active;B.doc=null;}else{const base=newLayer(T('Fondo'));base.visible=!(scene.other&&uvPos(scene.other.set)<uvPos(i));layers=[base,newLayer(T('Livello 1'))];groups=[];active=1;}
  target='content';picked.clear();setMesh(src);bakeUV();selClear();dropBakes();if(fresh)fillBase(layers[0]);depthDirty=dirty=true;compose();renderLayers();renderParts();
  say('Ora dipingi su «'+B.name+'»; «'+A.name+'» resta visibile '+(uvPos(cur)<uvPos(i)?'sotto':'sopra')+'.'+(fresh&&!layers[0].visible?' Il livello Fondo qui nasce nascosto, per lasciar vedere quello che c’è sotto.':''),8000);autosaveSoon();}
-function setScene(objects,materials,grid,norm){
+function setScene(objects,materials,grid,norm,tiles=null){
  clearTimeout(autoT);savedAt='';fileAt='';fileDirty=false;projHandle=null;fileRev++;
- resetIsolation();lapse.reset();setEmpty(false);if(scene.other&&scene.other.tex)gl.deleteTexture(scene.other.tex);scene={uvs:[],uvPaint:0,uvCur:0,other:null,uvOrder:[],duo:null,objects:(objects||['Oggetto']).slice(0,256).map(o=>typeof o==='string'?mkPart(o):o),materials:(materials||['Materiale']).slice(0,256).map(o=>typeof o==='string'?mkPart(o):o),cur:0,norm:norm||{ce:[0,0,0],sc:1,mn:[-1,-1,-1],mx:[1,1,1]}};G=grid||gridFor(scene.materials.length);syncState();renderParts();}
+ resetIsolation();lapse.reset();setEmpty(false);if(scene.other&&scene.other.tex)gl.deleteTexture(scene.other.tex);scene={tiles,uvs:[],uvPaint:0,uvCur:0,other:null,uvOrder:[],duo:null,objects:(objects||['Oggetto']).slice(0,256).map(o=>typeof o==='string'?mkPart(o):o),materials:(materials||['Materiale']).slice(0,256).map(o=>typeof o==='string'?mkPart(o):o),cur:0,norm:norm||{ce:[0,0,0],sc:1,mn:[-1,-1,-1],mx:[1,1,1]}};G=grid||gridFor(scene.materials.length);syncState();renderParts();}
 var geoStamp=0;
 // The existing position atlas marks the surface at 1 and the paint gutter
 // at .5. Cache that distinction on the GPU only when geometry changes.
@@ -3758,15 +3995,17 @@ function parseOBJ(text,fileName){const Pv=[],Tv=[],Nv=[],tris=[],tid=[],objs=[],
   out[o++]=(p[0]-ce[0])*sc;out[o++]=(p[1]-ce[1])*sc;out[o++]=(p[2]-ce[2])*sc;out[o++]=n[0]/l;out[o++]=n[1]/l;out[o++]=n[2]/l;out[o++]=uv?uv[0]:0;out[o++]=uv?uv[1]:0;out[o++]=tid[ti];out[o++]=tid[ti+1];});
  if(noUV)throw new Error('Il modello non ha coordinate UV: per dipingerlo servono le UV.');out.edges=new Uint8Array(egs);return{data:out,objects:objs,materials:mats,norm:{ce,sc,mn,mx}};}
 var keepPaint=false;
-function loadMesh(data,view,shade,objects,materials,norm,uv){projHandle=null;fileAt='';leaveUv();setScene(objects||[modelName],materials,0,norm);scene.edges=data.edges&&data.edges.length===data.length/30?data.edges:null;scene.uvs=mkUvs(data,uv);scene.uvOrder=scene.uvs.map((u,i)=>i);
+function loadMesh(data,view,shade,objects,materials,norm,uv,layout=null){projHandle=null;fileAt='';leaveUv();
+ const tiles=keepPaint?scene.tiles:layout?.tiles;
+ setScene(objects||[modelName],materials,keepPaint?G:0,norm,tiles);scene.edges=data.edges&&data.edges.length===data.length/30?data.edges:null;scene.uvs=mkUvs(data,uv);scene.uvOrder=scene.uvs.map((u,i)=>i);
  {const dt=detectTile();if(dt){scene.duo=dt;scene.uvOrder=[dt.tile,dt.patch];scene.uvPaint=dt.patch;scene.uvCur=dt.tile;scene.uvs[dt.patch].col=4;scene.uvs[dt.tile].col=1;const u=scene.uvs[dt.patch].d;for(let k=0;k<u.length/2;k++){data[k*10+6]=u[k*2];data[k*10+7]=u[k*2+1];}}}
- const nr=fitR();if(nr!==R)allocTex(nr);uploadNormals();setMesh(data);bakeUV();baseShade=shade;selClear();if(!keepPaint)resetLayers();
+ const nr=keepPaint?R:layout?.side||fitR();if(nr!==R)allocTex(nr);setResolutionField();uploadNormals();setMesh(data);bakeUV();baseShade=shade;selClear();if(!keepPaint)resetLayers();
  Object.assign(cam,{tx:0,ty:0,tz:0,dist:3.6},view);depthDirty=true;dirty=true;docInfo();}
 function leaveUv(){$('#gradThrough').disabled=false;if(!uvMode)return;uvMode=false;$('#optWire').checked=wire3d;if(cam3d){Object.assign(cam,cam3d);cam3d=null;}$('#optUv').checked=false;}
 function setUvMode(on){on=!!on;if(S||on===uvMode||!mesh||noModel)return;$('#gradThrough').disabled=on;if(on){cam3d={...cam};uvMode=true;Object.assign(cam,{yaw:0,pitch:0,tx:0,ty:0,tz:0,dist:1.12/Math.tan(FOV/2),ortho:true});}else leaveUv();
  $('#optUv').checked=uvMode;$('#optWire').checked=wireOn();$('#optProj').value=cam.ortho?'1':'0';setMesh(mesh.src);bakeUV(true);particleLabels();syncState();renderParts();viewName();depthDirty=dirty=true;}
-function uploadNormals(){resetParticleRelief();queueMicrotask(particleLabels);dropBakes();dirty=true;if(nmapT){gl.deleteTexture(nmapT);nmapT=null;}if(!scene.materials.some(m=>m.nimg))return;nmapT=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);const r=R/G;
- scene.materials.forEach((m,i)=>{if(!m.nimg)return;const c=document.createElement('canvas'),t=tileOf(i);c.width=c.height=r;c.getContext('2d').drawImage(m.nimg,0,0,r,r);gl.bindTexture(T2,nmapT);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texSubImage2D(T2,0,t.x,t.y,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);});}
+function uploadNormals(){resetParticleRelief();queueMicrotask(particleLabels);dropBakes();dirty=true;if(nmapT){gl.deleteTexture(nmapT);nmapT=null;}if(!scene.materials.some(m=>m.nimg))return;nmapT=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
+ scene.materials.forEach((m,i)=>{if(!m.nimg)return;const c=document.createElement('canvas'),t=tileOf(i),r=t.r;c.width=c.height=r;c.getContext('2d').drawImage(m.nimg,0,0,r,r);gl.bindTexture(T2,nmapT);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texSubImage2D(T2,0,t.x,t.y,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);});}
 let renderMix;
 const MAP_KEYS=['ao','curv','cavity','edge','mix'];
 const mapOptions={fine:.48,samples:320,reach:.55,strength:1.28,soft:1,normals:true,panNormal:false,normalStrength:1};
@@ -3904,35 +4143,45 @@ void main(){
  }
  color=result.a>0.?vec4(result.rgb/result.a,result.a):vec4(0.);
 }`;
-function relayout(oldG,nR){const oldR=R,keep=layers,ka=active,kg=groups,kt=target,olds=[],kd=scene.uvs.map(u=>u.doc);
- const or=oldR/oldG,nr=nR/G;
- const filter=or!==nr?(P.resize??=prog(VS_FULL,FS_RESIZE)):null;
+function relayout(oldG,nR,oldTiles=null,oldCount=scene.materials.length){const oldR=R,keep=layers,ka=active,kg=groups,kt=target,olds=[],kd=scene.uvs.map(u=>u.doc);
+ const jobs=Array.from({length:oldCount},(_,i)=>[oldTiles?.[i]||gridTile(i,oldG,oldR),tileOfSize(i)]);
+ function tileOfSize(i){return scene.tiles?.[i]||gridTile(i,G,nR);}
+ const filter=jobs.some(([a,b])=>a.r!==b.r)?(P.resize??=prog(VS_FULL,FS_RESIZE)):null;
  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);
  [keep,...kd.filter(Boolean).map(d=>d.layers)].forEach(arr=>arr.forEach(l=>{if(l.tex)olds.push({s:l,tex:l.tex,fbo:l.fbo,m:false});if(l.proc)olds.push({s:l.proc,tex:l.proc.tex,fbo:l.proc.fbo,m:true});if(l.mask)olds.push({s:l.mask,tex:l.mask.tex,fbo:l.mask.fbo,m:true});}));
  clearHistory();gc();reg.clear();regM.clear();allocTex(nR);scene.uvs.forEach((u,i)=>{u.doc=kd[i];});
  olds.forEach(o=>{const n=mkL();if(o.m){gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);}gl.bindFramebuffer(gl.READ_FRAMEBUFFER,o.fbo);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,n.fbo);
-  if(filter){
-   gl.useProgram(filter.p);bind(0,o.tex,filter.u.uImage);
-   gl.uniform1i(filter.u.uOld,or);gl.uniform1i(filter.u.uNew,nr);
-  }
-  for(let t=0;t<oldG*oldG;t++){
-   const sx=(t%oldG)*or,sy=((t/oldG)|0)*or,dx=(t%G)*nr,dy=((t/G)|0)*nr;
-   if(filter){
+  if(filter){gl.useProgram(filter.p);bind(0,o.tex,filter.u.uImage);}
+  for(const [{x:sx,y:sy,r:or},{x:dx,y:dy,r:nr}] of jobs){
+   if(or!==nr){
+    gl.uniform1i(filter.u.uOld,or);gl.uniform1i(filter.u.uNew,nr);
     gl.viewport(dx,dy,nr,nr);gl.uniform2i(filter.u.uFrom,sx,sy);gl.uniform2i(filter.u.uTo,dx,dy);full();
    }else gl.blitFramebuffer(sx,sy,sx+or,sy+or,dx,dy,dx+nr,dy+nr,gl.COLOR_BUFFER_BIT,gl.NEAREST);
   }
   gl.bindFramebuffer(F,null);gl.deleteFramebuffer(o.fbo);gl.deleteTexture(o.tex);o.s.tex=n.tex;o.s.fbo=n.fbo;transparency.resized(o.s,o.tex);});
  gl.bindFramebuffer(F,null);layers=keep;groups=kg;active=ka;target=kt;[keep,...kd.filter(Boolean).map(d=>d.layers)].forEach(arr=>arr.forEach(l=>{reg.add(l);if(l.mask)regM.add(l.mask);if(l.proc)regM.add(l.proc);}));}
-function addModel(m){if(S)return;dropBakes();delete scene.bridge;leaveUv();const n1=scene.norm,n2=m.norm,mn=n1.mn.map((v,i)=>Math.min(v,n2.mn[i])),mx=n1.mx.map((v,i)=>Math.max(v,n2.mx[i])),ce=mn.map((v,i)=>(v+mx[i])/2),sc=1/(Math.hypot(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])/2||1);
+function addModel(m,building=false){if(S)return;
+ const oldCount=scene.materials.length,oldTiles=scene.tiles;
+ const count=new Set([...scene.materials.map(v=>v.name),...m.materials]).size;
+ let plan;
+ if(!keepPaint&&!building&&count>oldCount&&(oldTiles||uniformSize(count,R/G)<R/G)){
+  const keep=materialSizes();
+  for(let r=uniformSize(count,2048);r>=256&&!plan;r/=2)plan=planAtlas(keep.concat(Array(count-oldCount).fill(r)));
+  if(!plan)throw Error(capacityMessage());
+ }
+ dropBakes();delete scene.bridge;leaveUv();const n1=scene.norm,n2=m.norm,mn=n1.mn.map((v,i)=>Math.min(v,n2.mn[i])),mx=n1.mx.map((v,i)=>Math.max(v,n2.mx[i])),ce=mn.map((v,i)=>(v+mx[i])/2),sc=1/(Math.hypot(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])/2||1);
  const re=(d,n)=>{for(let i=0;i<d.length;i+=10)for(let k=0;k<3;k++)d[i+k]=(d[i+k]/n.sc+n.ce[k]-ce[k])*sc;},a=new Float32Array(mesh.src),b=m.data;re(a,n1);re(b,n2);
  const oOff=scene.objects.length,map=m.materials.map(nm=>{let i=scene.materials.findIndex(x=>x.name===nm);if(i<0&&scene.materials.length<256){scene.materials.push(mkPart(nm));i=scene.materials.length-1;}return Math.max(i,0);});
  m.objects.forEach(nm=>{if(scene.objects.length<256)scene.objects.push(mkPart(nm));});for(let i=0;i<b.length;i+=10){b[i+8]=Math.min(255,b[i+8]+oOff);b[i+9]=map[b[i+9]];}
  {const nu=mkUvs(b,m.uv),pu=nu[scene.uvPaint]||nu[0];for(let i=0;i<b.length/10;i++){b[i*10+6]=pu.d[i*2];b[i*10+7]=pu.d[i*2+1];}scene.uvs.forEach((u,si)=>{const x=(nu[si]||nu[0]).d,d=new Float32Array(u.d.length+x.length);d.set(u.d);d.set(x,u.d.length);u.d=d;});}
- const all=new Float32Array(a.length+b.length);all.set(a);all.set(b,a.length);{const ea=scene.edges&&scene.edges.length===a.length/30?scene.edges:null,eb=b.edges&&b.edges.length===b.length/30?b.edges:null;if(ea||eb){const e=new Uint8Array(all.length/30).fill(7);if(ea)e.set(ea);if(eb)e.set(eb,a.length/30);scene.edges=e;}else scene.edges=null;}scene.norm={ce,sc,mn,mx};const oldG=G;G=gridFor(scene.materials.length);const nR=fitR();
- if(G!==oldG||nR!==R)relayout(oldG,nR);else clearHistory();setMesh(all);bakeUV();selClear();syncState();renderParts();
+ const all=new Float32Array(a.length+b.length);all.set(a);all.set(b,a.length);{const ea=scene.edges&&scene.edges.length===a.length/30?scene.edges:null,eb=b.edges&&b.edges.length===b.length/30?b.edges:null;if(ea||eb){const e=new Uint8Array(all.length/30).fill(7);if(ea)e.set(ea);if(eb)e.set(eb,a.length/30);scene.edges=e;}else scene.edges=null;}scene.norm={ce,sc,mn,mx};const oldG=G;if(!keepPaint)G=gridFor(scene.materials.length);
+ if(plan)scene.tiles=plan.tiles;
+ const nR=keepPaint?R:plan?.side||(scene.tiles?R:fitR());
+ if(!keepPaint&&(plan||G!==oldG||nR!==R))relayout(oldG,nR,oldTiles,oldCount);else clearHistory();
+ setResolutionField();setMesh(all);bakeUV();selClear();syncState();renderParts();
  const f0=layers[0];if(f0&&f0.kind===0&&f0.tex&&(f0.name==='Fondo'||f0.name==='Background')&&!effLock(f0)){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE);fillBase(f0);gl.disable(gl.BLEND);}
  uploadNormals();refreshSnap();depthDirty=true;compose();renderLayers();docInfo();autosaveSoon();}
-let modelName=T('Roccia');function docInfo(){if(noModel){$('#docInfo').textContent=T('Nessun modello');return;}const n=scene.materials.length;$('#docInfo').textContent=modelName+(n>1?', '+n+' materiali da '+(R/G)+' px':', texture '+R+' px')+(savedAt?', copia automatica alle '+savedAt:'')+(projHandle?', file '+projHandle.name+(fileAt?' salvato alle '+fileAt:''):'');}
+let modelName=T('Roccia');function docInfo(){if(noModel){$('#docInfo').textContent=T('Nessun modello');return;}const n=scene.materials.length;$('#docInfo').textContent=modelName+(n>1?', '+n+' materiali da '+sizeRange()+' px':', texture '+R+' px')+(savedAt?', copia automatica alle '+savedAt:'')+(projHandle?', file '+projHandle.name+(fileAt?' salvato alle '+fileAt:''):'');}
 // Spada di Bruma. Sezioni poligonali chiuse, con normali smussate e UV senza sovrapposizioni.
 function makeSword(){
  const faces=[],gold='#ffbf4a',light='#ffe59b',bronze='#292038',navy='#25305c',blue='#4555ad',cyan='#27c9be';
@@ -4682,13 +4931,13 @@ const transparency=(()=>{
 let textureFilter=2;
 try{
  const saved=localStorage.getItem('pan-viewport-texture-filter');
- if(['0','1','2'].includes(saved))textureFilter=Number(saved);
+ if(['0','1','2','3'].includes(saved))textureFilter=Number(saved);
 }catch{}
 const textureFilterItems=Array.from(document.querySelectorAll('[data-texture-filter]'));
 function filterLabels(){
  const it=LANG==='it';
  $('#textureFilterMenu').textContent=it?'Filtro texture 3D':'3D texture filter';
- const names=it?['Nitido','Bilanciato','Morbido']:['Sharp','Balanced','Soft'];
+ const names=it?['Nitido','Bilanciato','Morbido','Adattivo']:['Sharp','Balanced','Soft','Adaptive'];
  textureFilterItems.forEach((b,i)=>{
   b.textContent=names[i];
   b.classList.toggle('on',i===textureFilter);
@@ -4734,6 +4983,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  const protect=!flatUV&&!tilMode()&&!!coverageTex;
  bind(12,protect?coverageTex:whiteT,q.u.uCoverage);gl.uniform1i(q.u.uGrid,protect?G:0);
  gl.uniform1i(q.u.uTextureFilter,!toTex&&!flatUV&&(protect||tilMode())&&(displayMode===1||displayMode===2||displayMode===4)?textureFilter:0);
+ if(textureFilter===3&&protect&&!toTex&&!mini?.vao)viewportJoins();
  const filtered=protect&&!toTex&&surfaceFiltering;
  if(filtered)gl.bindSampler(colourUnit,surfaceFiltering);
  try{
@@ -5376,12 +5626,11 @@ function healMatch(list,n,fbo,gray,all){
   }
  }
  rim.push(...sample([...context],64));
- const candidates=[],tile=R/G;
- const sameTile=(a,b)=>Math.floor(a/tile)===Math.floor(b/tile);
- if(!sameTile(x0,x1-1)||!sameTile(y0,y1-1))return null;
+ const candidates=[],tile=scene.materials.map((_,i)=>tileOf(i)).find(t=>x0>=t.x&&y0>=t.y&&x1<=t.x+t.r&&y1<=t.y+t.r);
+ if(!tile)return null;
  let best=null,score=Infinity;
  function compare(dx,dy,coarse=false){
-  if(!sameTile(x0,x0+dx)||!sameTile(x1-1,x1-1+dx)||!sameTile(y0,y0+dy)||!sameTile(y1-1,y1-1+dy))return;
+  if(x0+dx<tile.x||x1+dx>tile.x+tile.r||y0+dy<tile.y||y1+dy>tile.y+tile.r)return;
   if(x0-x+dx<5||y0-y+dy<5||x1-x+dx>=w-5||y1-y+dy>=h-5)return;
   const d=(dx+dy*w)*4;
   for(const k of core)if(m[k+d+3]||c[k+d+3]<16)return;
@@ -6004,12 +6253,11 @@ $('#clear').addEventListener('click',()=>{if(S||!canPaint())return;const l=layer
  pushOp(swapOp(surf,l));gl.bindFramebuffer(F,surf.fbo);const v=onMask?1:0;gl.clearColor(v,v,v,v);gl.clear(gl.COLOR_BUFFER_BIT);compose();});
 $('#model').addEventListener('change',e=>setModel(e.target.value));
 $('#res').addEventListener('change',e=>{
- const next=fitR();if(next===R)return;
- if(S||fileBusy){e.target.value=String(R/G);return;}
- setUvMode(false);
- relayout(G,next);bakeUV();selClear();uploadNormals();refreshSnap();depthDirty=true;
- compose();renderLayers();renderParts();autosaveSoon();docInfo();
- say((LANG==='it'?'Risoluzione per materiale · ':'Resolution per material · ')+(R/G)+' px');
+ const requested=+e.target.value;
+ if(!requested||!scene.materials.length||noModel)return;
+ const plan=planAtlas(scene.materials.map(()=>requested));
+ if(!plan||S||fileBusy){setResolutionField();if(!plan)say(capacityMessage(),5000);return;}
+ if(scene.tiles||plan.side!==R)changeAtlas(plan);
 });
 $('#btnObj').addEventListener('click',()=>$('#fileObj').click());$('#btnTex').addEventListener('click',()=>$('#fileTex').click());
 /* ---------- FBX binario ---------- */
@@ -6068,9 +6316,9 @@ async function parseFBX(buf,fileName){const root=fbxNodes(buf),kid=(n,nm)=>n&&n.
  const out=new Float32Array(verts),mn=[1e30,1e30,1e30],mx=[-1e30,-1e30,-1e30];for(let i=0;i<verts.length;i+=10)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],verts[i+k]);mx[k]=Math.max(mx[k],verts[i+k]);}
  const ce=mn.map((v,i)=>(v+mx[i])/2);let rad=0;for(let i=0;i<verts.length;i+=10)rad=Math.max(rad,Math.hypot(verts[i]-ce[0],verts[i+1]-ce[1],verts[i+2]-ce[2]));const sc=1/(rad||1);
  for(let i=0;i<out.length;i+=10)for(let k=0;k<3;k++)out[i+k]=(verts[i+k]-ce[k])*sc;if(egs.length===out.length/30)out.edges=new Uint8Array(egs);return{data:out,objects:objs,materials:mats,norm:{ce,sc,mn,mx},raw:verts,uv:{names:uvNames,x:xs.map(a=>new Float32Array(a))}};}
-async function openModels(files,add,parsed){const doc=scene,rev=fileRev;if(noModel)add=false;let n=0;for(const f of files){try{const m=parsed?parsed[n]:await readModel(f);
-   if(!add&&!n){if(S||fileBusy||scene!==doc||rev!==fileRev){say(LANG==='en'?'Project changed. Open the model again.':'Progetto modificato. Riapri il modello.');return;}lookSet(null);modelName=f.name||'Modello';loadMesh(m.data,{yaw:.6,pitch:.25},1,m.objects,m.materials,m.norm,m.uv);if(scene.duo){layers[0].visible=false;partTab='uvs';compose();renderLayers();renderParts();}}else addModel(m);n++;}catch(err){say((f.name?f.name+': ':'')+(err.message||'non riesco a leggere questo file.'),7000);return;}}
- if(n)say((add?'Aggiunto alla scena: ':'Modello caricato: ')+(mesh.src.length/30|0).toLocaleString(LOC())+(mesh.src.length===30?' triangolo':' triangoli')+' in tutto, '+scene.objects.length+(scene.objects.length===1?' oggetto, ':' oggetti, ')+scene.materials.length+(scene.materials.length===1?' materiale':' materiali')+(scene.materials.length>1?' da '+(R/G)+' px':'')+(scene.duo&&!add?'. Ho riconosciuto due UV: dipingi su «'+scene.uvs[scene.duo.patch].name+'», mentre «'+scene.uvs[scene.duo.tile].name+'» è la base che si ripete: caricane la texture con Immagine fissa nella scheda UV':''),scene.duo&&!add?14000:6000);}
+async function openModels(files,add,parsed,layout=null){const doc=scene,rev=fileRev;if(noModel)add=false;let n=0;for(const f of files){try{const m=parsed?parsed[n]:await readModel(f);
+   if(!add&&!n){if(S||fileBusy||scene!==doc||rev!==fileRev){say(LANG==='en'?'Project changed. Open the model again.':'Progetto modificato. Riapri il modello.');return;}lookSet(null);modelName=f.name||'Modello';loadMesh(m.data,{yaw:.6,pitch:.25},1,m.objects,m.materials,m.norm,m.uv,files.length===1?layout:null);if(scene.duo){layers[0].visible=false;partTab='uvs';compose();renderLayers();renderParts();}}else addModel(m,!add);n++;}catch(err){say((f.name?f.name+': ':'')+(err.message||'non riesco a leggere questo file.'),7000);return;}}
+ if(n)say((add?'Aggiunto alla scena: ':'Modello caricato: ')+(mesh.src.length/30|0).toLocaleString(LOC())+(mesh.src.length===30?' triangolo':' triangoli')+' in tutto, '+scene.objects.length+(scene.objects.length===1?' oggetto, ':' oggetti, ')+scene.materials.length+(scene.materials.length===1?' materiale':' materiali')+(scene.materials.length>1?' da '+sizeRange()+' px':'')+(scene.duo&&!add?'. Ho riconosciuto due UV: dipingi su «'+scene.uvs[scene.duo.patch].name+'», mentre «'+scene.uvs[scene.duo.tile].name+'» è la base che si ripete: caricane la texture con Immagine fissa nella scheda UV':''),scene.duo&&!add?14000:6000);}
 $('#fileObj').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length&&await allowReplace(fs[0].name))openModels(fs,false);});
 $('#fileObjAdd').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)openModels(fs,true);});
 /* ---------- pennelli di Photoshop (.abr) ---------- */
@@ -6139,7 +6387,7 @@ $('#lookBtn').addEventListener('click',()=>{const old=$('#lookPop');if(old){old.
  $('#lkAccent').addEventListener('input',e=>{LOOK.accent=e.target.value;applyLook(true);});$('#lkStage').addEventListener('input',e=>{LOOK.stage=e.target.value;applyLook(true);});$('#lkTone').addEventListener('change',e=>{LOOK.tone=e.target.value;applyLook(true);});
  $('#lkReset').addEventListener('click',()=>{LOOK={...LOOK_DEF};applyLook(true);sy();});$('#lkClose').addEventListener('click',()=>box.remove());});
 $('#genL').addEventListener('change',e=>{const k=e.target.value;e.target.value='';if(k)genRun(k,false);});$('#genM').addEventListener('change',e=>{const k=e.target.value;e.target.value='';if(k)genRun(k,true);});
-async function textureTarget(f){
+async function textureTarget(f,factor=1){
  const materials=scene.materials,model=mesh,size=R,uv=scene.uvPaint;
  if(!model||S||!materials.length)return null;
  let index=0;
@@ -6150,7 +6398,7 @@ async function textureTarget(f){
    const select=elx('select'),info=elx('p','hint');
    info.style.cssText='max-height:9em;overflow:auto;overflow-wrap:anywhere';
    select.setAttribute('aria-label',LANG==='it'?'Materiale':'Material');select.id='textureMaterial';select.style.width='100%';
-   materials.forEach((m,i)=>select.add(new Option((i+1)+' · '+m.name+(m.locked?' 🔒':''),i)));
+   materials.forEach((m,i)=>select.add(new Option((i+1)+' · '+m.name+' · '+tileOf(i).r+' px'+(m.locked?' 🔒':''),i)));
    select.value=String(scene.cur||0);
    const update=()=>{info.textContent=(LANG==='it'?'Oggetti · ':'Objects · ')+[...names[+select.value]].join(', ');};
    select.onchange=update;update();
@@ -6164,6 +6412,22 @@ async function textureTarget(f){
  if(!target||target.locked){say(LANG==='it'?'Sblocca il materiale prima di importare.':'Unlock the material before importing.');return null;}
  const bmp=await createImageBitmap(f,RAWIMG);
  if(S||mesh!==model||R!==size||scene.uvPaint!==uv||scene.materials[index]!==target){bmp.close();return null;}
+ const targetSize=tileOf(index).r,source=Math.max(bmp.width,bmp.height)*factor;
+ if(source>targetSize){
+  const sizes=materialSizes(),it=LANG==='it',px=[256,512,...RES_OPT].find(v=>v>=source);
+  sizes[index]=px;
+  const layout=planAtlas(sizes);
+  const choice=await dlg(it?'Texture più grande del materiale':'Texture exceeds material resolution',api=>{
+   api.body.append(elx('p','',target.name+' · '+targetSize+' px → '+source+' px'));
+   api.body.append(elx('p','hint',layout?(it?'Puoi aumentare solo questo materiale e mantenere il dettaglio originale.':'Increase just this material to keep the original detail.'):capacityMessage()));
+   api.btn(it?'Annulla':'Cancel',null);api.btn((it?'Riduci a ':'Scale to ')+targetSize+' px','scale');
+   if(layout)api.btn((it?'Porta a ':'Use ')+px+' px','raise',true);
+  },{id:'largeTexture',w:470});
+  if(!choice||S||fileBusy||mesh!==model||R!==size||scene.materials[index]!==target){bmp.close();return null;}
+  if(choice==='raise'){
+   if(!await allowReplace(target.name+' · '+px+' px',true)||!changeAtlas(layout)){bmp.close();return null;}
+  }
+ }
  return {bmp,index};
 }
 async function importTex(f){try{const dest=await textureTarget(f);if(!dest)return;const {bmp,index}=dest;const c=document.createElement('canvas'),tl=tileOf(index);c.width=c.height=R;c.getContext('2d').drawImage(bmp,tl.x,R-tl.y-tl.r,tl.r,tl.r);bmp.close();
@@ -6313,7 +6577,7 @@ async function initialMaps(rows,overlay=false){
  }else{add();nrmPart();}
  setNormals(2);compose();renderParts();renderLayers();autosaveSoon();
 }
-async function newProject(){if(S)return;const st={files:null,sample:'sword',rows:[{}],res:+$('#res').value||2048};
+async function newProject(){if(S)return;const st={files:null,sample:'sword',rows:[{}],res:+$('#res').value||2048,custom:[],auto:true};
  const ok=await dlg('Nuovo progetto',api=>{const b=api.body,fi=elx('input');fi.type='file';fi.accept='.obj,.fbx';fi.multiple=true;fi.hidden=true;b.append(fi);
   const tr=(it,en)=>LANG==='it'?it:en;
   const row=(label,...kids)=>{const r=elx('div','frow'),c=elx('div','fcol');c.append(...kids);r.append(elx('span','flab',label),c);b.appendChild(r);return c;};
@@ -6323,17 +6587,20 @@ async function newProject(){if(S)return;const st={files:null,sample:'sword',rows
   const list=elx('div','startMaps'),notice=elx('p','hint');
   b.append(list,notice);
   let reading=false,pending=0,invalid=false;
-  const sync=()=>{create.disabled=reading||invalid||pending>0;bm.disabled=reading||pending>0;};
-  function resolution(){
-   const n=Math.max(0,...st.rows.flatMap(r=>Object.values(r).map(x=>x.size)));
-   if(n)st.res=RES_OPT.find(v=>v>=n)||RES_OPT.at(-1);
-   paint();
-  }
+  const sync=()=>{create.disabled=reading||invalid||pending>0||!st.plan;bm.disabled=reading||pending>0;};
+  const resolution=()=>{paint();sync();};
   function show(names){
    list.replaceChildren();
    names.forEach((name,i)=>{
     const card=elx('section'),files=st.rows[i],extra=elx('details');
     const title=elx('strong');title.textContent=name;card.append(title);
+    if(names.length>1){
+     const label=elx('label','matSizeRow');
+     label.append(elx('span','',tr('Risoluzione','Resolution')),sizePicker(name,st.custom[i]||0,v=>{
+      st.custom[i]=v;resolution();
+     },true));
+     card.append(label);
+    }
     extra.append(elx('summary','',tr('Mappe aggiuntive','Additional maps')));
     function field(parent,key,label){
      const r=elx('div'),input=elx('input'),pick=elx('button','btn'),clear=elx('button','ib','×');
@@ -6368,19 +6635,41 @@ async function newProject(){if(S)return;const st={files:null,sample:'sword',rows
     for(const m of models.slice(1))for(const n of m.materials)if(!names.includes(n))names.push(n);
     if(names.length>256||models.reduce((n,m)=>n+m.objects.length,0)>256)throw Error(tr('Massimo 256 materiali e 256 oggetti','Maximum 256 materials and 256 objects'));
     st.rows=names.map((_,i)=>!st.files&&!i?st.rows[0]:{});
-    st.files=files;st.models=models;nm.textContent=files.map(f=>f.name).join(', ');sm.hidden=true;
+    st.files=files;st.models=models;st.custom=[];nm.textContent=files.map(f=>f.name).join(', ');sm.hidden=true;
     show(names);paint();invalid=false;notice.textContent='';
    }catch(e){invalid=true;notice.textContent=e.message;}
    finally{reading=false;sync();}
   };
-  const seg=elx('div','dseg'),rn=elx('p','hint','Per ogni materiale. Più è alta, più dettaglio e più memoria.');const paint=()=>{let px=st.res;while(px*gridFor(st.rows.length)>Math.min(MAXR,gl.getParameter(gl.MAX_TEXTURE_SIZE))&&px>256)px/=2;rn.textContent=px+' px '+tr('per materiale','per material');seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.v===st.res?'true':'false'));};
-  RES_OPT.forEach(v=>{const x=elx('button','',v+' px');x.type='button';x.dataset.v=v;x.addEventListener('click',()=>{st.res=v;paint();});seg.appendChild(x);});paint();row('Risoluzione',seg,rn);
+  const seg=elx('div','dseg'),rn=elx('p','hint');rn.id='atlasSummary';
+  function paint(){
+   const base=st.auto?automaticSizes(st.rows,st.res):st.rows.map(()=>st.res);
+   const sizes=base.map((r,i)=>st.custom[i]||r);
+   // A texture supplied at project creation retains its own size, including
+   // in projects where one uniform resolution would overflow the atlas.
+   st.plan=planAtlas(sizes);
+   const warning=!st.plan||st.rows.some((row,i)=>sourceSize(row)>sizes[i]);
+   rn.classList.toggle('atlasWarning',warning);
+   rn.textContent=!st.plan?capacityMessage():sizeRange(sizes)+' px '+tr('per materiale','per material')+
+    (warning?tr(' · Alcune texture verranno ridotte.',' · Some textures will be downsampled.'):'');
+   list.querySelectorAll('.matSize').forEach((el,i)=>{
+    el.options[0].textContent=(st.auto?'Auto':tr('Comune','Shared'))+' · '+base[i]+' px';
+    el.value=String(st.custom[i]||0);
+   });
+   seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.v===(st.auto?0:st.res))));
+  }
+  [...RES_OPT,0].forEach(v=>{
+   const x=elx('button','',v?v+' px':'Auto');x.type='button';x.dataset.v=v;
+   x.onclick=()=>{st.auto=!v;if(v)st.res=v;st.custom=[];resolution()};seg.appendChild(x);
+  });
+  row('Risoluzione',seg,rn);
   api.btn('Annulla',null);const create=api.btn('Crea il progetto',true,true);
-  show([tr('Texture di partenza','Starting texture')]);},{w:610,id:'newProject'});
- if(!ok||!await allowReplace(T('Nuovo progetto…')))return;$('#res').value=String(st.res);
+  show([tr('Texture di partenza','Starting texture')]);resolution();},{w:610,id:'newProject'});
+ if(!ok||!st.plan||!await allowReplace(T('Nuovo progetto…')))return;
+ $('#res').value=String(st.plan.tiles?uniformSize(st.rows.length,st.res):st.plan.side/gridFor(st.rows.length));
  const prev=scene;
- if(st.files)await openModels(st.files,false,st.models);else{$('#model').value=st.sample;setModel(st.sample);}
+ if(st.files)await openModels(st.files,false,st.models,st.plan);else{$('#model').value=st.sample;setModel(st.sample);}
  if(scene===prev||st.rows.length!==scene.materials.length)return;
+ if(st.files?.length>1&&st.plan.tiles)changeAtlas(st.plan);
  if(st.rows.some(r=>Object.keys(r).length)){try{await initialMaps(st.rows);}catch(e){say(e.message,6000);return;}}
  clearHistory();projHandle=null;fileAt='';docInfo();}
 async function saveDialog(){if(S)return;const base=(projHandle?projHandle.name:projName()).replace(/\.(zip|pan)$/i,'');let name=base;
@@ -6396,8 +6685,8 @@ function askExport(kind,opt){if(S||!downloads||document.querySelector('.dlgw'))r
  dlg('Esporta le texture',api=>{const b=api.body,row=elx('div','frow'),seg=elx('div','dseg');
   [['png','PNG'],['psd','PSD a livelli']].forEach(([v,t])=>{const x=elx('button','',t);x.type='button';x.dataset.v=v;x.setAttribute('aria-pressed',v===k?'true':'false');x.addEventListener('click',()=>{k=v;seg.querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x?'true':'false'));});seg.appendChild(x);});
   row.append(elx('span','flab','Formato'),seg);b.appendChild(row);
-  if(ch.length>1){b.appendChild(elx('p','dlab','Cosa esportare: ogni voce diventa un file separato'));const box=elx('div','rlist');ch.forEach((c,i)=>{const l=elx('label','chk'),cb=elx('input');cb.type='checkbox';cb.checked=true;cb.dataset.i=i;l.append(cb,elx('span','',c.label));box.appendChild(l);});b.appendChild(box);}
-  else b.appendChild(elx('p','hint','Texture di '+modelName+', '+(R/G)+' px.'));
+  if(ch.length>1){b.appendChild(elx('p','dlab','Cosa esportare: ogni voce diventa un file separato'));const box=elx('div','rlist');ch.forEach((c,i)=>{const l=elx('label','chk'),cb=elx('input');cb.type='checkbox';cb.checked=true;cb.dataset.i=i;l.append(cb,elx('span','',c.label+' · '+tileOf(c.mi).r+' px'));box.appendChild(l);});b.appendChild(box);}
+  else b.appendChild(elx('p','hint','Texture di '+modelName+', '+tileOf(ch[0]?.mi||0).r+' px.'));
   b.appendChild(elx('p','hint',LANG==='it'?'Per un PNG trasparente spegni Fondo e lascia visibili solo i livelli da esportare. Il PSD conserva i livelli e applica le regolazioni solo all’immagine unita.':'For a transparent PNG, hide Background and leave only the layers to export visible. PSD keeps layers and applies adjustments only to the merged image.'));
   {b.appendChild(elx('p','dlab','Quali texture'));const mb=elx('div','rlist');mb.id='expMaps';[['color','Color: la pittura'],['off','Offset: grigio, a metà risoluzione'],['spec','Specular: R riflesso, G roughness, B tint'],['nrm','Normal: il rilievo dalla pittura']].forEach(([m,t])=>{const l=elx('label','chk'),cb=elx('input');cb.type='checkbox';cb.checked=!!MP[m];cb.dataset.m=m;cb.id='expM_'+m;l.append(cb,elx('span','',t));mb.appendChild(l);});b.appendChild(mb);
    b.appendChild(elx('p','hint','Offset e Specular si regolano nella vista Compose (tasto 4) e sono sempre PNG. Con più di una texture ottieni uno zip.'));}
@@ -6583,7 +6872,7 @@ function selFx(op,rad,b2){if(!P.selfx)P.selfx=prog(VS_FULL,FS_SELFX);const q=P.s
  gl.bindFramebuffer(F,scratch.fbo);bind(0,sel.tex,q.u.uL);bind(1,b2||whiteT,q.u.uB2);gl.uniform1i(q.u.uOp,op);gl.uniform2f(q.u.uDir,1,0);gl.uniform1f(q.u.uRad,rad||0);full();
  gl.bindFramebuffer(F,sel.fbo);bind(0,scratch.tex,q.u.uL);gl.uniform1i(q.u.uOp,op===0?0:3);gl.uniform2f(q.u.uDir,0,1);full();dirty=true;}
 const selBlur=r=>selFx(0,Math.max(.5,r)),selContrast=w=>selFx(1,w),selMul=t=>selFx(2,0,t);
-const selScale=()=>(R/G)/2048;
+const selScale=()=>tileOf(scene.cur||0).r/2048;
 /* dopo ogni nuova selezione: bordo morbido o netto, e sfumatura se richiesta */
 function selAfter(mode,wand){if(selHide)selHideSet(false);if(!hasSel)return;const f=+$('#selFeather').value,aa=$('#selAA').checked;
  if(mode==='new'&&f>0)selBlur(Math.max(1,f*selScale()));else if(aa&&wand)selBlur(1.2);else if(!aa&&!wand)selContrast(.02);}
@@ -7706,16 +7995,16 @@ const overview=(()=>{
    attr(0,3,40,0);attr(1,3,40,12);attr(4,2,40,32);
    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vbo);attr(2,2,52,24);
    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.ob);attr(5,2,0,0);gl.bindVertexArray(null);
-   uvSource={vao,positions,mesh,state:mkTex(256,2,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST)};
+   uvSource={vao,positions,mesh,state:mkTex(256,3,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST)};
   }
   if(uvSource.epoch!==surfaceEpoch){
-   const data=new Uint8Array(2048);
+   const data=materialState(new Uint8Array(3072));
    for(let i=0;i<256;i++){
     const obj=scene.objects[i];
     data[i*4]=obj?.visible!==false&&(!isolated||isolated===obj)?255:0;
     data[1024+i*4]=scene.materials[i]?.visible!==false?255:0;
    }
-   gl.bindTexture(T2,uvSource.state);gl.texSubImage2D(T2,0,0,0,256,2,gl.RGBA,gl.UNSIGNED_BYTE,data);uvSource.epoch=surfaceEpoch;
+   gl.bindTexture(T2,uvSource.state);gl.texSubImage2D(T2,0,0,0,256,3,gl.RGBA,gl.UNSIGNED_BYTE,data);uvSource.epoch=surfaceEpoch;
   }
   return uvSource;
  }
@@ -7795,6 +8084,14 @@ async function reimport(files){if(S||!files.length||!mesh)return;let ms=[];
  try{for(const f of files)ms.push(/\.fbx$/i.test(f.name||'')?await parseFBX(await f.arrayBuffer(),f.name):parseOBJ(await f.text(),f.name));}catch(err){say((err&&err.message)||'non riesco a leggere questo file.',7000);return;}
  const names=new Set();ms.forEach(m=>(m.materials||['Materiale']).forEach(n=>names.add(typeof n==='string'?n:n.name)));
  if(gridFor(names.size)!==G){say('Il modello nuovo ha '+names.size+' materiali invece di '+scene.materials.length+': la pittura non si può tenere. Aprilo con File → Apri un modello (OBJ o FBX)…',10000);return;}
+ if(scene.tiles){
+  const old=scene.materials.map(m=>m.name);
+  if(names.size!==old.length||old.some(name=>!names.has(name))){say(LANG==='it'?'Per mantenere le risoluzioni ripristina gli stessi materiali.':'Keep the same material names to preserve their sizes.',6000);return;}
+  // Keep the material indices stable even if the importer enumerates faces differently.
+  const first=ms[0],order=first.materials.map(name=>old.indexOf(name));
+  for(let i=9;i<first.data.length;i+=10)first.data[i]=order[first.data[i]];
+  first.materials=old;
+ }
  const K={layers,groups,active,cam:{...cam},ph:projHandle,fa:fileAt,mats:scene.materials.map(m=>({nimg:m.nimg,visible:m.visible,locked:m.locked})),uvs:scene.uvs.map(u=>({doc:u.doc||null,col:u.col})),uvPaint:scene.uvPaint,other:scene.other&&scene.other.img?{set:scene.other.set,img:scene.other.img,rep:scene.other.rep}:null};
  keepPaint=true;try{const m=ms[0];modelName=files[0].name||modelName;loadMesh(m.data,{},1,m.objects,m.materials,m.norm,m.uv);for(let i=1;i<ms.length;i++)addModel(ms[i]);}finally{keepPaint=false;}
  const docs=K.uvs.map((u,i)=>i===K.uvPaint?{layers:K.layers,groups:K.groups,active:K.active}:u.doc),p=scene.uvPaint;
@@ -7839,10 +8136,10 @@ async function reimport(files){if(S||!files.length||!mesh)return;let ms=[];
 })();
 /* ===== v61: progetto in formato .pan (contenitore proprio, non uno ZIP) ===== */
 var shellOpen=false;
-const PAN_MAGIC=[0x50,0x41,0x4e,0x50,0x52,0x4a,0x1a,0x0a],PAN_FMT=1;
+const PAN_MAGIC=[0x50,0x41,0x4e,0x50,0x52,0x4a,0x1a,0x0a],PAN_FMT=2;
 function panKey(seed){const k=new Uint32Array(4096);let x=((seed^0x9e3779b9)>>>0)||1;for(let i=0;i<4096;i++){x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;k[i]=x;}return k;}
 function panMix(u8,off,seed){const k=panKey(seed),n=(u8.length-off)>>>2,w=new Uint32Array(u8.buffer,u8.byteOffset+off,n);for(let i=0;i<n;i++)w[i]^=k[i&4095];const kb=new Uint8Array(k.buffer);for(let i=off+n*4,j=(n&4095)*4;i<u8.length;i++,j++)u8[i]^=kb[j];}
-async function panWrap(blob){const z=new Uint8Array(await blob.arrayBuffer()),out=new Uint8Array(16+z.length),seed=(crypto.getRandomValues(new Uint32Array(1))[0]>>>0)||1;out.set(PAN_MAGIC,0);out[8]=PAN_FMT;new DataView(out.buffer).setUint32(12,seed,true);out.set(z,16);panMix(out,16,seed);return new Blob([out],{type:'application/x-pan-project'});}
+async function panWrap(blob){const z=new Uint8Array(await blob.arrayBuffer()),out=new Uint8Array(16+z.length),seed=(crypto.getRandomValues(new Uint32Array(1))[0]>>>0)||1;out.set(PAN_MAGIC,0);out[8]=blob.type==='application/x-pan-atlas'?PAN_FMT:1;new DataView(out.buffer).setUint32(12,seed,true);out.set(z,16);panMix(out,16,seed);return new Blob([out],{type:'application/x-pan-project'});}
 function panUnwrap(ab){const u=new Uint8Array(ab);if(u.length<16)return ab;for(let i=0;i<8;i++)if(u[i]!==PAN_MAGIC[i])return ab;if(u[8]>PAN_FMT){const e=new Error('versione');e.newer=true;throw e;}const seed=new DataView(ab).getUint32(12,true),out=new Uint8Array(ab.slice(16));panMix(out,0,seed);return out.buffer;}
 const isPan=n=>/\.pan$/i.test(n||'');
 const OLDZIP=' È nel vecchio formato .zip: al prossimo salvataggio scegli dove creare il file .pan.';
@@ -8021,7 +8318,7 @@ function setEmpty(v){v=!!v;if(noModel===v)return;noModel=v;document.body.classLi
  const row=elx('div','eb'),mk=(t,fn,pr)=>{const b=elx('button','btn'+(pr?' primary':''),t);b.type='button';b.addEventListener('click',fn);row.appendChild(b);};
  mk('Nuovo progetto…',()=>newProject(),true);mk('Apri un progetto…',()=>$('#fileProj').click());mk('Apri un modello…',()=>$('#fileObj').click());box.appendChild(row);
  box.appendChild(elx('p','es2','Oppure trascina qui un file OBJ, FBX o un progetto.'));document.body.appendChild(box);
- const NEED='#saveBtn,#saveAsBtn,#fileTex,#fileOff,#fileSpec,#fileNrm,#nrmDel,#export,#fillBtn,#clear,#miReimp,#viewReset';
+ const NEED='#materialSizes,#saveBtn,#saveAsBtn,#fileTex,#fileOff,#fileSpec,#fileNrm,#nrmDel,#export,#fillBtn,#clear,#miReimp,#viewReset';
  document.addEventListener('click',e=>{if(!noModel)return;const t=e.target&&e.target.closest&&e.target.closest(NEED);if(!t)return;e.preventDefault();e.stopImmediatePropagation();closeMenus();say('Prima serve un modello: crea un progetto o aprine uno.');},true);
  const give=(sel,files)=>{const inp=$(sel),dt=new DataTransfer();files.forEach(f=>dt.items.add(f));inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));};
  window.addEventListener('dragover',e=>{if(e.target&&e.target.closest&&e.target.closest('#refBox'))return;e.preventDefault();});
@@ -9868,7 +10165,7 @@ function ptMove(pa,d,A){const{sub,add,mul,dot,cross}=p3;
   pa.p=add(pa.p,mul(sub([(V2[0][0]+V2[1][0]+V2[2][0])/3,(V2[0][1]+V2[1][1]+V2[2][1])/3,(V2[0][2]+V2[1][2]+V2[2][2])/3],pa.p),1e-4));}
  return true;}
 /* quanto è grande, sul modello, un pixel della texture in questo triangolo: una scia più sottile di così verrebbe a puntini */
-function ptTexel(t){if(PT.tx&&PT.tx.t===t)return PT.tx.v;const s=mesh.src,o=t*30,V=ptTri(t),a3=p3.len(p3.cross(p3.sub(V[1],V[0]),p3.sub(V[2],V[0]))),au=Math.abs((s[o+16]-s[o+6])*(s[o+27]-s[o+7])-(s[o+26]-s[o+6])*(s[o+17]-s[o+7])),v=au>1e-14?Math.sqrt(a3/au)/(R/G):0;PT.tx={t,v};return v;}
+function ptTexel(t){if(PT.tx&&PT.tx.t===t)return PT.tx.v;const s=mesh.src,o=t*30,V=ptTri(t),a3=p3.len(p3.cross(p3.sub(V[1],V[0]),p3.sub(V[2],V[0]))),au=Math.abs((s[o+16]-s[o+6])*(s[o+27]-s[o+7])-(s[o+26]-s[o+6])*(s[o+17]-s[o+7])),v=au>1e-14?Math.sqrt(a3/au)/tileOf(s[o+9]|0).r:0;PT.tx={t,v};return v;}
 function ptDab(pa,k){const V=ptTri(pa.t),n=ptNrm(V);if(!n)return;const N=p3.mul(n,pa.f),fr=clamp(pa.trav/pa.L,0,1),grow=Math.min(1,.45+.55*pa.trav/(pa.w*1.5));let sz=pa.w*grow*(1-.7*fr*fr)*(k||1),thin=1;
  {const mnW=ptTexel(pa.t)*2.4;if(mnW>0&&sz<mnW){thin=Math.max(sz/mnW,.25);sz=mnW;}}
  let T=p3.len(pa.v)>1e-9?pa.v:pa.h;T=p3.norm(p3.sub(T,p3.mul(N,p3.dot(T,N))))||p3.norm(p3.cross(N,Math.abs(N[1])<.9?[0,1,0]:[1,0,0]));
@@ -9941,7 +10238,7 @@ function particleForce(pa,force,N,strength){
 // Il campione resta immutato mentre si dipinge. Una sola lettura GPU
 // per l’intero atlante e al massimo 16 MiB, condivisi tra i materiali.
 function readParticleRelief(){
- const side=Math.min(512,R/G,Math.floor(2048/G)),pitch=side*G;
+ const side=Math.min(512,...materialSizes(),Math.floor(2048/G)),pitch=side*G;
  const tex=mkTex(pitch,pitch,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
  let fb;
  try{
@@ -9949,7 +10246,10 @@ function readParticleRelief(){
   if(gl.checkFramebufferStatus(F)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer');
   gl.disable(gl.SCISSOR_TEST);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,NB.fbo);
-  gl.blitFramebuffer(0,0,R,R,0,0,pitch,pitch,gl.COLOR_BUFFER_BIT,gl.LINEAR);
+  scene.materials.forEach((_,i)=>{
+   const {x,y,r}=tileOf(i),u=(i%G)*side,v=Math.floor(i/G)*side;
+   gl.blitFramebuffer(x,y,x+r,y+r,u,v,u+side,v+side,gl.COLOR_BUFFER_BIT,gl.LINEAR);
+  });
   gl.bindFramebuffer(F,fb);
   const data=new Uint8Array(4*pitch*pitch);
   gl.readPixels(0,0,pitch,pitch,gl.RGBA,gl.UNSIGNED_BYTE,data);
@@ -10405,9 +10705,9 @@ const FS_CML=HEAD+'uniform sampler2D uC,uP;uniform int uN;uniform float uMu,uR;u
 void main(){ivec2 sz=textureSize(uC,0),ps=textureSize(uP,0),b=ivec2(floor(gl_FragCoord.xy)*vec2(sz)/uR);vec2 a=vec2(0.);
  for(int j=0;j<uN;j++)for(int i=0;i<uN;i++){ivec2 ip=min(b+ivec2(i,j),sz-1);vec4 c=texelFetch(uC,ip,0);float L=cmL(clamp(c.rgb+uBase*(1.-c.a)*uMu,0.,1.)),w=ps.x>1?step(.25,texelFetch(uP,min(ip*ps/sz,ps-1),0).a):1.;a+=vec2(L*w,w);}
  o=vec4(a/float(uN*uN),0.,1.);}`;
-const FS_CMB=HEAD+`uniform sampler2D uT;uniform vec2 uD;uniform float uS;out vec4 o;
+const FS_CMB=HEAD+`uniform sampler2D uT;uniform vec4 uBounds;uniform vec2 uD;uniform float uS;out vec4 o;
 void main(){vec2 sz=vec2(textureSize(uT,0)),uv=gl_FragCoord.xy/sz;int n=int(min(ceil(uS*2.7),72.));vec2 a=vec2(0.);float ws=0.;
- for(int i=-n;i<=n;i++){float w=exp(-float(i*i)/(2.*uS*uS));a+=texture(uT,uv+uD*float(i)/sz).rg*w;ws+=w;}o=vec4(a/ws,0.,1.);}`;
+ for(int i=-n;i<=n;i++){float w=exp(-float(i*i)/(2.*uS*uS));a+=texture(uT,clamp(uv+uD*float(i)/sz,uBounds.xy,uBounds.zw)).rg*w;ws+=w;}o=vec4(a/ws,0.,1.);}`;
 /* le texture da esportare: Offset (uKind 0, media di uN×uN pixel) e Specular (uKind 1) */
 const FS_CMX=HEAD+'uniform sampler2D uC,uBl,uAx;uniform int uKind,uN;uniform float uMu,uK;uniform vec3 uBase,uCmR,uCmG,uCmB;uniform vec4 uAxOn;out vec4 o;'+CM_FN+`
 void main(){ivec2 sz=textureSize(uC,0),b=ivec2(gl_FragCoord.xy)*uN;vec4 acc=vec4(0.);
@@ -10416,15 +10716,31 @@ void main(){ivec2 sz=textureSize(uC,0),b=ivec2(gl_FragCoord.xy)*uN;vec4 acc=vec4
  acc/=float(uN*uN);int kk=uKind>=6?uKind-4:uKind;o=kk==0?vec4(acc.xxx,1.):kk==1?vec4(acc.yzw,1.):vec4(vec3(kk==2?acc.x:kk==3?acc.y:kk==4?acc.z:acc.w),uKind>=6?1.:0.);}`;
 
 /* la luminosità sfocata: serve all'Offset. Si rifà quando cambia la pittura o il raggio. */
+// Keep the low-resolution blur buffer aligned with every material boundary.
+function cmSide(){return scene.tiles?R/2**Math.ceil(Math.log2(R/256)):Math.min(256,R);}
 function cmBlur(wT){if(!mesh||noModel||!comp[cIdx])return false;if(!CM.P)CM.P={l:prog(VS_FULL,FS_CML),b:prog(VS_FULL,FS_CMB),x:prog(VS_FULL,FS_CMX)};
- const r=Math.min(256,R);if(!CM.a||CM.r!==r){if(CM.a){gl.deleteTexture(CM.a);gl.deleteTexture(CM.b);gl.deleteFramebuffer(CM.fa);gl.deleteFramebuffer(CM.fb);}
+ const r=cmSide();if(!CM.a||CM.r!==r){if(CM.a){gl.deleteTexture(CM.a);gl.deleteTexture(CM.b);gl.deleteFramebuffer(CM.fa);gl.deleteFramebuffer(CM.fb);}
   CM.a=mkTex(r,r,gl.RG16F,gl.RG,gl.HALF_FLOAT,gl.LINEAR);CM.b=mkTex(r,r,gl.RG16F,gl.RG,gl.HALF_FLOAT,gl.LINEAR);CM.fa=mkFbo([CM.a]);CM.fb=mkFbo([CM.b]);CM.r=r;}
  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,r,r);
  let q=CM.P.l;gl.useProgram(q.p);gl.bindFramebuffer(F,CM.fa);bind(0,comp[cIdx],q.u.uC);bind(1,wT||posT[bIdx]||whiteT,q.u.uP);gl.uniform1i(q.u.uN,Math.max(1,Math.ceil(R/r)));gl.uniform1f(q.u.uR,r);gl.uniform1f(q.u.uMu,1);gl.uniform3fv(q.u.uBase,BASE_COL);full();
- const sg=Math.max(.35,CM.par.or/100*r/Math.max(1,G));q=CM.P.b;gl.useProgram(q.p);gl.uniform1f(q.u.uS,sg);
- gl.bindFramebuffer(F,CM.fb);bind(0,CM.a,q.u.uT);gl.uniform2f(q.u.uD,1,0);full();gl.bindFramebuffer(F,CM.fa);bind(0,CM.b,q.u.uT);gl.uniform2f(q.u.uD,0,1);full();
+ q=CM.P.b;gl.useProgram(q.p);
+ function blurPass(out,src,dx,dy){
+  gl.bindFramebuffer(F,out);bind(0,src,q.u.uT);gl.uniform2f(q.u.uD,dx,dy);
+  if(!scene.tiles){
+   gl.uniform1f(q.u.uS,Math.max(.35,CM.par.or/100*r/G));gl.uniform4f(q.u.uBounds,0,0,1,1);full();return;
+  }
+  // Each material has its own UV radius. Keep both passes inside its square.
+  for(const t of scene.tiles){
+   const x=t.x*r/R,y=t.y*r/R,w=t.r*r/R;
+   gl.viewport(x,y,w,w);
+   gl.uniform4f(q.u.uBounds,(x+.5)/r,(y+.5)/r,(x+w-.5)/r,(y+w-.5)/r);
+   gl.uniform1f(q.u.uS,Math.max(.35,CM.par.or/100*w));full();
+  }
+  gl.viewport(0,0,r,r);
+ }
+ blurPass(CM.fb,CM.a,1,0);blurPass(CM.fa,CM.b,0,1);
  gl.bindFramebuffer(F,null);CM.stale=false;CM.t=performance.now();CM.n=(CM.n||0)+1;return true;}
-function cmTick(){const now=performance.now();if(CM.stale||!CM.a||CM.r!==Math.min(256,R)){if(!(S&&CM.a&&now-CM.t<110)){cmBlur();ax.stale=true;}}if(ax.stale&&!(S&&now-ax.t<110))composeAx();}
+function cmTick(){const now=performance.now();if(CM.stale||!CM.a||CM.r!==cmSide()){if(!(S&&CM.a&&now-CM.t<110)){cmBlur();ax.stale=true;}}if(ax.stale&&!(S&&now-ax.t<110))composeAx();}
 function cmShowN(){return{all:1,off:2,r:3,g:4,b:5,rgb:6}[CM.show]||1;}
 /* una texture da esportare, come pixel (dal basso in alto, RGBA) */
 function cmMapPx(kind,t,own){cmBlur(own===false?whiteT:null);composeAx();const n=kind==='off'?2:1,w=Math.max(1,Math.floor(R/n)),tex=mkTex(w,w,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),fb=mkFbo([tex]),q=CM.P.x,any=ax.tex&&ax.on.some(v=>v);
@@ -10496,7 +10812,7 @@ function composeAx(only){const stack=mapPreview?.ax?layers.concat(mapPreview):la
  gl.bindTexture(T2,ax.tex);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,S?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR);
  ax.n++;}
 /* una Offset o una Specular già pronta entra come livelli: la Offset in un livello Offset, la Specular in tre (R, G, B) */
-async function importAx(f,spec){if(S||!mesh||noModel)return;try{const dest=await textureTarget(f);if(!dest)return;const {bmp,index}=dest,c=document.createElement('canvas'),tl=tileOf(index),g=c.getContext('2d',{willReadFrequently:true});c.width=c.height=R;g.drawImage(bmp,tl.x,R-tl.y-tl.r,tl.r,tl.r);bmp.close();
+async function importAx(f,spec){if(S||!mesh||noModel)return;try{const dest=await textureTarget(f,spec?1:2);if(!dest)return;const {bmp,index}=dest,c=document.createElement('canvas'),tl=tileOf(index),g=c.getContext('2d',{willReadFrequently:true});c.width=c.height=R;g.drawImage(bmp,tl.x,R-tl.y-tl.r,tl.r,tl.r);bmp.close();
   const src=g.getImageData(0,0,R,R),nm=(f.name||'Texture').replace(/\.[^.]+$/,'').slice(0,28),c2=document.createElement('canvas'),g2=c2.getContext('2d');c2.width=c2.height=R;
   const mk=(ch,kind)=>{const im=g2.createImageData(R,R),d=im.data,s=src.data;for(let i=0;i<d.length;i+=4){if(s[i+3]<8)continue;const v=s[i+ch];d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}g2.putImageData(im,0,0);const l=newLayer(AXN[kind]+' · '+nm);l.nrm=true;l.ax=kind;
    gl.bindTexture(T2,l.tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texSubImage2D(T2,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c2);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);layers.push(l);};
@@ -10914,7 +11230,7 @@ Object.defineProperty(window.__perf||(window.__perf={}),'nbAx',{configurable:tru
 
 /* ---------- v83. Rifinitura: ordine nei pannelli, meno testo sempre visibile, stessi comandi di prima ---------- */
 /* barra in alto: il nome del modello in evidenza, i dettagli più tenui (il testo resta identico) */
-{const di0=docInfo;docInfo=function(){di0();fileIndicator();try{if(noModel)return;const el=$('#docInfo'),full=el.textContent;const n=scene.materials.length,a=modelName,b=(n>1?', '+n+' materiali da '+(R/G)+' px':', texture '+R+' px'),c=(savedAt?', copia automatica alle '+savedAt:'')+(projHandle?', file '+projHandle.name+(fileAt?' salvato alle '+fileAt:''):'');
+{const di0=docInfo;docInfo=function(){di0();fileIndicator();try{if(noModel)return;const el=$('#docInfo'),full=el.textContent;const n=scene.materials.length,a=modelName,b=(n>1?', '+n+' materiali da '+sizeRange()+' px':', texture '+R+' px'),c=(savedAt?', copia automatica alle '+savedAt:'')+(projHandle?', file '+projHandle.name+(fileAt?' salvato alle '+fileAt:''):'');
  if(T(a+b+c)!==full&&a+b+c!==full)return;el.textContent='';const sp=(k,t)=>{if(!t)return;const s=elx('span',k);s.textContent=t;el.appendChild(s);};sp('dn',a);sp('dd',b);sp('ds',c);fileIndicator();}catch(err){}};try{docInfo();}catch(err){}}
 /* livelli: la nota della maschera resta sotto la lista; regolazioni e curvatura si aprono in un pannello Proprietà accanto ai livelli (come in Photoshop) */
 (()=>{const lf=$('.lfoot'),sec=lf&&lf.parentNode;if(!sec)return;const box=elx('div','lprp');box.id='layerProps';const mh=$('#mHint');if(mh)box.appendChild(mh);sec.insertBefore(box,lf.nextSibling);
@@ -11063,10 +11379,10 @@ const GUIDE=[
    '! Every page of this guide ends with a **Show me where** button: it closes the guide for a moment and points at the command on screen.']}},
  {id:'open',t:{it:'Aprire un modello, creare un progetto',en:'Opening a model, creating a project'},k:'nuovo progetto obj fbx risoluzione texture finestra iniziale recenti reimporta new project resolution start window recent reimport',show:{menu:'#miNew'},
   b:{it:['All’avvio la **finestra iniziale** mostra i progetti recenti e il pulsante per crearne uno nuovo. La ritrovi in File → Finestra iniziale. **File → Apri un progetto** apre direttamente il selettore dei file.',
-   '- **Nuovo progetto** chiede il file del modello (OBJ o FBX) e, se vuoi, una texture già pronta: la sua misura decide la risoluzione di lavoro.','- **Apri un modello** carica solo il modello, alla risoluzione scelta in File → Risoluzione per materiale (1024, 2048 o 4096 px). Il cambio di risoluzione conserva i livelli e le maschere, ma azzera selezione, mappe calcolate e cronologia. Salva prima di ridurre i dettagli.','- **Aggiungi un modello alla scena** affianca un altro file a quello aperto.','- **Reimporta il modello** sostituisce la geometria tenendo la pittura: utile se hai corretto il modello in Blender. Dove le UV sono cambiate, il colore segue le UV nuove.',
+   '- **Nuovo progetto** legge il modello (OBJ o FBX) e propone una risoluzione per ogni materiale in base alle mappe caricate. Puoi cambiarla anche da **File → Risoluzione per materiale → Personalizza per materiale…**. I materiali condividono uno spazio massimo di 4096 × 4096 px. Per recuperare i dettagli di una texture già ridotta, reimporta la sorgente originale.','- **Apri un modello** carica solo il modello, alla risoluzione scelta in File → Risoluzione per materiale (1024, 2048 o 4096 px). Il cambio di risoluzione conserva i livelli e le maschere, ma azzera selezione, mappe calcolate e cronologia. Salva prima di ridurre i dettagli.','- **Aggiungi un modello alla scena** affianca un altro file a quello aperto.','- **Reimporta il modello** sostituisce la geometria tenendo la pittura: utile se hai corretto il modello in Blender. Dove le UV sono cambiate, il colore segue le UV nuove.',
    'Il modello deve avere le UV: senza, non c’è dove dipingere. Ogni materiale del file diventa una texture a sé.'],
   en:['On launch the **start window** shows recent projects and the button to create a new one. Find it in File → Start window. **File → Open a project** opens the file picker directly.',
-   '- **New project** asks for the model file (OBJ or FBX) and, optionally, a ready texture: its size sets the working resolution.','- **Open a model** loads just the model, at the resolution chosen in File → Resolution per material (1024, 2048 or 4096 px). Resizing preserves layers and masks but clears the selection, baked maps and history. Save before reducing detail.','- **Add a model to the scene** places another file next to the open one.','- **Reimport the model** replaces the geometry and keeps the painting: handy after fixing the model in Blender. Where UVs changed, colour follows the new UVs.',
+   '- **New project** reads the model (OBJ or FBX) and suggests a resolution for each material based on its maps. You can also change it in **File → Resolution per material → Customize per material…**. Materials share up to 4096 × 4096 px. Import the original texture to recover detail lost during an earlier resize.','- **Open a model** loads just the model, at the resolution chosen in File → Resolution per material (1024, 2048 or 4096 px). Resizing preserves layers and masks but clears the selection, baked maps and history. Save before reducing detail.','- **Add a model to the scene** places another file next to the open one.','- **Reimport the model** replaces the geometry and keeps the painting: handy after fixing the model in Blender. Where UVs changed, colour follows the new UVs.',
    'The model needs UVs: without them there is nowhere to paint. Each material in the file becomes its own texture.']}},
  {id:'save',t:{it:'Salvare il lavoro',en:'Saving your work'},k:'salva pan copia automatica autosave salvataggio automatico file save',show:{menu:'[data-click="#saveBtn"]'},
   b:{it:['Un progetto di PAN è un file **.pan**: contiene modello, livelli, maschere, pennelli usati e le impostazioni di luce e materiale di quel progetto.',
@@ -11096,11 +11412,11 @@ const GUIDE=[
    'There is a small tolerance zone around the model: if a stroke slips slightly off the edge, the view does not rotate.']}},
  {id:'views',t:{it:'Le viste del modello',en:'Model views'},k:'filtro texture 3d antialiasing bilanciato morbido nitido texture filter balanced soft sharp illuminato colore normali compose uv wireframe reticolo prospettica ortogonale occlusione curvatura lit unlit orthographic',show:{sel:'.vseg, #viewSel'},
   b:{it:['In alto a destra scegli cosa mostra il modello:','- **Illuminato** ({k:v1}): il colore con una luce semplice.','- **Colore** ({k:v2}): solo il colore dipinto, senza luce. È quello che finisce nella texture.','- **Normali** ({k:v3}): il rilievo ricavato dalla pittura, vedi [[normal]].','- **Compose** ({k:v4}): il modello con il materiale del gioco, vedi [[compose]].',
-   'Con **Vista → Filtro texture 3D** scegli come vedere i tratti da vicino. **Morbido** è il filtro predefinito e sfuma i contorni. **Bilanciato** attenua i gradini in modo più leggero e **Nitido** mantiene la resa originale. Il filtro riguarda la visualizzazione del colore sul modello. Vista UV, contagocce, mappe isolate e file esportati restano invariati.',
+   'Con **Vista → Filtro texture 3D** scegli come vedere i tratti da vicino. **Morbido** è il filtro predefinito e sfuma i contorni. **Bilanciato** attenua i gradini in modo più leggero e **Nitido** mantiene la resa originale. **Adattivo** conserva i dettagli a contrasto e attenua le giunzioni UV tra superfici simili. Il filtro riguarda la visualizzazione del colore sul modello. Vista UV, contagocce, mappe isolate e file esportati restano invariati.',
    'Altre viste dal menu Vista: occlusione ambientale ({k:v5}) e curvatura ({k:v6}), utili dopo [[generate]].',
    '- {k:wire} mostra il reticolo del modello.','- {k:uv} apre la vista UV piatta: si può dipingere anche lì.','- {k:persp} passa da prospettica a ortogonale.'],
   en:['At the top right you choose what the model shows:','- **Lit** ({k:v1}): colour with a simple light.','- **Colour** ({k:v2}): just the painted colour, no light. This is what ends up in the texture.','- **Normals** ({k:v3}): the relief derived from the painting, see [[normal]].','- **Compose** ({k:v4}): the model with the game material, see [[compose]].',
-   'Use **View → 3D texture filter** to see strokes up close. **Soft** is the default and smooths the edges. **Balanced** reduces stair steps more gently and **Sharp** keeps the original look. The filter only changes the colour displayed on the model. The UV view, eyedropper, isolated maps and exported files stay unchanged.',
+   'Use **View → 3D texture filter** to see strokes up close. **Soft** is the default and smooths the edges. **Balanced** reduces stair steps more gently and **Sharp** keeps the original look. **Adaptive** preserves high-contrast detail and softens UV seams between similar surfaces. The filter only changes the colour displayed on the model. The UV view, eyedropper, isolated maps and exported files stay unchanged.',
    'More views in the View menu: ambient occlusion ({k:v5}) and curvature ({k:v6}), useful after [[generate]].',
    '- {k:wire} shows the model wireframe.','- {k:uv} opens the flat UV view: you can paint there too.','- {k:persp} switches between perspective and orthographic.']}}]},
 {id:'painting',t:{it:'Dipingere',en:'Painting'},topics:[
@@ -11751,7 +12067,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Morbido è il filtro predefinito per le texture 3D. In Vista puoi scegliere anche Nitido o Bilanciato. I file esportati restano invariati. Corretti i puntini scuri durante le pennellate bianche.','Soft is the default 3D texture filter. You can also choose Sharp or Balanced in View. Exported files stay unchanged. Fixed dark specks while painting white strokes.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Ora puoi scegliere la risoluzione di ogni materiale in Nuovo progetto o dal menu File. I progetti a risoluzione mista richiedono la v144. In Vista → Filtro texture 3D trovi Adattivo per preservare i dettagli e attenuare le giunzioni UV. Morbido resta predefinito.','Choose each material’s resolution in New project or the File menu. Mixed-resolution projects require v144. View → 3D texture filter adds Adaptive to retain detail and soften UV seams. Soft remains the default.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -13563,7 +13879,7 @@ window.__save={get st(){return FPST;},fp:sf=>surfFp(sf)};
 async function saveProject(bg,pause){const sc0=scene,L0=layers,R0=R,mesh0=mesh,same=()=>scene===sc0&&layers===L0&&R===R0&&mesh===mesh0;const rev0=fileRev,recording=lapse.enabled,film=await lapse.snapshot();
  const checkSnapshot=()=>{if(!same()||S||fileRev!==rev0||pause?.())throw Object.assign(new Error('Il progetto è cambiato durante il salvataggio. Riprova.'),{changed:true})};
  checkSnapshot();
- const meta={film:{enabled:recording,count:film.length},app:'laboratorio-pennello',variants:scene.variants,variant:scene.variant,bridge:scene.bridge,blenderLink:scene.blenderLink,batch:scene.batchState,v:1,R,res:+$('#res').value,uv:{names:scene.uvs.map(u=>u.name),cols:scene.uvs.map(u=>u.col),order:scene.uvOrder,paint:scene.uvPaint,other:scene.other&&!scene.other.snap?{set:scene.other.set,rep:scene.other.rep}:null},model:{name:modelName,shade:baseShade,stride:10,G,norm:scene.norm,objects:scene.objects,materials:scene.materials.map(m=>({name:m.name,visible:m.visible,locked:m.locked}))},groups:groups.filter(g=>layers.some(l=>l.gid===g.id)),cam:{...(cam3d||cam)},active,color:{...hsv},color2:{...hsv2},opt:{...OPT},look:lookGet(),
+ const meta={film:{enabled:recording,count:film.length},app:scene.tiles?'laboratorio-pennello-atlas':'laboratorio-pennello',variants:scene.variants,variant:scene.variant,bridge:scene.bridge,blenderLink:scene.blenderLink,batch:scene.batchState,v:1,R,res:+$('#res').value,uv:{names:scene.uvs.map(u=>u.name),cols:scene.uvs.map(u=>u.col),order:scene.uvOrder,paint:scene.uvPaint,other:scene.other&&!scene.other.snap?{set:scene.other.set,rep:scene.other.rep}:null},model:{name:modelName,shade:baseShade,stride:10,G,tiles:scene.tiles||undefined,norm:scene.norm,objects:scene.objects,materials:scene.materials.map(m=>({name:m.name,visible:m.visible,locked:m.locked}))},groups:groups.filter(g=>layers.some(l=>l.gid===g.id)),cam:{...(cam3d||cam)},active,color:{...hsv},color2:{...hsv2},opt:{...OPT},look:lookGet(),
   layers:serL(layers),docs:scene.uvs.map(u=>u.doc?{layers:serL(u.doc.layers),groups:u.doc.groups,active:u.doc.active}:null),brushes:brushes.map(b=>({...b}))};
  const files=[['progetto.json',new TextEncoder().encode(JSON.stringify(meta))],['modello.bin',null,await encCached(mesh.src,new Uint8Array(mesh.src.buffer,mesh.src.byteOffset,mesh.src.byteLength))]],surf=[];checkSnapshot();if(sc0.edges&&sc0.edges.length===mesh0.src.length/30)files.push(['bordi.bin',sc0.edges]);
  layers.forEach((l,i)=>{if(l.tex)surf.push(['livello'+i+'.rgba',l]);if(l.mask)surf.push(['maschera'+i+'.rgba',l.mask]);if(l.proc)surf.push(['proc'+i+'.rgba',l.proc]);});
@@ -13574,11 +13890,14 @@ async function saveProject(bg,pause){const sc0=scene,L0=layers,R0=R,mesh0=mesh,s
  else{const px=surf.map(([name,sf])=>[name,sf,readSurf(sf)]);for(const[name,sf,d]of px)files.push([name,null,await encCached(sf,d)]);}
  checkSnapshot();
  sc0.uvs.forEach((u,i)=>files.push(['uv'+i+'.bin',new Uint8Array(u.d.buffer.slice(u.d.byteOffset,u.d.byteOffset+u.d.byteLength))]));if(sc0.other&&sc0.other.img)files.push(['uvimg.png',new Uint8Array(await(await new Promise(ok=>sc0.other.img.toBlob(ok,'image/png'))).arrayBuffer())]);
- for(let i=0;i<sc0.materials.length;i++){const c=sc0.materials[i].nimg;if(c)files.push(['normale'+i+'.png',new Uint8Array(await(await new Promise(ok=>c.toBlob(ok,'image/png'))).arrayBuffer())]);}await lapse.write(files,film);checkSnapshot();return zipWrite(files);}
+ for(let i=0;i<sc0.materials.length;i++){const c=sc0.materials[i].nimg;if(c)files.push(['normale'+i+'.png',new Uint8Array(await(await new Promise(ok=>c.toBlob(ok,'image/png'))).arrayBuffer())]);}await lapse.write(files,film);checkSnapshot();
+ const zip=await zipWrite(files);
+ return meta.model.tiles?zip.slice(0,zip.size,'application/x-pan-atlas'):zip;}
 // Controllo prima di liberare le texture del documento aperto.
 function checkProject(meta,z){
  const bad=()=>{throw Error('Progetto incompleto')};
  if(!meta?.model||!Number.isInteger(meta.R)||meta.R<=0||meta.R>gl.getParameter(gl.MAX_TEXTURE_SIZE))bad();
+ validateAtlas(meta);
  const stride=meta.model.stride===10?10:8,bytes=z['modello.bin'].length;
  if(!bytes||bytes%(stride*12))bad();
  const check=(layers,prefix)=>{
@@ -13606,12 +13925,12 @@ async function loadProject(blob){
  const previous=scene,rev=fileRev;
  function checkOpen(){if(S||fileBusy||scene!==previous||fileRev!==rev)throw Object.assign(new Error(LANG==='en'?'Project changed. Try opening again.':'Il progetto è cambiato. Riprova ad aprire il file.'),{changed:true});}
  checkOpen();const z=await zipRead(panUnwrap(await blob.arrayBuffer()));if(!z['progetto.json']||!z['modello.bin'])throw new Error('formato');const meta=JSON.parse(new TextDecoder().decode(z['progetto.json']));
- if(meta.app!=='laboratorio-pennello')throw new Error('formato');
+ if(meta.app!==(meta.model?.tiles?'laboratorio-pennello-atlas':'laboratorio-pennello'))throw new Error('formato');
  checkProject(meta,z);
  const images=new Map();
  for(const key of Object.keys(z))if(key==='uvimg.png'||/^normale[0-9]+[.]png$/.test(key))images.set(key,await projectImage(z[key]));
  const mb=z['modello.bin'];let src=new Float32Array(mb.buffer.slice(mb.byteOffset,mb.byteOffset+mb.byteLength));if(meta.model.stride!==10)src=ids(src);
- checkOpen();leaveUv();allocTex(meta.R);$('#res').value=meta.res||meta.R;modelName=meta.model.name;setScene(meta.model.objects||[modelName],meta.model.materials,meta.model.G||1,meta.model.norm);scene.variants=meta.variants||[];scene.variant=meta.variant||'';if(meta.bridge&&Array.isArray(meta.bridge.slots))scene.bridge=meta.bridge;if(typeof meta.blenderLink==="string"&&/^[a-f0-9]{32}$/.test(meta.blenderLink))scene.blenderLink=meta.blenderLink;if(meta.batch&&scene.blenderLink)scene.batchState=meta.batch;scene.uvs=mkUvs(src);
+ checkOpen();leaveUv();allocTex(meta.R);$('#res').value=meta.res||meta.R;modelName=meta.model.name;setScene(meta.model.objects||[modelName],meta.model.materials,meta.model.G||1,meta.model.norm,meta.model.tiles);setResolutionField();scene.variants=meta.variants||[];scene.variant=meta.variant||'';if(meta.bridge&&Array.isArray(meta.bridge.slots))scene.bridge=meta.bridge;if(typeof meta.blenderLink==="string"&&/^[a-f0-9]{32}$/.test(meta.blenderLink))scene.blenderLink=meta.blenderLink;if(meta.batch&&scene.blenderLink)scene.batchState=meta.batch;scene.uvs=mkUvs(src);
  if(meta.uv){const us=[];meta.uv.names.forEach((nm,i)=>{const d=z['uv'+i+'.bin'];if(d&&d.byteLength===src.length/10*8)us.push({name:nm,d:new Float32Array(d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength))});});if(us.length===meta.uv.names.length){scene.uvs=us;scene.uvPaint=meta.uv.paint|0;}
   if(meta.uv.other&&z['uvimg.png']&&scene.uvs[meta.uv.other.set]){const c=images.get('uvimg.png');scene.other={set:meta.uv.other.set,rep:meta.uv.other.rep||1,img:c};otherTex();}}
  scene.uvs.forEach((u,i)=>{u.til=isTil(u.d);u.col=meta.uv&&meta.uv.cols&&meta.uv.cols[i]!=null?meta.uv.cols[i]:[5,2,4,6,1,3][i%6];});
@@ -13761,6 +14080,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.mbtn');if(b){co
    if(id==='#condSel'){toggleCondition(+v);return;}
    if(id==='#res'||id==='#model'){
     if(id==='#res'&&t.value===v)return;
+    if(id==='#res'&&!planAtlas(scene.materials.map(()=>+v))){chooseMaterialSizes();say(capacityMessage(),5000);return;}
     allowReplace(it.textContent.trim(),id==='#res').then(ok=>{if(ok)apply()});
    }else apply();}else if(d.chk){const t=$(d.chk);t.checked=!t.checked;t.dispatchEvent(new Event('change'));}return;}
  if(!e.target.closest('.mlist'))closeMenus();});
@@ -14830,8 +15150,7 @@ function initBridge(){
     for(const key of Object.keys(items)){
      if(!['color','normal','rgb','o'].includes(key))throw Error('Invalid map');
      const file=new File([await api.partMap(m.id,+i,key)],b.materials[i]+'-'+key+'.png',{type:'image/png'});
-     const bmp=await createImageBitmap(file,RAWIMG);bmp.close();
-     rows[i][key]={file};
+     const bmp=await createImageBitmap(file,RAWIMG);rows[i][key]={file,size:Math.max(bmp.width,bmp.height)};bmp.close();
     }
    }
    let model;
@@ -14842,9 +15161,25 @@ function initBridge(){
     for(let i=0;i<a.length;i+=10){a[i+8]=parts[a[i+8]];a[i+9]=slots[a[i+9]];}
    }
    if(!ready()||scene!==doc||rev!==fileRev)throw Error('Project changed');
+   if(linked&&rows.some((row,i)=>sourceSize(row)>tileOf(i).r)){
+    const scale=await dlg('Blender → PAN',d=>{
+     d.body.append(elx('p','',text('Alcune mappe superano la risoluzione dei materiali. Puoi annullare e aumentarla dal menu File.','Some maps exceed material resolution. You can cancel and increase it in File.')));
+     d.btn(text('Annulla','Cancel'),false);d.btn(text('Riduci le mappe','Downsample maps'),true);
+    });
+    if(!scale)return;
+    if(!ready()||scene!==doc||rev!==fileRev)throw Error('Project changed');
+   }
    if(!linked){
     if(!model||b.parts.some((v,i)=>v!==i)||b.parts.length!==b.objects.length)throw Error('Incomplete model');
-    lookSet(null);modelName=m.name;loadMesh(model.data,{yaw:.6,pitch:.25},1,b.objects,b.materials,model.norm);
+    const sizes=automaticSizes(rows,+$('#res').value||2048);
+    let layout=planAtlas(sizes);
+    if(!layout||rows.some((row,i)=>sourceSize(row)>sizes[i])){
+     const chosen=await askMaterialSizes(b.materials,sizes,true);
+     if(!chosen)return;
+     layout=planAtlas(chosen);
+     if(!layout||!ready()||scene!==doc||rev!==fileRev)throw Error('Project changed');
+    }
+    lookSet(null);modelName=m.name;loadMesh(model.data,{yaw:.6,pitch:.25},1,b.objects,b.materials,model.norm,null,layout);
     scene.blenderLink=m.link;$('#restore').hidden=true;fitView();
    }else if(model){
     // Retain original triangle order when possible, including interleaved objects.
