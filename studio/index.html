@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="146">
+<meta name="lab-version" content="147">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -3798,10 +3798,11 @@ function resizeTextureSets(sizes){
 // owns input, pressure, randomization and the screen-space accumulation.
 // Only pages under the footprint need their own surface projection.
 function startMaterialStroke(){
- if(!scene.sets||uvMode||!['brush','eraser'].includes(tool)||strokeSub)return;
+ if(!scene.sets||uvMode||!['brush','eraser','smudge','heal'].includes(tool)||strokeSub)return;
  if(is3())S.sharedUV=sharedUVTiles();
  if(!$('#optAcross').checked)return;
- S.across={pages:new Map(),blocks:new Map(),origin:scene.cur,key:lyT(layers[active]),target};
+ if((tool==='smudge'||tool==='heal')&&!$('#'+tool+'Seams').checked)return;
+ S.across={pages:new Map(),blocks:new Map(),origin:scene.cur,key:lyT(layers[active]),target,selected:hasSel};
 }
 
 // Alpha of the viewport normal buffer is a material id. Read small blocks
@@ -3848,19 +3849,26 @@ function strokePages(run,pr,du){
  hits.delete(run.origin);
  return hits;
 }
+// Use the same eligibility for writing and for the retouch source field.
+// -1 means the matching map layer can be created on first contact.
+function strokeTarget(run,i){
+ const material=scene.materials[i],p=scene.sets[i];
+ if(!material?.visible||material.locked||!p||run.selected&&!p.sel)return null;
+ let a=p.active;
+ if(p.layers.length&&(!p.layers[a]||lyT(p.layers[a])!==run.key))a=p.layers.findLastIndex(l=>lyT(l)===run.key);
+ const l=p.layers[a],group=l?.gid&&p.groups.find(g=>g.id===l.gid);
+ if(l&&(!l.visible||l.locked||group&&(group.locked||!group.visible)||l.variant&&l.variant!==scene.variant))return null;
+ if(run.target==='mask'?!l?.mask:l?.kind)return null;
+ return a;
+}
 function queueMaterialDabs(pr,du){
  const run=S.across;
  let batch;
  for(const i of strokePages(run,pr,du)){
-  const material=scene.materials[i],p=scene.sets[i];
-  if(!material?.visible||material.locked||!p||hasSel&&!p.sel)continue;
   let page=run.pages.get(i);
   if(!page){
-   let a=p.active;
-   if(p.layers.length&&(!p.layers[a]||lyT(p.layers[a])!==run.key))a=p.layers.findLastIndex(l=>lyT(l)===run.key);
-   const l=p.layers[a],group=l?.gid&&p.groups.find(g=>g.id===l.gid);
-   if(l&&(!l.visible||l.locked||group&&(group.locked||!group.visible)||l.variant&&l.variant!==scene.variant))continue;
-   if(run.target==='mask'?!l?.mask:l?.kind)continue;
+   const p=scene.sets[i],a=strokeTarget(run,i);
+   if(a===null)continue;
    page={i,p,a,blank:p.blank,batches:[],done:0,pending:false};
    run.pages.set(i,page);
   }
@@ -3916,7 +3924,7 @@ function startStrokePage(page,run){
  else if(condOn(5))renderMix();
  studio.prepare();
 }
-function updateStrokePage(page,final,ops){
+function updateStrokePage(page,final,ops,capture){
  const {p,i}=page,source=strokeContext(),run=S.across;
  scene.cur=i;
  try{
@@ -3931,9 +3939,10 @@ function updateStrokePage(page,final,ops){
   if(!is3())tdLose('shared screen stroke');
   if(page.pending||!page.context){
    const tr=tdTake();TR=tr;
-   try{project();if(!final)compose();}finally{TR=null;}
+   try{project();if(!final&&!capture)compose();}finally{TR=null;}
    tdDone(tr);page.pending=false;
   }
+  if(capture){capture();return;}
   if(final){
    let op;
    commitStroke(null,o=>{op=o;});
@@ -4000,14 +4009,14 @@ function finishStrokePage(page){
  p.channels=live.channels;p.coverage=live.coverage;
  delete p.live;
 }
-function otherStrokePages(final=false){
+function otherStrokePages(final=false,capture=null){
  const run=S.across,ops=new Map();
  // Keep at most one extra 4K working set, or several smaller pages.
  // A cold page retains only its preview and the original dab stream.
  const pages=[...run.pages.values()];
  if(final)pages.sort((a,b)=>!!b.context-!!a.context);
  for(const page of pages){
-  if(!final&&!page.pending)continue;
+  if(!final&&!page.pending&&!capture)continue;
   if(!page.context){
    let pixels=pages.reduce((n,a)=>n+(a.context?a.p.r**2:0),page.p.r**2);
    for(const a of pages)if(a.context&&pixels>4194304){
@@ -4015,7 +4024,7 @@ function otherStrokePages(final=false){
    }
    releaseStrokePage(page);
   }
-  updateStrokePage(page,final,ops);
+  updateStrokePage(page,final,ops,capture);
   if(final){
    releaseStrokePage(page,ops.has(page.i));
    if(ops.has(page.i))finishStrokePage(page);
@@ -5088,9 +5097,12 @@ function beginStroke(x,y,p,at){
   if(target!=='content'||l.kind||!l.tex||(healMap?lyT(l)!==healMap:l.ax||l.nrm)){say(healMap?(LANG==='it'?'Seleziona il contenuto del livello della mappa.':'Select the map layer content.'):'Cerotto richiede un livello colore. Seleziona il contenuto del livello.');return false;}
   if(!P.heal)P.heal=prog(VS_FULL,FS_HEAL);
  }
- if(uvMode&&missingCond()){say('Calcola le mappe in vista 3D prima di dipingere.');return false;}condReady();if(!studio.prepare())return false;if(depthDirty)renderDepth();clearStroke();if(B.mix>0){drawScene(true);gl.bindTexture(T2,sceneT);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,B.blur?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);if(B.blur)gl.generateMipmap(T2);}if(tool!=='heal'&&!erase&&B.mix<1)pushRecent();
+ if(uvMode&&missingCond()){say('Calcola le mappe in vista 3D prima di dipingere.');return false;}condReady();if(!studio.prepare())return false;if(depthDirty)renderDepth();clearStroke();if(B.mix>0){
+  if(tool==='smudge'&&scene.sets&&!uvMode&&lyT(layers[active])==='n')smudgeHeights();
+  else drawScene(true);
+  gl.bindTexture(T2,sceneT);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,B.blur?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);if(B.blur)gl.generateMipmap(T2);}if(tool!=='heal'&&!erase&&B.mix<1)pushRecent();
  prepareTipDetail(B);S=newS(x,y,p);S.paintLayer=layers[active];startMaterialStroke();
- if(tool==='smudge'&&B.mix>0&&!B.blur)S.shell=retouchField(false,$('#smudgeSeams').checked);
+ if(tool==='smudge'&&B.mix>0&&!B.blur)S.shell=retouchField(false,$('#smudgeSeams').checked,S.across);
  if(B.modelSize&&!uvMode){
   const pt=pointAt({gx:x,gy:y});
   S.refDepth=pt&&!cam.ortho?pt.reduce((v,c,i)=>v+(c-eye[i])*fwd[i],0):cam.dist;
@@ -5454,9 +5466,12 @@ function finishSamples(){if(!S.started)startNow(S.pre[S.pre.length-1]||{x:S.sx,y
 function endStroke(){if(!S)return;finishSamples();
  flush();{const tr=tdTake();TR=tr;try{project();}finally{TR=null;}tdDone(tr);}
  if(!S.across?.pages.size){commitStroke();return;}
- const origin=scene.cur,ops=otherStrokePages(true);
- commitStroke(null,op=>ops.set(origin,op));
- pushMaterialStroke(ops,origin);
+ const origin=scene.cur,shared=tool==='heal'?prepareSharedHeal(S.across):null;
+ try{
+  const ops=otherStrokePages(true);
+  commitStroke(null,op=>ops.set(origin,op));
+  pushMaterialStroke(ops,origin);
+ }finally{if(shared)freeSurf(shared);}
 }
 
 /* ---------- disegno ---------- */
@@ -5995,8 +6010,17 @@ function healUI(){
  sel.options[1].textContent=LANG==='it'?'Livello attivo':'Active layer';
 }
 document.addEventListener('pan-language',()=>{if(tool==='heal')healUI()});
+const HEAL_READ=`vec4 readColor(ivec2 p){
+ vec4 c=texelFetch(uSrc,p,0);
+ // Packed Offset is a scalar in alpha, not coverage.
+ if(uGray>=1&&uGray<=4)return vec4(vec3(c[uGray-1]),1.);
+ if(uGray==5)c.rgb=vec3(dot(c.rgb,vec3(.299,.587,.114)));
+ if(uPm==1)c.rgb/=max(.001,c.a);
+ return c;
+}
+`;
 const FS_HEAL=HEAD+`
-uniform sampler2D uSrc,uMark,uGeo,uNrm;
+uniform sampler2D uSrc,uMark,uGeo,uNrm,uDonors;
 uniform highp sampler2D uPos,uField;
 uniform int uSurface;
 uniform mat4 uVP;
@@ -6015,14 +6039,7 @@ bool valid(ivec2 p){
   &&texelFetch(uGeo,p,0).a==texelFetch(uGeo,ivec2(gl_FragCoord.xy),0).a
   &&texelFetch(uNrm,p,0).a==texelFetch(uNrm,ivec2(gl_FragCoord.xy),0).a;
 }
-vec4 readColor(ivec2 p){
- vec4 c=texelFetch(uSrc,p,0);
- // Packed Offset is a scalar in alpha, not coverage.
- if(uGray>=1&&uGray<=4)return vec4(vec3(c[uGray-1]),1.);
- if(uGray==5)c.rgb=vec3(dot(c.rgb,vec3(.299,.587,.114)));
- if(uPm==1)c.rgb/=max(.001,c.a);
- return c;
-}
+${HEAL_READ}
 // Search in the projected neighbourhood. Only at the last step do we
 // fetch the original full-resolution UV texel, including isolated maps.
 bool peer(vec2 p,float shell,float z,float limit,out ivec2 uv){
@@ -6032,21 +6049,35 @@ bool peer(vec2 p,float shell,float z,float limit,out ivec2 uv){
  uv=clamp(ivec2(v.yz*vec2(textureSize(uSrc,0))),ivec2(0),textureSize(uSrc,0)-1);
  return true;
 }
+bool marked(vec2 screen,ivec2 p){
+ if(uSurface==2)return abs(texelFetch(uDonors,ivec2(screen),0).a-.5)<.1;
+ return texelFetch(uMark,p,0).a>0.;
+}
+// The pixel covering a boundary may belong to the neighbouring material.
+// Validate against a texel on this page without moving the search origin.
+bool anchor(vec2 screen,float id,float z,float scale,vec3 world){
+ ivec2 p;
+ return peer(screen,id,z,scale,p)&&valid(p)&&distance(world,texelFetch(uPos,p,0).xyz)<scale*2.;
+}
 vec4 across(vec2 center,vec2 dir,float shell,float z,float scale){
  float lo=0.,hi=1.,last=z;
  for(int i=0;i<18;i++){
   ivec2 p;
   float limit=scale*(hi-lo+1.);
   if(!peer(center+dir*hi,shell,last,limit,p))break;
-  if(texelFetch(uMark,p,0).a==0.){
+  if(!marked(center+dir*hi,p)){
    for(int j=0;j<8;j++){
     if(hi-lo<.75)break;
     float mid=.5*(lo+hi);ivec2 m;
     if(!peer(center+dir*mid,shell,last,limit,m))return vec4(0.);
-    if(texelFetch(uMark,m,0).a>0.)lo=mid;else{hi=mid;p=m;}
+    if(marked(center+dir*mid,m))lo=mid;else{hi=mid;p=m;}
    }
-   if(!valid(p)||texelFetch(uMark,p,0).a>0.)break;
-   vec4 c=readColor(p);if(c.a>.003)return vec4(c.rgb,hi);
+   if(uSurface==2){
+    vec4 c=texelFetch(uDonors,ivec2(center+dir*hi),0);
+    if(c.a>.9)return vec4(c.rgb,hi);
+   }else if(valid(p)&&!marked(center+dir*hi,p)){
+    vec4 c=readColor(p);if(c.a>.003)return vec4(c.rgb,hi);
+   }
    break;
   }
   last=texelFetch(uField,ivec2(center+dir*hi),0).w;
@@ -6091,13 +6122,20 @@ void main(){
   expected=uTones[(uContour==1?min(d0,d1):max(d0,d1))>0.?1:0];
  }
  vec2 screen=vec2(0.);float shell=0.,z=0.,scale=0.;
- if(uSurface==1){
+ if(uSurface!=0){
   vec3 world=texelFetch(uPos,ivec2(center),0).xyz;
   vec4 v=uVP*vec4(world,1.);
   screen=(v.xy/max(v.w,1e-6)*.5+.5)*vec2(textureSize(uField,0));
   z=dot(world-uEye,uFwd);scale=uPixel*(uOrtho==1?1.:z);
-  ivec2 p;float id=texelFetch(uField,ivec2(screen),0).x;
-  if(id>0.&&peer(screen,id,z,scale,p)&&valid(p)&&distance(world,texelFetch(uPos,p,0).xyz)<scale*2.)shell=id;
+  vec4 hit=texelFetch(uField,ivec2(screen),0);
+  if(hit.x>0.&&abs(hit.w-z)<=scale){
+   if(anchor(screen,hit.x,z,scale,world))shell=hit.x;
+   else if(uSurface==2){
+    for(int y=-1;y<=1&&shell==0.;y++)for(int x=-1;x<=1;x++){
+     if((x!=0||y!=0)&&anchor(screen+vec2(x,y),hit.x,z,scale,world)){shell=hit.x;break;}
+    }
+   }
+  }
  }
  vec3 sum=vec3(0.),single=vec3(0.);
  float w=0.,ws=0.,best=0.;
@@ -6164,19 +6202,64 @@ void main(){
  }
  o=vec4(clamp(color,0.,1.),a);
 }`;
-function healStroke(list,n){
- if(!list.length)return false;
+// Capture each material at its own UV resolution before changing any layer.
+// The viewport lookup stores straight RGB and one of three states in alpha:
+// unavailable, inside the original stroke, or clean. No texture atlas.
+function captureHealPage(){
+ const info=healSourceInfo();
+ if(!info)return;
+ S.healShared.sources.set(layers,info);
+ const q=P.healCapture||(P.healCapture=prog(VS_SCENE,HEAD+GL_VIS+`
+ uniform sampler2D uSrc,uMark;
+ uniform int uPm,uGray;
+ in vec2 vUv;out vec4 o;
+ ${HEAL_READ}
+ void main(){
+  if(hid())discard;
+  ivec2 dim=textureSize(uSrc,0),p=clamp(ivec2(vUv*vec2(dim)),ivec2(0),dim-1);
+  vec4 c=readColor(p);
+  o=vec4(c.rgb,texelFetch(uMark,p,0).a>0. ? .5 : (c.a>.003?1.:0.));
+ }`));
+ gl.useProgram(q.p);
+ bind(0,info.src.tex,q.u.uSrc);bind(1,strokeUV,q.u.uMark);
+ gl.uniform1i(q.u.uGray,info.gray);gl.uniform1i(q.u.uPm,+info.all);
+ drawRetouchSource(q,S.healShared.fbo,scene.cur);
+}
+function prepareSharedHeal(run){
+ const field=retouchField(true,true,run);
+ const tex=mkTex(W,H,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
+ const shared=S.healShared={field,tex,fbo:mkFbo([tex],depthT),sources:new WeakMap()};
+ try{
+  gl.bindFramebuffer(F,shared.fbo);gl.disable(gl.SCISSOR_TEST);
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.bindFramebuffer(F,null);
+  captureHealPage();
+  otherStrokePages(false,captureHealPage);
+  return shared;
+ }catch(e){freeSurf(shared);throw e;}
+}
+function healSourceInfo(){
  const all=S.healAll,key=S.healMap;
  const normal=key==='n';
  const gray=key?(all?(normal?0:AXK.indexOf(key)+1):5):0;
  // Esclude l'anteprima arancione dalla sorgente composta.
  if(all){
   const stroke=S;S=null;
-  try{if(normal)composeH(true);else if(key)composeAx();else compose();}finally{S=stroke;}
+  try{
+   if(key&&(compL!==layers||compR!==R))compose();
+   if(normal)composeH(true);else if(key)composeAx();else compose();
+  }finally{S=stroke;}
  }
  const src=all?(normal?heightSource():key?ax:{tex:comp[cIdx],fbo:cfbo[cIdx]}):layers[active];
  if(!src?.tex||key&&!normal&&all&&!ax.on[gray-1])return false;
- const surface=$('#healSeams').checked&&!uvMode&&!tilMode()&&touchesCut(list,n)?retouchField(true,true):null;
+ return {src,gray,all,key};
+}
+function healStroke(list,n){
+ if(!list.length)return false;
+ // A reloaded page has a new layer array. Recompose only in that case.
+ const info=S.healShared?.sources.get(layers)||healSourceInfo();
+ if(!info)return false;
+ const {src,gray,all,key}=info,shared=S.healShared;
+ const surface=shared?.field||($('#healSeams').checked&&!uvMode&&!tilMode()&&touchesCut(list,n)?retouchField(true,true):null);
  // A 2D texture patch spanning two islands can copy unrelated pixels in between.
  const patch=surface?null:healMatch(list,n,src.fbo,gray,all);
  if(patch===false){
@@ -6193,7 +6276,8 @@ function healStroke(list,n){
   bind(0,src.tex,q.u.uSrc);gl.uniform1i(q.u.uGray,gray);
   bind(1,strokeUV,q.u.uMark);bind(2,posT[bIdx],q.u.uPos);
   bind(3,geoT[bIdx],q.u.uGeo);bind(4,nrmT[bIdx],q.u.uNrm);
-  bind(5,surface||whiteT,q.u.uField);gl.uniform1i(q.u.uSurface,surface?1:0);
+  bind(5,surface||whiteT,q.u.uField);bind(6,shared?.tex||whiteT,q.u.uDonors);
+  gl.uniform1i(q.u.uSurface,shared?2:surface?1:0);
   gl.uniformMatrix4fv(q.u.uVP,false,VP);gl.uniform3fv(q.u.uEye,eye);gl.uniform3fv(q.u.uFwd,fwd);
   gl.uniform1i(q.u.uOrtho,+!!cam.ortho);
   gl.uniform1f(q.u.uPixel,6*(cam.ortho?cam.dist:1)*2*Math.tan(FOV/2)/H);
@@ -6214,7 +6298,15 @@ function healStroke(list,n){
   gl.bindFramebuffer(F,ufbo);gl.useProgram(P.cpyt.p);
   bind(0,scratch.tex,P.cpyt.u.uT);fullT(P.cpyt);
  }finally{TR=null;}
- return true;
+ if(shared){
+  // Without a clean donor the mask can vanish. Do not store an empty
+  // undo step or create a map layer on an untouched material.
+  const area=TD.brush&&!TD.lost?tdRects(TD.all,TD.nAll,false):null;
+  const filled=alphaTiles(strokeUV,UT,area);
+  list.length=0;
+  for(const tile of filled)list.push(tile);
+ }
+ return list.length>0;
 }
 
 // Per i ritocchi piccoli cerca una sola porzione che segua il contorno.
@@ -7823,7 +7915,7 @@ function colourRegion(source,x,y,{tolerance,contiguous,cross,material,metric=0,c
  return true;
 }
 
-// Sample visible, connected faces in the same material. UV seams do not
+// Sample visible, connected faces on eligible materials. UV seams need not
 // separate them. Disconnected shells, ambiguous edges and locks do.
 for(const id of ['healSeams','smudgeSeams']){
  const box=$('#'+id),key='pan.'+id;
@@ -7835,18 +7927,31 @@ function dropRetouch(){
  if(!retouchView)return;
  freeMaps([retouchView]);retouchView=null;
 }
-function retouchFaces(cross){
+function retouchFaces(cross,multi){
  const {chart,cuts}=regionCharts();
  if(!cross)return chart;
- if(mesh.retouchFaces)return mesh.retouchFaces;
+ const key=multi?'retouchMulti':'retouchFaces';
+ if(mesh[key])return mesh[key];
  const ids=chart.slice(),s=mesh.src;
  const root=i=>{while(ids[i]!==i)i=ids[i]=ids[ids[i]];return i;};
  for(let i=0;i<cuts.length;i+=4){
   const a=cuts[i],b=cuts[i+1];
-  if(s[10*a+9]===s[10*b+9])ids[root(1+(a/3|0))]=root(1+(b/3|0));
+  if(multi||s[10*a+9]===s[10*b+9])ids[root(1+(a/3|0))]=root(1+(b/3|0));
+ }
+ // Importers can split a surface into objects at a material boundary.
+ // Join only an unambiguous pair sharing the complete edge in reverse.
+ if(multi&&scene.objects.length>1){
+  const next=triAdj(true);
+  for(let a=0;a<next.length;a++){
+   const b=next[a],i=10*a,j=10*b;
+   if(b<=a||next[b]!==a||s[i+8]===s[j+8]||s[i+9]===s[j+9])continue;
+   const k=10*(b%3===2?b-2:b+1);
+   if(Math.round(s[i]*1e5)===Math.round(s[k]*1e5)&&Math.round(s[i+1]*1e5)===Math.round(s[k+1]*1e5)&&
+      Math.round(s[i+2]*1e5)===Math.round(s[k+2]*1e5))ids[root(1+(a/3|0))]=root(1+(b/3|0));
+  }
  }
  for(let i=1;i<ids.length;i++)ids[i]=root(i);
- return mesh.retouchFaces=ids;
+ return mesh[key]=ids;
 }
 // Only switch the healer to surface coordinates for strokes near a cut.
 // Test the actual dirty tiles, not the bounding box between two UV islands.
@@ -7874,10 +7979,12 @@ function touchesCut(list,n){
 }
 // Smudge needs just the component ID. Heal also needs UV and camera depth.
 // Reuse the depth attachment (read-only) and invalidate after a camera change.
-function retouchField(heal,cross){
+function retouchField(heal,cross,run=null){
  if(uvMode||tilMode())return null;
  if(depthDirty)renderDepth();
- if(retouchView?.depth===viewDepthRevision&&retouchView.cross===cross&&retouchView.heal===heal)return retouchView.tex;
+ const allowed=run&&scene.sets.map((_,i)=>+(i===run.origin||strokeTarget(run,i)!==null));
+ const access=allowed?.join('');
+ if(retouchView?.access===access&&retouchView?.depth===viewDepthRevision&&retouchView.cross===cross&&retouchView.heal===heal)return retouchView.tex;
  if(retouchView?.heal!==heal)dropRetouch();
  const q=P.retouch||(P.retouch=prog(MESH_IN+`
  uniform highp sampler2D uFaces;uniform mat4 uVP;uniform vec3 uEye,uFwd;
@@ -7893,8 +8000,9 @@ function retouchField(heal,cross){
      texelFetch(uState,ivec2(int(vId.y+.5),1),0).g>.5)discard;
   o=vec4(vShell,vUv,vDepth);
  }`));
- const ids=retouchFaces(cross),w=Math.min(ids.length,4096),h=Math.ceil(ids.length/w);
+ const ids=retouchFaces(cross,!!run),w=Math.min(ids.length,4096),h=Math.ceil(ids.length/w);
  const data=new Float32Array(w*h);data.set(ids);
+ if(allowed)for(let i=1;i<ids.length;i++)if(!allowed[mesh.src[(i-1)*30+9]])data[i]=0;
  const table=mkTex(w,h,gl.R32F,gl.RED,gl.FLOAT,gl.NEAREST);
  gl.texSubImage2D(T2,0,0,0,w,h,gl.RED,gl.FLOAT,data);
  if(!retouchView){
@@ -7906,12 +8014,55 @@ function retouchField(heal,cross){
  gl.depthMask(false);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
  try{
   gl.useProgram(q.p);bind(0,table,q.u.uFaces);drawMesh(q);
-  retouchView.depth=viewDepthRevision;retouchView.cross=cross;
+  retouchView.depth=viewDepthRevision;retouchView.cross=cross;retouchView.access=access;
  }finally{
   gl.depthMask(true);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);gl.deleteTexture(table);
   gl.bindFramebuffer(F,null);
  }
  return retouchView.tex;
+}
+
+// Both source passes reuse the visible surface without changing depth.
+function drawRetouchSource(q,fbo,i){
+ gl.bindFramebuffer(F,fbo);gl.viewport(0,0,W,H);
+ gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);
+ gl.depthMask(false);gl.depthFunc(gl.LEQUAL);
+ try{
+  bind(7,stateT,q.u.uState);gl.uniformMatrix4fv(q.u.uVP,false,VP);
+  gl.bindVertexArray(mesh.vao);paintFaces(i);
+ }finally{
+  gl.depthMask(true);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(F,null);
+ }
+}
+// Parked materials cache their shaded normal, not the height that made it.
+// Generate heights one page at a time; never drag albedo onto a relief layer.
+function smudgeHeights(){
+ const q=P.smudgeH||(P.smudgeH=prog(VS_SCENE,HEAD+GL_VIS+`
+ uniform sampler2D uH;in vec2 vUv;out vec4 o;
+ void main(){
+  if(hid())discard;
+  float v=dot(texture(uH,vUv).rgb,vec3(.299,.587,.114));
+  o=vec4(vec3(v),1.);
+ }`));
+ const source=strokeContext(),fbo=mkFbo([sceneT],depthT);
+ hc=[];hfbo=[];hR=0;
+ try{
+  gl.bindFramebuffer(F,fbo);gl.disable(gl.SCISSOR_TEST);
+  gl.clearColor(.5,.5,.5,1.);gl.clear(gl.COLOR_BUFFER_BIT);gl.bindFramebuffer(F,null);
+  for(let i=0;i<scene.sets.length;i++){
+   const p=i===scene.cur?source:scene.sets[i];
+   if(!scene.materials[i].visible||p.blank||!p.layers.length)continue;
+   layers=p.layers;groups=p.groups;active=p.active;
+   R=i===scene.cur?source.R:p.r;
+   comp=i===scene.cur?source.comp:[p.colour.tex];cIdx=i===scene.cur?source.cIdx:0;
+   composeH(true);
+   if(hIdx<0)continue;
+   gl.useProgram(q.p);bind(0,hc[hIdx],q.u.uH);drawRetouchSource(q,fbo,i);
+  }
+ }finally{
+  hc.forEach(t=>gl.deleteTexture(t));hfbo.forEach(f=>gl.deleteFramebuffer(f));
+  gl.deleteFramebuffer(fbo);bindStrokeContext(source);
+ }
 }
 
 // La faccia sotto il puntatore viene letta con la stessa proiezione della vista.
@@ -7942,12 +8093,13 @@ facePixels.cache=new Uint8Array(4);
 facePixels.revision=0;
 
 // Un anello per spigolo include anche le giunzioni con più di due facce.
-// Lo stesso vertice può avere UV e normali diverse, ma non un altro oggetto.
-function triAdj(){
- if(mesh.adj)return mesh.adj;
+// Di norma gli oggetti restano separati. Solo il ritocco tra materiali
+// può cercare spigoli corrispondenti su oggetti diversi.
+function triAdj(joinObjects=false){
+ if(!joinObjects&&mesh.adj)return mesh.adj;
  const s=mesh.src,n=mesh.n,ids=new Map(),vertices=new Uint32Array(n);
  for(let i=0;i<n;i++){
-  const a=i*10,key=s[a+8]+':'+Math.round(s[a]*1e5)+','+Math.round(s[a+1]*1e5)+','+Math.round(s[a+2]*1e5);
+  const a=i*10,key=(joinObjects?'':s[a+8]+':')+Math.round(s[a]*1e5)+','+Math.round(s[a+1]*1e5)+','+Math.round(s[a+2]*1e5);
   let id=ids.get(key);if(id===undefined){id=ids.size;ids.set(key,id);}vertices[i]=id;
  }
  const edges=new Map(),next=new Int32Array(n);
@@ -7957,7 +8109,8 @@ function triAdj(){
   const key=Math.min(a,b)*ids.size+Math.max(a,b),first=edges.get(key);
   if(first===undefined)edges.set(key,i);else{next[i]=next[first];next[first]=i;}
  }
- return mesh.adj=next;
+ if(!joinObjects)mesh.adj=next;
+ return next;
 }
 function bucketWritable(t){
  const s=mesh.src,a=t*30,obj=scene.objects[s[a+8]],mat=scene.materials[s[a+9]];
@@ -12060,10 +12213,10 @@ const GUIDE=[
    '! Every page of this guide ends with a **Show me where** button: it closes the guide for a moment and points at the command on screen.']}},
  {id:'open',t:{it:'Aprire un modello, creare un progetto',en:'Opening a model, creating a project'},k:'nuovo progetto obj fbx risoluzione texture finestra iniziale recenti reimporta new project resolution start window recent reimport',show:{menu:'#miNew'},
   b:{it:['All’avvio la **finestra iniziale** mostra i progetti recenti e il pulsante per crearne uno nuovo. La ritrovi in File → Finestra iniziale. **File → Apri un progetto** apre direttamente il selettore dei file.',
-   '- **Nuovo progetto** legge il modello (OBJ o FBX) e propone una risoluzione per ogni materiale in base alle mappe caricate. Puoi cambiarla anche da **File → Risoluzione per materiale → Personalizza per materiale…**. Con **Texture indipendenti per materiale**, ogni materiale può arrivare a 4096 × 4096 px e ha livelli, selezione e cronologia propri. Scegli un materiale nel pannello Materiali o inizia il tratto sulla sua superficie. In 3D pennello e gomma attraversano i materiali visibili e sbloccati. Ogni materiale usa il proprio livello attivo per lo stesso canale. **Annulla** agisce sul tratto intero. Disattiva **Pittura → Dipingi tra materiali** per restare sul materiale iniziale. Dopo la conversione salva una copia per conservare la compatibilità della versione precedente. Per recuperare i dettagli di una texture già ridotta, reimporta la sorgente originale.','- **Apri un modello** carica solo il modello, alla risoluzione scelta in File → Risoluzione per materiale (1024, 2048 o 4096 px). Il cambio di risoluzione conserva i livelli e le maschere, ma azzera selezione, mappe calcolate e cronologia. Salva prima di ridurre i dettagli.','- **Aggiungi un modello alla scena** affianca un altro file a quello aperto.','- **Reimporta il modello** sostituisce la geometria tenendo la pittura: utile se hai corretto il modello in Blender. Dove le UV sono cambiate, il colore segue le UV nuove.',
+   '- **Nuovo progetto** legge il modello (OBJ o FBX) e propone una risoluzione per ogni materiale in base alle mappe caricate. Puoi cambiarla anche da **File → Risoluzione per materiale → Personalizza per materiale…**. Con **Texture indipendenti per materiale**, ogni materiale può arrivare a 4096 × 4096 px e ha livelli, selezione e cronologia propri. Scegli un materiale nel pannello Materiali o inizia il tratto sulla sua superficie. In 3D pennello e gomma attraversano i materiali visibili e sbloccati. Anche Sfumino e Cerotto passano tra superfici collegate se è attivo **Attraversa i tagli UV**. Ogni materiale usa il proprio livello attivo per lo stesso canale. **Annulla** agisce sul tratto intero. Disattiva **Pittura → Dipingi tra materiali** per restare sul materiale iniziale. Dopo la conversione salva una copia per conservare la compatibilità della versione precedente. Per recuperare i dettagli di una texture già ridotta, reimporta la sorgente originale.','- **Apri un modello** carica solo il modello, alla risoluzione scelta in File → Risoluzione per materiale (1024, 2048 o 4096 px). Il cambio di risoluzione conserva i livelli e le maschere, ma azzera selezione, mappe calcolate e cronologia. Salva prima di ridurre i dettagli.','- **Aggiungi un modello alla scena** affianca un altro file a quello aperto.','- **Reimporta il modello** sostituisce la geometria tenendo la pittura: utile se hai corretto il modello in Blender. Dove le UV sono cambiate, il colore segue le UV nuove.',
    'Il modello deve avere le UV: senza, non c’è dove dipingere. Ogni materiale del file diventa una texture a sé.'],
   en:['On launch the **start window** shows recent projects and the button to create a new one. Find it in File → Start window. **File → Open a project** opens the file picker directly.',
-   '- **New project** reads the model (OBJ or FBX) and suggests a resolution for each material based on its maps. You can also change it in **File → Resolution per material → Customize per material…**. With **Independent textures per material**, each material supports up to 4096 × 4096 px and has its own layers, selection and history. Pick a material in the Materials panel or start your stroke on its surface. In 3D the brush and eraser cross visible, unlocked materials. Each material uses its own layer for the same channel. **Undo** affects the whole stroke. Turn off **Paint → Paint across materials** to stay on the starting material. Save a copy after conversion to retain a compatible original. Import the original texture to recover detail lost during an earlier resize.','- **Open a model** loads just the model, at the resolution chosen in File → Resolution per material (1024, 2048 or 4096 px). Resizing preserves layers and masks but clears the selection, baked maps and history. Save before reducing detail.','- **Add a model to the scene** places another file next to the open one.','- **Reimport the model** replaces the geometry and keeps the painting: handy after fixing the model in Blender. Where UVs changed, colour follows the new UVs.',
+   '- **New project** reads the model (OBJ or FBX) and suggests a resolution for each material based on its maps. You can also change it in **File → Resolution per material → Customize per material…**. With **Independent textures per material**, each material supports up to 4096 × 4096 px and has its own layers, selection and history. Pick a material in the Materials panel or start your stroke on its surface. In 3D the brush and eraser cross visible, unlocked materials. Smudge and Heal also cross connected surfaces when **Cross UV seams** is on. Each material uses its own layer for the same channel. **Undo** affects the whole stroke. Turn off **Paint → Paint across materials** to stay on the starting material. Save a copy after conversion to retain a compatible original. Import the original texture to recover detail lost during an earlier resize.','- **Open a model** loads just the model, at the resolution chosen in File → Resolution per material (1024, 2048 or 4096 px). Resizing preserves layers and masks but clears the selection, baked maps and history. Save before reducing detail.','- **Add a model to the scene** places another file next to the open one.','- **Reimport the model** replaces the geometry and keeps the painting: handy after fixing the model in Blender. Where UVs changed, colour follows the new UVs.',
    'The model needs UVs: without them there is nowhere to paint. Each material in the file becomes its own texture.']}},
  {id:'save',t:{it:'Salvare il lavoro',en:'Saving your work'},k:'salva pan copia automatica autosave salvataggio automatico file save',show:{menu:'[data-click="#saveBtn"]'},
   b:{it:['Un progetto di PAN è un file **.pan**: contiene modello, livelli, maschere, pennelli usati e le impostazioni di luce e materiale di quel progetto.',
@@ -12403,7 +12556,7 @@ const GUIDE=[
  add('views','Per controllare il modello intero mentre lavori sui dettagli usa [[overview]].','To see the entire model while working on details use [[overview]].');
  add('layers','**Dipingere la trasparenza** · Spegni l’occhio di **Fondo** e dipingi su un livello colore visibile. Dove nessun livello visibile copre il modello, vedrai attraverso la superficie. La gomma scopre i livelli sotto. Usa **W** per vedere la griglia del modello vuoto. Il PNG conserva anche le mezze trasparenze.','**Painting transparency** · Hide **Background** and paint on a visible colour layer. Uncovered areas are transparent. Erasing reveals lower layers. Press **W** to see the wireframe on an empty model. PNG preserves partial opacity.');
  add('layers','**Piani incrociati** · Nella vista 3D e nelle anteprime, PAN combina automaticamente le otto superfici visibili più vicine per pixel. Le parti completamente trasparenti non contano. Su piani coincidenti separa leggermente le superfici. Il pennello continua a colpire la geometria più vicina, anche se vuota.','**Intersecting planes** · In 3D and previews PAN automatically combines the nearest eight visible surfaces per pixel. Fully transparent areas do not count. Separate coincident planes slightly. The brush still hits the nearest geometry even if it is blank.');
- add('paint','**Attraversa i tagli UV** · In vista 3D Sfumino trascina il colore e Cerotto cerca campioni puliti anche sull’isola adiacente. Servono facce visibili collegate dello stesso oggetto e materiale. Ogni strumento ricorda la sua scelta. Su UV sovrapposte o ripetute i pixel restano condivisi.','**Cross UV seams** · In 3D view, Smudge drags colour and Heal seeks clean samples across adjacent islands. Faces must be visible, connected and part of the same object and material. Each tool remembers its setting. Overlapping or repeated UVs still share pixels.');
+ add('paint','**Attraversa i tagli UV** · In vista 3D Sfumino trascina il colore e Cerotto cerca campioni puliti anche sull’isola adiacente. Con texture indipendenti, lascia attivo anche **Pittura → Dipingi tra materiali** per oltrepassare il confine tra due materiali. Le facce devono essere visibili e sbloccate e condividere uno spigolo. Ogni strumento ricorda la sua scelta. Su UV sovrapposte o ripetute i pixel restano condivisi.','**Cross UV seams** · In 3D view, Smudge drags colour and Heal seeks clean samples across adjacent islands. With independent textures, also keep **Paint → Paint across materials** on to cross a material boundary. Faces must be visible, unlocked and share an edge. Each tool remembers its setting. Overlapping or repeated UVs still share pixels.');
  page('paint').k+=' cerotto cuciture tagli UV heal seams';
  add('layers','**Alt/Opzione + clic sul lucchetto** lascia libero solo il livello o gruppo indicato. Puoi passare a un altro lucchetto con lo stesso gesto. Ripetilo su quello evidenziato per ripristinare i blocchi iniziali.','**Alt/Option-click a lock** to keep just that layer or group editable. Switch directly to another lock with the same gesture. Repeat on the highlighted lock to restore the previous locks.');
  add('parts','**Alt/Opzione + clic** sull’occhio mostra solo la riga scelta. Sul lucchetto blocca tutte le altre. Ripeti sulla stessa icona per ripristinare lo stato iniziale. Oggetti e materiali conservano stati indipendenti.','**Alt/Option-click** an eye to show just that item, or a lock to protect all the others. Repeat on the same icon to restore the previous state. Objects and materials remember their states independently.');
@@ -12748,7 +12901,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Pennello e gomma attraversano i materiali in 3D anche con texture indipendenti. Annulla e Ripeti agiscono sul tratto intero. Dipingi solo combina i filtri in automatico, per intersezione o per unione.','Brush and eraser strokes cross materials in 3D even with independent textures. Undo and Redo affect the entire stroke. Paint only combines filters automatically, by intersection or by union.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Sfumino e Cerotto attraversano i confini tra materiali con texture indipendenti in 3D. Il tratto rispetta le mappe isolate e si annulla con un solo comando.','Smudge and Heal cross material boundaries in 3D with independent textures. Isolated maps stay separate and one Undo restores the whole stroke.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{

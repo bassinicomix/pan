@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 146,
+ "version": 147,
  "file": "index.html",
- "sha256": "0c92ffd3b355121fa16538e6a53c30fc49f94d1bcc66c5a3413df69ccca4babc",
- "note": "Pennello e gomma attraversano i materiali in 3D anche con texture indipendenti. Annulla e Ripeti agiscono sul tratto intero. Dipingi solo combina i filtri in automatico, per intersezione o per unione."
+ "sha256": "ea024ab66e0fd9d03c1ad60f61e35860efe39e29cf5fec490e5d800cf4505979",
+ "note": "Sfumino e Cerotto attraversano i confini tra materiali con texture indipendenti in 3D. Il tratto rispetta le mappe isolate e si annulla con un solo comando."
 }
