@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="148">
+<meta name="lab-version" content="149">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -3370,10 +3370,13 @@ function newLayer(name,kind=0){const l={id:++layerSeq,name,kind,tex:null,fbo:nul
 function freeSurf(m){gl.deleteTexture(m.tex);gl.deleteFramebuffer(m.fbo);}
 function freeLayer(l){liveAdj?.forget(l);if(l.tex)freeSurf(l);if(l.lut)gl.deleteTexture(l.lut);}
 function dropLayers(){transparency.reset();if(scene.uvs)scene.uvs.forEach(u=>{u.doc=null;});if(scene.other&&scene.other.snap){gl.deleteTexture(scene.other.tex);scene.other=null;}groups=[];clearHistory();reg.forEach(freeLayer);regM.forEach(freeSurf);reg.clear();regM.clear();layers=[];target='content';}
+function allocComposite(i){
+ comp[i]=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR_MIPMAP_LINEAR);
+ gl.generateMipmap(T2);cfbo[i]=mkFbo([comp[i]]);
+}
 function allocTex(res,workOnly=false){if(!workOnly){releaseOtherSets();dropLayers();dropBakes();}drop3();R=res;[...posT,...nrmT,...geoT,...comp,strokeUV,scratch&&scratch.tex].forEach(t=>t&&gl.deleteTexture(t));[...bfbo,...cfbo,ufbo,scratch&&scratch.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));
  posT=[];nrmT=[];geoT=[];bfbo=[];comp=[];cfbo=[];
- for(let i=0;i<2;i++){posT[i]=mkTex(R,R,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);nrmT[i]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);geoT[i]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);bfbo[i]=mkFbo([posT[i],nrmT[i],geoT[i]]);
-  comp[i]=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(T2);cfbo[i]=mkFbo([comp[i]]);}
+ for(let i=0;i<2;i++)allocComposite(i);
  if(sel)freeSurf(sel);sel=mkL();gl.bindTexture(T2,sel.tex);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);hasSel=false;
  scratch=mkL();strokeUV=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);ufbo=mkFbo([strokeUV]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}
 function ids(d8,o=0,m=0){const n=d8.length/8,out=new Float32Array(n*10);for(let i=0;i<n;i++){out.set(d8.subarray(i*8,i*8+8),i*10);out[i*10+8]=o;out[i*10+9]=m;}return out;}
@@ -3541,6 +3544,7 @@ function releaseSet(p){
  for(const t of [p.coverage,p.nmap,p.snapshot])if(t)gl.deleteTexture(t);
 }
 function releaseOtherSets(){
+ discardSpareBake();dropSpareDabs();
  if(!scene.sets)return;
  scene.sets.forEach((s,i)=>{if(i!==scene.cur)releaseSet(s)});
  delete scene.sets;
@@ -3626,8 +3630,37 @@ function parkSet(){
  p.sel=hasSel?sel:null;if(p.sel)sel=null;
  bakeMap={};hasSel=false;
 }
+// Geometry depends only on the current indexed mesh (including its UVs),
+// material and size. Keep a single spare bake, never a document or layer.
+// A foreground switch exchanges the bakes. A crossing borrows the spare
+// exclusively and returns it when the live page is released.
+let spareBake=null;
+function discardSpareBake(){
+ const b=spareBake;if(!b)return;
+ spareBake=null;
+ for(const t of [...b.posT,...b.nrmT,...b.geoT])if(t)gl.deleteTexture(t);
+ for(const f of b.bfbo)if(f)gl.deleteFramebuffer(f);
+}
+function takeBake(i,r){
+ const b=spareBake;
+ if(!b||b.range!==mesh.ranges[i]||r!==b.R){discardSpareBake();return null;}
+ spareBake=null;
+ return b;
+}
+function keepBake(range,c){
+ discardSpareBake();
+ if(range&&c.posT[c.bIdx])spareBake={range,R:c.R,posT:c.posT,nrmT:c.nrmT,geoT:c.geoT,bfbo:c.bfbo,bIdx:c.bIdx};
+}
+function activateBake(b,keepRelief=false){
+ if(!b){bakeUV(keepRelief);return;}
+ if(!keepRelief)resetParticleRelief();
+ ({posT,nrmT,geoT,bfbo,bIdx}=b);
+ geoStamp++;compWrap();
+ if(!coverageTex){gl.viewport(0,0,R,R);bakeCoverage();}
+ prepareTileBounds();
+}
 function useSet(i){
- const p=scene.sets[i];
+ const p=scene.sets[i],old=scene.cur,prior=mesh;
  scene.cur=i;p.blank=false;
  if(p.uv!=null&&p.uv!==scene.uvPaint&&scene.uvs[p.uv]){
   scene.uvPaint=p.uv;
@@ -3638,10 +3671,16 @@ function useSet(i){
  layers=p.layers;groups=p.groups;active=p.active;target=p.target;
  reg=p.reg;regM=p.regM;undoS=p.undo;redoS=p.redo;
  scene.uvs.forEach((u,k)=>{u.doc=p.docs[k]||null});
+ let cached=null;
+ if(old!==i&&mesh===prior&&!uvMode){
+  cached=takeBake(i,p.r);
+  keepBake(mesh.ranges[old],{R,posT,nrmT,geoT,bfbo,bIdx});
+  posT=[];nrmT=[];geoT=[];bfbo=[];
+ }
  if(R!==p.r)allocTex(p.r,true);
  for(let j=0;j<2;j++)if(!comp[j]){
   if(p.colour){comp[j]=p.colour.tex;cfbo[j]=p.colour.fbo;p.colour=null;}
-  else{comp[j]=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(T2);cfbo[j]=mkFbo([comp[j]]);}
+  else allocComposite(j);
  }
  for(const key of ['colour','packed','blur','normal'])if(p[key]){freeSurf(p[key]);p[key]=null;}
  if(p.snapshot){gl.deleteTexture(p.snapshot);p.snapshot=null;}
@@ -3653,7 +3692,7 @@ function useSet(i){
   selClear();
  }
  if(uvMode)setMesh(mesh.src);
- uploadNormals();bakeUV();bakeMap=p.bakes;
+ uploadNormals();activateBake(cached);bakeMap=p.bakes;
  if(!layers.length)resetLayers();
  else{refreshSnap();compose();}
  syncState();syncSel();setResolutionField();depthDirty=dirty=true;
@@ -3704,6 +3743,12 @@ function prepareSets(lazy=false){
 }
 function pointSet(m){
  if(!scene.sets||uvMode||S||fileBusy||noModel)return;
+ if(tool==='brush'||tool==='eraser'){
+  if(depthDirty)renderDepth();
+  const {b,i}=dabPixel(m.gx,m.gy,is3()),id=b.rgba[i*4+3];
+  if(!id)return;
+  if(id<255||scene.sets.length<256){selectSet(id-1);return;}
+ }
  const face=triHit(m.gx,m.gy);
  if(face>=0)selectSet(mesh.src[face*30+9]);
 }
@@ -3810,47 +3855,90 @@ function startMaterialStroke(){
  if(is3())S.sharedUV=sharedUVTiles();
  if(!$('#optAcross').checked)return;
  if((tool==='smudge'||tool==='heal')&&!$('#'+tool+'Seams').checked)return;
- S.across={pages:new Map(),blocks:new Map(),origin:scene.cur,key:lyT(layers[active]),target,selected:hasSel};
+ S.across={pages:new Map(),origin:scene.cur,key:lyT(layers[active]),target,selected:hasSel};
 }
 
-// Alpha of the viewport normal buffer is a material id. Read small blocks
-// once per gesture without redrawing the mesh or touching mixer colours.
+// The depth and normal/material attachments are invariant until renderDepth.
+// Cache only small blocks under the pen, capped even on high DPI monitors.
+// Leave the exact 24-tap off-mesh search to the original shader.
+// Eight blocks hold at most 9 MiB of raw screen data.
+const dabBlocks=new Map(),dabSide=384;
+let dabRevision=-1,dabReadback;
+function dabBlock(x,y,depth){
+ if(dabRevision!==viewDepthRevision){dabBlocks.clear();dabRevision=viewDepthRevision;}
+ const key=y*W+x;
+ let b=dabBlocks.get(key);
+ if(b&&(!depth||b.z))return b;
+ const w=Math.min(dabSide,W-x),h=Math.min(dabSide,H-y);
+ gl.bindFramebuffer(F,dfbo);
+ try{
+  if(!b){
+   b={w,h,rgba:new Uint8Array(w*h*4)};
+   gl.readBuffer(gl.COLOR_ATTACHMENT1);
+   gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b.rgba);
+   if(dabBlocks.size>=8)dabBlocks.delete(dabBlocks.keys().next().value);
+   dabBlocks.set(key,b);
+  }
+  if(depth){
+   gl.readBuffer(gl.COLOR_ATTACHMENT0);
+   dabReadback??=new Float32Array(4*dabSide*dabSide);
+   gl.readPixels(x,y,w,h,gl.RGBA,gl.FLOAT,dabReadback);
+   b.z=new Float32Array(w*h);
+   for(let i=0;i<w*h;i++)b.z[i]=dabReadback[i*4];
+  }
+ }finally{gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(F,null);}
+ return b;
+}
+function dabPixel(gx,gy,depth=true){
+ const x=clamp(gx|0,0,W-1),y=clamp(gy|0,0,H-1),u=x%dabSide,v=y%dabSide;
+ const b=dabBlock(x-u,y-v,depth);
+ return {b,i:v*b.w+u};
+}
+function dabDepths(arr,total){
+ if(!S||S.kind||!is3()||total>64)return false;
+ for(let a=0;a<total*4;a+=4){
+  const {b,i}=dabPixel(arr[a],arr[a+1]);
+  if(!(b.z[i]>0))return false;
+  dd3[a]=b.z[i];
+  for(let k=0;k<3;k++)dd3[a+k+1]=Math.fround(b.rgba[i*4+k]/255)*2-1;
+ }
+ return true;
+}
+
+// Alpha of the viewport normal buffer is a material id.
 function strokePages(run,pr,du){
- const hits=new Set(),tipRadius=Math.max(.75,tipK());
- if(run.revision!==viewDepthRevision){run.blocks.clear();run.revision=viewDepthRevision;}
+ const hits=new Set(),tipRadius=tipK();
  if(OPT.sym||!OPT.occ||(is3()&&(!OPT.wrap||B.tangent))){
   // Mirrored or through-surface dabs can land outside the visible footprint.
   for(let i=0;i<scene.sets.length;i++)hits.add(i);
  }else{
-  const side=128;
-  function scan(d){
-   const radius=Math.ceil(d.size*tipRadius+4+(B.soft||0)*4);
+  const side=dabSide,stride=side/8;
+  function scan(d,k){
+   const radius=Math.ceil(d.size*k+4+(B.soft||0)*4);
    const x0=Math.max(0,Math.floor(d.x-radius)),x1=Math.min(W,Math.ceil(d.x+radius));
    const y0=Math.max(0,Math.floor(d.y-radius)),y1=Math.min(H,Math.ceil(d.y+radius));
    for(let y=y0-y0%side;y<y1;y+=side)for(let x=x0-x0%side;x<x1;x+=side){
-    const key=y*W+x,w=Math.min(side,W-x),h=Math.min(side,H-y);
-    let ids=run.blocks.get(key);
+    const b=dabBlock(x,y,is3()),{w,h,rgba}=b;
+    let ids=b.ids;
     if(!ids){
-     const rgba=new Uint8Array(w*h*4);
-     gl.bindFramebuffer(F,dfbo);gl.readBuffer(gl.COLOR_ATTACHMENT1);
-     try{gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba);}
-     finally{gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(F,null);}
      // Store the unique material ids of each 8x8 cell. The GPU still
      // tests the exact brush shape before any pixel can be committed.
-     ids=Array.from({length:256},()=>[]);
+     ids=Array.from({length:stride*stride},()=>[]);
      for(let v=0;v<h;v++)for(let u=0;u<w;u++){
-      const id=rgba[4*(v*w+u)+3],cell=ids[(v>>3)*16+(u>>3)];
+      const id=rgba[4*(v*w+u)+3],cell=ids[(v>>3)*stride+(u>>3)];
       if(id&&!cell.includes(id-1))cell.push(id-1);
      }
-     run.blocks.set(key,ids);
+     b.ids=ids;
     }
     const l=(Math.max(x,x0)-x)>>3,r=(Math.min(x+w,x1)-x-1)>>3;
     const bottom=(Math.max(y,y0)-y)>>3,top=(Math.min(y+h,y1)-y-1)>>3;
-    for(let v=bottom;v<=top;v++)for(let u=l;u<=r;u++)
-     for(const id of ids[v*16+u])hits.add(id);
+    for(let v=bottom;v<=top;v++)for(let u=l;u<=r;u++){
+     const dx=Math.max(0,Math.abs(d.x-x-u*8-4)-4),dy=Math.max(0,Math.abs(d.y-y-v*8-4)-4);
+     if(dx*dx+dy*dy<=radius*radius)for(const id of ids[v*stride+u])hits.add(id);
+    }
    }
   }
-  pr.forEach(scan);du.forEach(scan);
+  pr.forEach(d=>scan(d,tipRadius));du.forEach(d=>scan(d,.7072));
   // Zero is background. The last two ids share the saturated byte.
   if(scene.sets.length===256&&hits.has(254))hits.add(255);
  }
@@ -3901,6 +3989,40 @@ function bindStrokeContext(c){
   ut0,ut1,ufb3,u3Idx,u3R,u3Used,TB,TD,CS,TR,below,comp,cfbo,cIdx,compL,compR,
   scratch,CM,ax,NB,hc,hfbo,hIdx,hR,hFmt,S}=c);
 }
+// Reuse a single auxiliary page's cleared working buffers during a burst
+// of strokes. Never retain a selection, a layer, or a displayed composite.
+let spareDabs=null,spareTimer=0;
+function dropSpareDabs(){
+ clearTimeout(spareTimer);
+ if(!spareDabs)return;
+ const c=spareDabs;spareDabs=null;
+ for(const t of [...c.ut0,...c.ut1,c.strokeUV])if(t)gl.deleteTexture(t);
+ for(const f of [...c.ufb3,c.ufbo])if(f)gl.deleteFramebuffer(f);
+}
+function parkDabs(c){
+ dropSpareDabs();
+ spareDabs={R:c.R,ut0:c.ut0,ut1:c.ut1,ufb3:c.ufb3,u3R:c.u3R,strokeUV:c.strokeUV,ufbo:c.ufbo};
+ spareTimer=setTimeout(dropSpareDabs,12000);
+}
+function strokeBuffers(p){
+ R=p.r;
+ gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+ for(let k=0;k<2;k++)allocComposite(k);
+ hasSel=!!p.sel;
+ sel=p.sel||{tex:whiteT};
+ scratch=mkL();
+ if(spareDabs?.R===R){
+  clearTimeout(spareTimer);
+  ({ut0,ut1,ufb3,u3R,strokeUV,ufbo}=spareDabs);
+  spareDabs=null;
+  for(const f of ufb3){gl.bindFramebuffer(F,f);gl.clear(gl.COLOR_BUFFER_BIT);}
+ }else{
+  dropSpareDabs();
+  strokeUV=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);
+  ufbo=mkFbo([strokeUV]);
+ }
+ clearUV();
+}
 function startStrokePage(page,run){
  const {p}=page;
  layers=p.layers.slice();groups=p.groups;active=page.a;target=run.target;
@@ -3915,9 +4037,9 @@ function startStrokePage(page,run){
  CM={...CM,a:null,b:null,fa:null,fb:null,r:0,stale:true};
  NB={...NB,tex:null,fbo:null,vm:null,vl:null,T:null,G:null,res:0,stale:true,dn:true};
  hc=[];hfbo=[];hIdx=-1;hR=0;
- allocTex(p.r,true);
- if(p.sel){freeSurf(sel);sel=p.sel;hasSel=true;}
- bakeUV(true);uvClean=true;tdReset();
+ const cached=takeBake(page.i,p.r);
+ strokeBuffers(p);
+ activateBake(cached,true);tdReset();
  if(is3())page.sharedUV=sharedUVTiles();
  if(!layers.length){
   const base=newLayer(T('Fondo'));fillBase(base);
@@ -3991,10 +4113,9 @@ function releaseStrokePage(page,keep=false){
   c.hc.forEach((t,k)=>free(t,c.hfbo[k]));
   c.ax.sc.forEach((t,k)=>free(t,c.ax.sf[k]));
   free(c.ax.tex,c.ax.fbo);free(c.CM.a,c.CM.fa);free(c.CM.b,c.CM.fb);
-  free(c.coverageTex);free(c.strokeUV,c.ufbo);free(c.below.tex);
-  for(const t of [...c.ut0,...c.ut1,...c.posT,...c.geoT,...c.nrmT])if(t)gl.deleteTexture(t);
-  for(const f of [...c.ufb3,...c.bfbo])if(f)gl.deleteFramebuffer(f);
-  if(c.sel&&c.sel!==p.sel)freeSurf(c.sel);
+  free(c.coverageTex);free(c.below.tex);
+  keepBake(mesh.ranges[page.i],c);
+  parkDabs(c);
   if(c.scratch)freeSurf(c.scratch);
   const old=NB;NB=c.NB;
   if(keepTex.has(NB.tex))NB.tex=NB.fbo=null;
@@ -4087,16 +4208,16 @@ function moveMaterialStroke(o,back){
 // A UV position texture stores only the last triangle at a texel. Identify
 // other surfaces sharing its UVs once per mesh and resolution. These tiles
 // also need the mesh projection; unrelated texels keep the native 3D tip.
-function sharedUVTiles(){
- const range=mesh.ranges[scene.cur];
+function sharedUVTiles(index=scene.cur,position=posT[bIdx]){
+ const range=mesh.ranges[index];
  if(range.testSize===R)return range.shared;
  if(!P.sharedUV)P.sharedUV=prog(VS_UV,HEAD+'in vec3 vPos;uniform highp sampler2D uP;out vec4 o;'+sharedUVTest+
   'void main(){if(!otherSurface(vPos))discard;o=vec4(1.);}');
  const q=P.sharedUV;
  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.viewport(0,0,R,R);
  gl.bindFramebuffer(F,scratch.fbo);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
- gl.useProgram(q.p);bind(0,posT[bIdx],q.u.uP);gl.uniform2f(q.u.uOff,0,0);
- gl.bindVertexArray(mesh.vao);paintFaces();
+ gl.useProgram(q.p);bind(0,position,q.u.uP);gl.uniform2f(q.u.uOff,0,0);
+ gl.bindVertexArray(mesh.vao);paintFaces(index);
  const list=alphaTiles(scratch.tex,R/TGN);
  range.shared=list.length?list:null;range.testSize=R;
  return range.shared;
@@ -4186,7 +4307,7 @@ function viewportJoins(){
  }
  gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
 }
-function setMesh(src){dropRetouch();
+function setMesh(src){discardSpareBake();dropSpareDabs();dropRetouch();
  if(bakeMap.uvDir){freeSurf(bakeMap.uvDir);delete bakeMap.uvDir;}
  for(const id of ['healSeams','smudgeSeams'])$('#'+id).disabled=uvMode||tilMode();
  polygonLasso.cancel();pivot=null;const rawT=tilMode();let ou=0,ov=0;if(rawT){ou=1e9;ov=1e9;for(let i=0;i<src.length;i+=10){ou=Math.min(ou,src[i+6]);ov=Math.min(ov,src[i+7]);}ou=Math.floor(ou+1e-4);ov=Math.floor(ov+1e-4);let mu=-1e9,mv=-1e9;for(let i=0;i<src.length;i+=10){mu=Math.max(mu,src[i+6]);mv=Math.max(mv,src[i+7]);}tileN=[Math.max(1,Math.ceil(mu-ou-1e-4)),Math.max(1,Math.ceil(mv-ov-1e-4))];}else tileN=[1,1];if(mesh){if(mesh.indices)gl.deleteBuffer(mesh.indices);if(mesh.joinBuffer)gl.deleteBuffer(mesh.joinBuffer);gl.deleteBuffer(mesh.vbo);gl.deleteBuffer(mesh.ob);gl.deleteVertexArray(mesh.vao);}
@@ -4281,7 +4402,8 @@ function bakeCoverage(){
  gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fb);
  gl.bindTexture(T2,coverageTex);gl.generateMipmap(T2);
 }
-function bakeUV(keepRelief=false){if(!keepRelief)resetParticleRelief();geoStamp=(geoStamp|0)+1;compWrap();if(!posT[1]){posT[1]=mkTex(R,R,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);nrmT[1]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);geoT[1]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);bfbo[1]=mkFbo([posT[1],nrmT[1],geoT[1]]);}
+function bakeUV(keepRelief=false){if(!keepRelief)resetParticleRelief();geoStamp=(geoStamp|0)+1;compWrap();
+ for(let i=0;i<2;i++)if(!posT[i]){posT[i]=mkTex(R,R,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);nrmT[i]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);geoT[i]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);bfbo[i]=mkFbo([posT[i],nrmT[i],geoT[i]]);}
  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,R,R);gl.bindFramebuffer(F,bfbo[0]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
  gl.useProgram(P.uv.p);gl.uniform2f(P.uv.u.uOff,0,0);gl.bindVertexArray(mesh.vao);paintFaces();bIdx=0;
  gl.useProgram(P.dil.p);if(!tilMode())for(let i=0;i<8;i++){gl.bindFramebuffer(F,bfbo[1-bIdx]);bind(0,posT[bIdx],P.dil.u.uP);bind(1,nrmT[bIdx],P.dil.u.uN);bind(2,geoT[bIdx],P.dil.u.uG);full();bIdx=1-bIdx;}
@@ -4316,21 +4438,33 @@ const FS_MIPD=HEAD+'uniform sampler2D uT;out vec4 o;void main(){ivec2 p=ivec2(gl
 // del completamento, recupera il lavoro già inviato senza rifarlo.
 function prepareTileBounds(){
  const stamp=geoStamp;
- if(!window.requestIdleCallback||!/Metal/i.test(window.__gpu?.renderer))return;
+ if(!window.requestIdleCallback||(R<2048&&!/Metal/i.test(window.__gpu?.renderer)))return;
  requestIdleCallback(()=>{
   if(stamp!==geoStamp||S||noModel||uvMode||tilMode()||!TD.on||document.hidden||gl.isContextLost())return;
   tboxReady(true);
+  if(is3()&&R>=2048&&!fileBusy){
+   ensure3();gl.bindFramebuffer(F,null);
+   if(spareBake?.R===R&&scene.sets?.length===2&&$('#optAcross').checked)tboxReady(true,spareBake);
+  }
  });
 }
-function tboxReady(defer=false){
- const key=posT[bIdx];
+function tboxReady(defer=false,spare=null){
+ const key=spare?spare.posT[spare.bIdx]:posT[bIdx];
  if(!key||!mesh||noModel)return null;
  if(TB&&TB.tex===key&&TB.R===R&&TB.stamp===geoStamp){
   if(!defer&&TB.finish)TB.finish();
   return TB.ok?TB:null;
  }
- const entry=TB={tex:key,R,stamp:geoStamp,ok:false,box:null,list:null,scr:null};
+ const entry={tex:key,R,stamp:geoStamp,ok:false,box:null,list:null,scr:null};
+ if(!spare)TB=entry;
+ const current=()=>geoStamp===entry.stamp&&R===entry.R&&
+  (spare?spare===spareBake:TB===entry&&posT[bIdx]===key);
  if(R%TGN||R<TGN*4)return null;
+ const range=spare?spare.range:scene.sets&&mesh.ranges[scene.cur];
+ if(range?.bounds?.size===R){
+  const {box,list}=range.bounds;
+  Object.assign(entry,{box,list,ok:true});return entry;
+ }
  const textures=[],buffers=[];
  let fence=null;
  const cleanup=()=>{
@@ -4350,7 +4484,7 @@ function tboxReady(defer=false){
   gl.bindFramebuffer(F,null);
   entry.finish=()=>{
    try{
-    if(TB!==entry||geoStamp!==entry.stamp||R!==entry.R||posT[bIdx]!==key||gl.isContextLost())return;
+    if(!current()||gl.isContextLost())return;
     gl.bindFramebuffer(F,f2);
     const rd=[0,1,2,3].map(k=>{
      const px=new Float32Array(TGA*4);
@@ -4360,6 +4494,11 @@ function tboxReady(defer=false){
     /* Per ogni riquadro due scatole [min xyz, max xyz]. Una scatola vuota ha min > max. */
     const box=new Float32Array(TGA*12),list=[];for(let i=0;i<TGA;i++){if(!(rd[0][i*4+3]>0))continue;list.push(i);for(let h=0;h<2;h++)for(let k=0;k<3;k++){box[i*12+h*6+k]=rd[h*2][i*4+k];box[i*12+h*6+3+k]=rd[h*2+1][i*4+k];}}
     entry.box=box;entry.list=new Uint32Array(list);entry.ok=list.length>0;
+    if(range&&entry.ok&&scene.sets.length<=8)range.bounds={size:R,box,list:entry.list};
+    if(defer&&range&&is3()&&!S&&!fileBusy&&!document.hidden){
+     const index=spare?mesh.ranges.indexOf(range):scene.cur;
+     if(index>=0)sharedUVTiles(index,key);
+    }
    }catch(err){console.error(err);entry.ok=false;}finally{cleanup();}
   };
   if(defer)fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
@@ -4368,7 +4507,7 @@ function tboxReady(defer=false){
    const deadline=performance.now()+1000;
    const poll=()=>{
     if(!entry.finish)return;
-    if(TB===entry&&geoStamp===entry.stamp&&performance.now()<deadline&&!gl.isContextLost()&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
+    if(current()&&performance.now()<deadline&&!gl.isContextLost()&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
      requestAnimationFrame(poll);return;
     }
     entry.finish();
@@ -5266,7 +5405,9 @@ const uC3=new Float32Array(MAXP*4),uN3=new Float32Array(MAXP*4),uT3=new Float32A
 /* profondità e normale sotto il centro di ogni colpo (dalla GPU), poi centro 3D, piano tangente e raggio (qui) */
 // Una lettura della superficie per le due punte quando entrano nello stesso gruppo.
 const depthBatch=new Float32Array(MAXP*4);
-function sampleDepthBatch(arr,total,read=true){if(!ddT){ddT=mkTex(MAXP,1,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);ddFbo=mkFbo([ddT]);}
+function sampleDepthBatch(arr,total,read=true){
+ if(read&&dabDepths(arr,total))return;
+ if(!ddT){ddT=mkTex(MAXP,1,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);ddFbo=mkFbo([ddT]);}
  const qd=P.dd;gl.bindFramebuffer(F,ddFbo);gl.viewport(0,0,total,1);gl.useProgram(qd.p);bind(0,maskT,qd.u.uDepthL);bind(1,vnT,qd.u.uNrmS);gl.uniform4fv(qd.u.uDab,arr);gl.uniform2f(qd.u.uRes,W,H);full();if(read)gl.readPixels(0,0,total,1,gl.RGBA,gl.FLOAT,dd3);}
 
 function dab3Frame(list,arr,C,N,T,Bv,bs,wr,offset=0,total=list.length,replay=false){if(!list.length)return;if(arr)sampleDepthBatch(arr,total);
@@ -5288,6 +5429,9 @@ function dabPass3(pr,du,pre,replay=false){ensure3();u3Used=true;uC3.fill(0);uC3d
  const wrp=!pre&&OPT.wrap&&!B.tangent;const together=!pre&&nd>0&&pr.length>0&&pr.length+nd<=MAXP;
  if(together){depthBatch.set(uDab);depthBatch.set(uDual.subarray(0,nd*4),pr.length*4);}
  if(pre)pre(bs);else dab3Frame(pr,together?depthBatch:uDab,uC3,uN3,uT3,uB3,bs,wrp,0,pr.length+(together?nd:0),replay);
+ // Resolve the footprint after perspective sizing, before issuing the
+ // expensive 3D draw so an uncached screen read cannot stall on it.
+ if(!pre&&!replay&&S?.across)queueMaterialDabs(pr,du);
  const nb1=bs.length;
  if(nd){if(!together)depthBatch.set(uDual);dab3Frame(du,together?null:depthBatch,uC3d,uN3d,uT3d,uB3d,bs,wrp,together?pr.length:0);}
  if(!bs.length)return;let bc=[0,0,0];bs.forEach(q=>{bc[0]+=q[0];bc[1]+=q[1];bc[2]+=q[2];});bc=bc.map(v=>v/bs.length);let br=0;bs.forEach(q=>{br=Math.max(br,Math.hypot(q[0]-bc[0],q[1]-bc[1],q[2]-bc[2])+q[3]);});
@@ -5304,7 +5448,6 @@ function dabPass3(pr,du,pre,replay=false){ensure3();u3Used=true;uC3.fill(0);uC3d
 function dabPass(pr,du){
  if(is3()){
   dabPass3(pr,du);
-  if(S.across)queueMaterialDabs(pr,du);
   if(S.sharedUV||S.across?.pages.size)sIdx=flatDabs(pr,du,W,H,st0,st1,sfbo,sIdx,sceneT,maskT,false,true);
   return;
  }
@@ -5671,11 +5814,15 @@ function frame(){const f0=performance.now();liveAdj?.tick(f0);liveMips.frame++;i
  if(queuedCursor){const {e,m,stroke}=queuedCursor;queuedCursor=null;if(S&&S===stroke){moveRing(m);hud(e,true);}}
  if(stageChanged||(rebuildSurface&&!S)||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S?.kind==='grad'&&S.pending){gradDraw(S.pending);S.pending=null;}else if(S&&!S.kind&&flush())paintStep();if(dirty){if(!S){syncTools?.();syncMapsPanel?.();}if(depthDirty)renderDepth();drawScene();dirty=false;lapse.capture();studio.capture();selectionOverlay();surfacePreview();overview.changed();}overview.tick(f0);}if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
 var PF={on:false,n:0,f:0,dab:0,proj:0,comp:0,draw:0,max:0};window.__pf=PF;function pfFrame(){const fin=()=>{if(!PF.fb){PF.tx=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);PF.fb=mkFbo([PF.tx]);PF.px=new Uint8Array(4);}gl.bindFramebuffer(F,PF.fb);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PF.px);return performance.now();};let t0=fin(),did=false;if(S&&!S.kind){did=flush();const t1=fin();PF.dab+=t1-t0;if(did){const tr=tdTake();TR=tr;let t2,t3;try{project();t2=fin();PF.proj+=t2-t1;compose();t3=fin();PF.comp+=t3-t2;}finally{TR=null;}tdDone(tr);PF.n++;PF.max=Math.max(PF.max,t3-t0);}}const t4=fin();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;PF.draw+=fin()-t4;PF.f++;}}
-function pointAt(m){if(uvMode)return null;if(depthDirty)renderDepth();const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);return unprojectDepth(m.gx,m.gy,px[0]);}
+function pointAt(m){if(uvMode)return null;if(depthDirty)renderDepth();
+ if(S&&!S.kind&&is3()){const {b,i}=dabPixel(m.gx,m.gy);return unprojectDepth(m.gx,m.gy,b.z[i]);}
+ const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);return unprojectDepth(m.gx,m.gy,px[0]);}
 function unprojectDepth(gx,gy,D){if(!(D>0))return null;
  const th=Math.tan(FOV/2),asp=W/H,sx=2*gx/W-1,sy=2*gy/H-1,kx=cam.ortho?cam.dist*th*asp:D*th*asp,ky=cam.ortho?cam.dist*th:D*th;return[0,1,2].map(i=>eye[i]+fwd[i]*D+camX[i]*sx*kx+camY[i]*sy*ky);}
 const ZMIN=.02;function zoomBy(f,m){const d0=cam.dist,d1=clamp(d0*f,uvMode?.08:ZMIN,12);if(d1===d0)return;const Pz=m&&(f<1||motion.anchor==='cursor')?pointAt(m):null;cam.dist=d1;if(Pz){const k=d1/d0;cam.tx=Pz[0]+(cam.tx-Pz[0])*k;cam.ty=Pz[1]+(cam.ty-Pz[1])*k;cam.tz=Pz[2]+(cam.tz-Pz[2])*k;}depthDirty=dirty=true;}
-function hit(m){if(noModel)return false;if(depthDirty)renderDepth();const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);return px[0]>0;}
+function hit(m,paint=false){if(noModel)return false;if(depthDirty)renderDepth();
+ if(paint&&(tool==='brush'||tool==='eraser')&&is3()){const {b,i}=dabPixel(m.gx,m.gy);return b.z[i]>0;}
+ const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);return px[0]>0;}
 var pickOld=null,pickP=0,pickOn=false;
 function pickMove(m){if(!pickOn)return;pickRing.style.transform='translate('+(m.x-23)+'px,'+(m.y-23)+'px)';}
 function pickEnd(){if(!pickOn)return;pickOn=false;pickOld=null;pickRing.hidden=true;}
@@ -12027,7 +12174,7 @@ function selDo(fn){
 }
 function selectionChange(fn){if(S)return;const had=hasSel,b=selSnap();fn();if(!had&&!hasSel)return;const a=selSnap();return {bytes:R*R*((b?1:0)+(a?1:0)),refs:[],srefs:[],undo(){selRest(b);},redo(){selRest(a);},free(){if(b)gl.deleteTexture(b.t);if(a)gl.deleteTexture(a.t);}};}
 /* ---------- v78. Zona franca: appena fuori dal profilo del modello il clic vale ancora come "sul modello" ---------- */
-function hitNear(m){if(hit(m))return true;if(noModel)return false;const r=Math.round(clamp(B&&B.size?B.size/2:14,14,40)*dpr),gx=m.gx|0,gy=m.gy|0,x0=clamp(gx-r,0,W-1),y0=clamp(gy-r,0,H-1),w=Math.min(W-x0,gx+r+1-x0),h=Math.min(H-y0,gy+r+1-y0);if(w<1||h<1)return false;
+function hitNear(m){if(hit(m,true))return true;if(noModel)return false;const r=Math.round(clamp(B&&B.size?B.size/2:14,14,40)*dpr),gx=m.gx|0,gy=m.gy|0,x0=clamp(gx-r,0,W-1),y0=clamp(gy-r,0,H-1),w=Math.min(W-x0,gx+r+1-x0),h=Math.min(H-y0,gy+r+1-y0);if(w<1||h<1)return false;
  const px=new Float32Array(w*h*4);gl.bindFramebuffer(F,dfbo);gl.readPixels(x0,y0,w,h,gl.RGBA,gl.FLOAT,px);const cx=gx-x0,cy=gy-y0,r2=r*r;for(let j=0;j<h;j+=2)for(let i=0;i<w;i+=2){if(px[(j*w+i)*4]>0){const dx=i-cx,dy=j-cy;if(dx*dx+dy*dy<=r2)return true;}}return false;}
 function hexHue(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return 0;const n=parseInt(m[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(d<1e-5)return 0;let t=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;t/=6;return t<0?t+1:t;}
 /* ---------- v78. Pannelli volanti (Compose, Normal map): si ridimensionano e si agganciano agli altri pannelli ---------- */
@@ -13200,7 +13347,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Bacchetta magica e Secchiello attraversano i materiali con texture indipendenti in 3D. La tolleranza resta riferita al colore del clic iniziale. Annulla agisce su tutti i materiali coinvolti.','Magic Wand and Bucket cross materials with independent textures in 3D. Tolerance always uses the colour of the initial click. Undo restores all affected materials together.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Pennellate più fluide sulle texture 4K. PAN riutilizza la proiezione dei materiali e prepara il pennello prima del primo tratto, anche quando si dipinge tra materiali diversi.','Smoother strokes on 4K textures. PAN reuses material projections and prepares the brush before the first stroke, including when painting across materials.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -16173,9 +16320,25 @@ const radial=(()=>{
  return {settings};
 })();
 
+// Some drivers compile the final draw on first use. Submit the three
+// brush paths once during startup with zero dabs, before any user state
+// is bound. Match both framebuffer formats and never wait for the GPU.
+function primeBrushPrograms(){
+ const floatTarget=()=>mkTex(1,1,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);
+ const a=floatTarget(),b=floatTarget(),c=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
+ const screen=mkFbo([a,b]),surface=mkFbo([a,c]);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(T2,whiteT);gl.viewport(0,0,1,1);
+ for(const q of [P.dab3,P.round3,P.dab]){
+  gl.bindFramebuffer(F,q===P.dab?screen:surface);
+  gl.useProgram(q.p);full();
+ }
+ gl.bindFramebuffer(F,null);gl.useProgram(null);
+ gl.deleteFramebuffer(screen);gl.deleteFramebuffer(surface);
+ for(const t of [a,b,c])gl.deleteTexture(t);
+}
 /* ---------- avvio ---------- */
 ['click','change','input','keyup','pointerup'].forEach(t=>document.addEventListener(t,()=>{dirty=depthDirty=true;setTimeout(()=>{dirty=depthDirty=true;},120);setTimeout(()=>{dirty=true;},450);},true));
-(async()=>{try{await Promise.all(Object.entries(TIPS_SRC).map(([k,v])=>loadTip(k,v)));}catch(e){say('Non sono riuscito a caricare le punte dei pennelli.',0);return;}
+(async()=>{primeBrushPrograms();try{await Promise.all(Object.entries(TIPS_SRC).map(([k,v])=>loadTip(k,v)));}catch(e){say('Non sono riuscito a caricare le punte dei pennelli.',0);return;}
  await prepareToyPaint();
  makeSpatula();smudgeB=brushes.find(b=>b.id==='sfumino');paintB=brushes[0];resize();allocTex(R);setModel('sword');if(/[?&]empty\b/.test(location.search))setEmpty(true);buildParams();bsInit();buildBrushes();selectBrush(0);syncColor();pushRecent();
  // Interfaccia del collegamento locale e comandi Sidecar.

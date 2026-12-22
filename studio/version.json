@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 148,
+ "version": 149,
  "file": "index.html",
- "sha256": "e06dd25a421aec7237c563e0b21a877eedb94085da9ff758c32b85956a873e9e",
- "note": "Bacchetta magica e Secchiello attraversano i materiali con texture indipendenti in 3D. La tolleranza resta riferita al colore del clic iniziale. Annulla agisce su tutti i materiali coinvolti."
+ "sha256": "f8a727f2a083d441fcc0f099b165b4217df9dbeb1f9e0fa7cd193cce91415610",
+ "note": "Pennellate più fluide sulle texture 4K. PAN riutilizza la proiezione dei materiali e prepara il pennello prima del primo tratto, anche quando si dipinge tra materiali diversi."
 }
