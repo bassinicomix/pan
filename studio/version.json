@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 132,
+ "version": 133,
  "file": "index.html",
- "sha256": "932bf77947752a3c39a62168e39119f6b97af7d9dd99d43c6ca5f90295c3ad84",
- "note": "PAN Studio 1.0.8 · build 132. Riunisce gli strumenti per materiali e Blender con il reticolo più leggero, la protezione del tratto dai tocchi involontari e i controlli sui salvataggi. Installa l’app completa per aggiornare anche il Bridge e WinTab."
+ "sha256": "3f109aa78d5e4caf23e2faac9dd85f73b4fe244cb016c4bd7bf7aff0864c60cb",
+ "note": "PAN Studio 1.0.8 · build 133. Le particelle seguono le normal map e il rilievo dipinto. Migliorati primo tratto su Mac, bacchetta, secchiello, sfumatura, maschere, anteprime e protezione dei progetti."
 }
