@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="136">
+<meta name="lab-version" content="137">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1495,8 +1495,6 @@ body:not(.noanim) .proppop:not([hidden]){animation:panSide .16s var(--ease)}
 .topt>p.tdesc:hover{color:var(--text)}
 #condBox{margin-top:6px}
 #condBox:not(.on){display:none}
-#condBox>label:first-child{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
-#condBox>label:first-child select{grid-column:auto}
 
 /* --- HUD della penna: compare solo quando la penna lavora --- */
 .hud{transition:opacity .35s ease,transform .35s var(--ease)}
@@ -2250,10 +2248,39 @@ body.noui .previewDivider,.previewDivider[hidden],.previewMenu[hidden]{display:n
 .dk .dkb>.paintOnlyStrip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-content:start;gap:3px}
 .paintOnlyStrip .onlyFilter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:58px;
  color:var(--text);border-radius:7px;background:var(--raise);font-size:11px;padding:0;cursor:pointer;border:1px solid transparent}
+.dk.paintDock .onlyFilter span{font-size:10.5px;letter-spacing:-.15px}
 .onlyFilter svg{height:23px;width:23px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .paintOnlyStrip .onlyFilter:hover{border-color:var(--accent)}
 .paintOnlyStrip .onlyFilter[aria-pressed=true]{color:var(--text);background:color-mix(in srgb,var(--accent) 25%,var(--raise));border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
 .onlyFilter:focus-visible{outline:2px solid var(--text);outline-offset:1px}
+
+.paintOnlyStrip>.onlyDockHead,.paintOnlyStrip>#condBox{grid-column:1/-1}
+.paintOnlyStrip>.onlyDockHead,.onlyHandle,.onlyRow{display:flex;align-items:center;gap:4px}
+.onlyHandle{flex:1;cursor:grab;touch-action:none;user-select:none;min-height:26px;font-size:12px}
+.onlyHandle:active{cursor:grabbing}
+.onlyHandle .grip{height:16px;width:10px;opacity:.65}
+.onlyHandle:hover .grip{opacity:1}
+.onlyDockHead .ib{width:24px;height:24px;color:var(--muted)}
+.onlyDockHead .ib:hover{color:var(--text);background:var(--raise)}
+.onlyDockHead .onlyClose .ic{width:13px;height:13px}
+.paintOnlyStrip #condBox{gap:5px;margin-top:7px}
+.paintOnlyStrip #condBox .cr{grid-template-columns:66px minmax(0,1fr) 25px;gap:6px;min-height:23px}
+.paintOnlyStrip #condBox .cr input{grid-column:2;grid-row:1;min-width:0}
+.paintOnlyStrip #condBox .cr output{grid-column:3;grid-row:1;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.paintOnlyStrip #condBox .onlyEdit{min-width:0;flex:1;height:26px;border:0;font-weight:600;cursor:pointer}
+.paintOnlyStrip #condBox .onlyEdit:disabled{opacity:1;background:none;appearance:none;color:var(--text);padding-left:0;cursor:default}
+.onlyReset,.onlyMix{border:0;height:26px;cursor:pointer;padding:0 7px;background:var(--raise);color:var(--text);font-size:12px;font-weight:550;border-radius:5px}
+.onlyReset{color:var(--text);background:none}
+.onlyReset:hover,.onlyMix:hover{color:var(--text);background:color-mix(in srgb,var(--accent) 15%,var(--raise))}
+.dk.paintDock .dkb>.paintOnlyStrip{flex:none;padding-top:5px;margin-top:9px;border-top:1px solid var(--line)}
+.dk.paintDock .dkb>.lpanel{flex:1 1 0}
+@media(min-width:901px){
+ .dk.horizontal.paintDock[data-act=tools]>.dkb{flex-direction:row}
+ .dk.horizontal.paintDock .dkb>.lpanel{min-width:370px}
+ .dk.horizontal.paintDock .dkb>.paintOnlyStrip{width:246px;margin:0 0 0 8px;padding:0 0 0 10px;border-top:none;border-left:1px solid var(--line)}
+ .dk.horizontal[data-act=paintOnly] .dkb>.paintOnlyStrip:has(#condBox.on){grid-template-columns:repeat(5,minmax(40px,1fr)) minmax(210px,1.8fr);align-items:center}
+ .dk.horizontal[data-act=paintOnly] .paintOnlyStrip #condBox{grid-column:6;margin:0 0 0 7px}
+}
 
 </style>
 
@@ -2860,7 +2887,7 @@ const STROKE_RESULT=` vec4 s0=textureLod(uS0,uv,0.),s1=textureLod(uS1,uv,0.);
  }else if(uGrainKind==1&&uMode>0)a=s1.r>.004?s0.a*min(blend(s1.r,s1.g*uAmt)/s1.r,1./max(s0.a,1e-4)):0.;
  if(uPatOn==1&&s1.r>.004&&a>0.){float t=textureLod(uPat,vec2(uv.x,1.-uv.y)*vec2(textureSize(uDepth,0))*uPatS,uPatL).r;if(uPatP.y>.5)t=1.-t;t=clamp((t-.5)*(1.+uPatP.w)+.5+uPatP.z,0.,1.);float f=mix(s1.r,patF(s1.r,t,uPatM),uPatP.x);a*=min(f/s1.r,1./max(a,1e-4));}
  return vec4(s0.rgb,clamp(a*face,0.,1.));}`;
-const FS_PROJ=HEAD+PATTERN_GLSL+TILE_GLSL+GRADIENT_GLSL+`uniform int uThrough;uniform vec2 uCanvas;uniform int uGuard;uniform float uWorld;uniform sampler2D uInfluence;uniform int uInfluenced;uniform sampler2D uCondMap;uniform int uCond,uBakedDir;uniform float uCondA,uCondS;uniform sampler2D uP,uG,uS0,uS1;uniform highp sampler2D uDepth;uniform mat4 uVP;uniform vec3 uCam;uniform int uMode,uCull,uOcc,uSym,uHasSel,uOrtho,uRaw;uniform vec3 uFwd;uniform sampler2D uSel,uN2,uState;uniform float uPx,uAmt,uSoftP;out vec4 o;
+const FS_PROJ=HEAD+PATTERN_GLSL+TILE_GLSL+GRADIENT_GLSL+`uniform int uThrough;uniform vec2 uCanvas;uniform int uGuard;uniform float uWorld;uniform sampler2D uInfluence;uniform int uInfluenced;uniform sampler2D uCondMap,uCondCavity,uCondEdge,uCondMix;uniform int uCond,uBakedDir;uniform vec4 uCondA,uCondS;uniform sampler2D uP,uG,uS0,uS1;uniform highp sampler2D uDepth;uniform mat4 uVP;uniform vec3 uCam;uniform int uMode,uCull,uOcc,uSym,uHasSel,uOrtho,uRaw;uniform vec3 uFwd;uniform sampler2D uSel,uN2,uState;uniform float uPx,uAmt,uSoftP;out vec4 o;
 ${GRAIN_BLEND}
 float worldTile(vec3 p,vec3 n){
  if(uWorld==0.)return tileValue(gl_FragCoord.xy);
@@ -2885,9 +2912,20 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 P=texelFetch(uP,ip,0);o=vec4(0.
   }
  }else if(uSym>0){vec3 m=vec3(uSym==1?-1.:1.,uSym==2?-1.:1.,uSym==3?-1.:1.);vec4 r=contrib(P.xyz*m,G*m,Ns*m);if(r.a>o.a)o=r;}
  if(uHasSel==1)o.a*=texelFetch(uSel,ip,0).r;
- if(uInfluenced==1)o.a*=texelFetch(uInfluence,ip,0).r; if(uCond>0){float cv=1.;if(uCond<3){vec3 Nc=normalize(texelFetch(uN2,ip,0).xyz);
-  if(uBakedDir==1){vec4 d=texelFetch(uCondMap,ip,0);if(d.a>.5)Nc=normalize(d.xyz*2.-1.);}
-  cv=(uCond==1?Nc.y:-Nc.y)*.5+.5;}else{float mp=texelFetch(uCondMap,ip,0).r;cv=mp;}o.a*=uCond==6?0.:uCond==5?cv:smoothstep(uCondA-uCondS,uCondA+uCondS,cv);}}`;
+ if(uInfluenced==1)o.a*=texelFetch(uInfluence,ip,0).r;
+ // Each selected condition attenuates the same stroke. A zero in any mask wins.
+ if((uCond&3)!=0){
+  vec3 Nc=normalize(texelFetch(uN2,ip,0).xyz);
+  if(uBakedDir==2)Nc.y=texelFetch(uCondMap,ip,0).r*2.-1.;
+  else if(uBakedDir==1){vec4 d=texelFetch(uCondMap,ip,0);if(d.a>.5)Nc=normalize(d.xyz*2.-1.);}
+  if((uCond&1)!=0)o.a*=smoothstep(uCondA.x-uCondS.x,uCondA.x+uCondS.x,.5+.5*Nc.y);
+  if((uCond&2)!=0)o.a*=smoothstep(uCondA.y-uCondS.y,uCondA.y+uCondS.y,.5-.5*Nc.y);
+ }
+ if((uCond&4)!=0)o.a*=smoothstep(uCondA.z-uCondS.z,uCondA.z+uCondS.z,texelFetch(uCondCavity,ip,0).r);
+ if((uCond&8)!=0)o.a*=smoothstep(uCondA.w-uCondS.w,uCondA.w+uCondS.w,texelFetch(uCondEdge,ip,0).r);
+ if((uCond&16)!=0)o.a*=texelFetch(uCondMix,ip,0).r;
+ if(uCond==32)o.a=0.;
+}`;
 const GL_APPLY=`vec4 applyS(vec4 L,vec4 s,int er,int lk){
  if(s.a<=0.)return L;
  if(er==1)return vec4(L.rgb,L.a*(1.-s.a));
@@ -3092,7 +3130,7 @@ function allocTex(res){dropLayers();dropBakes();drop3();R=res;[...posT,...nrmT,.
  if(sel)freeSurf(sel);sel=mkL();gl.bindTexture(T2,sel.tex);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);hasSel=false;
  scratch=mkL();strokeUV=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);ufbo=mkFbo([strokeUV]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}
 function ids(d8,o=0,m=0){const n=d8.length/8,out=new Float32Array(n*10);for(let i=0;i<n;i++){out.set(d8.subarray(i*8,i*8+8),i*10);out[i*10+8]=o;out[i*10+9]=m;}return out;}
-var STAGE=[.224,.224,.235];var tileN=[1,1],COND={mode:0,a:.4,s:.7};var lastGen=null;var nmapT=null,viewMode=1,wire3d=false,wireUv=true,bakeMap={};const VIEWS=['','colore con la luce','solo il colore dipinto','rilievo dalla pittura (normal map)','compose, come nel gioco','occlusione ambientale','curvatura','incavi','bordi','maschera combinata'];function relView(){return viewMode===3||viewMode===4;}
+var STAGE=[.224,.224,.235];var tileN=[1,1],COND={mode:0,mask:0,width:[.4,.4,.75,.75],contrast:[.7,.7,.7,.7]};var lastGen=null;var nmapT=null,viewMode=1,wire3d=false,wireUv=true,bakeMap={};const VIEWS=['','colore con la luce','solo il colore dipinto','rilievo dalla pittura (normal map)','compose, come nel gioco','occlusione ambientale','curvatura','incavi','bordi','maschera combinata'];function relView(){return viewMode===3||viewMode===4;}
 function wireOn(){return uvMode?wireUv:wire3d;}
 function dropBakes(){lastGen=null;for(const k in bakeMap){gl.deleteFramebuffer(bakeMap[k].fbo);gl.deleteTexture(bakeMap[k].tex);}bakeMap={};if(viewMode>4){viewMode=1;$('#viewSel').value='1';}}
 let modelView=1;
@@ -3111,6 +3149,7 @@ function refreshSnap(){const i=scene.uvs.findIndex(u=>u.doc);if(i<0||(scene.othe
  if(scene.other&&scene.other.tex)gl.deleteTexture(scene.other.tex);scene.other={set:i,snap:true,tex,rep:1};snapWrap();gl.bindBuffer(gl.ARRAY_BUFFER,mesh.ob);gl.bufferData(gl.ARRAY_BUFFER,otherUv(mesh.n,mesh.src),gl.STATIC_DRAW);compose();}
 
 function setMesh(src){dropRetouch();
+ if(bakeMap.uvDir){freeSurf(bakeMap.uvDir);delete bakeMap.uvDir;}
  for(const id of ['healSeams','smudgeSeams'])$('#'+id).disabled=uvMode||tilMode();
  polygonLasso.cancel();pivot=null;const rawT=tilMode();let ou=0,ov=0;if(rawT){ou=1e9;ov=1e9;for(let i=0;i<src.length;i+=10){ou=Math.min(ou,src[i+6]);ov=Math.min(ov,src[i+7]);}ou=Math.floor(ou+1e-4);ov=Math.floor(ov+1e-4);let mu=-1e9,mv=-1e9;for(let i=0;i<src.length;i+=10){mu=Math.max(mu,src[i+6]);mv=Math.max(mv,src[i+7]);}tileN=[Math.max(1,Math.ceil(mu-ou-1e-4)),Math.max(1,Math.ceil(mv-ov-1e-4))];}else tileN=[1,1];if(mesh){gl.deleteBuffer(mesh.vbo);gl.deleteBuffer(mesh.ob);gl.deleteVertexArray(mesh.vao);}
  const nv=src.length/10,data=new Float32Array((nv+(uvMode?4:0))*13);
@@ -3538,8 +3577,56 @@ function mapSurface(key){
  }
  return bakeMap[key];
 }
+// mode is the filter being edited, mask is the intersection applied in the viewport.
 let preparePaintOnly;
-function condReady(){if(COND.mode<3||uvMode||S||noModel||!mesh)return;const k=MAP_KEYS[COND.mode-1];if(!bakeMap[k]){bakeGen('ao',false,0,null,true);say('Maschera pronta · '+GEN[k][0],3000);}}
+const condBit=i=>1<<(i-1),condOn=i=>i?!!(COND.mask&condBit(i)):!COND.mask;
+const missingCond=()=>[3,4,5].find(i=>condOn(i)&&!bakeMap[MAP_KEYS[i-1]]);
+// The flat UV mesh faces the camera. Cache the original surface's Y component
+// only when painting with a directional filter in UV view (one byte per texel).
+function uvDirection(){
+ if(!P.uvDir)P.uvDir=prog(VS_UV,HEAD+`in vec3 vNrm;uniform sampler2D uDir;uniform int uDetail;out float o;
+ void main(){vec3 n=normalize(vNrm);
+  if(uDetail==1){vec4 d=texelFetch(uDir,ivec2(gl_FragCoord.xy),0);if(d.a>.5)n=normalize(d.xyz*2.-1.);}
+  o=.5+.5*n.y;}`);
+ const tex=mkTex(R,R,gl.R8,gl.RED,gl.UNSIGNED_BYTE,gl.NEAREST),fbo=mkFbo([tex]),q=P.uvDir;
+ gl.bindFramebuffer(F,fbo);gl.viewport(0,0,R,R);gl.clearColor(.5,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.useProgram(q.p);
+ bind(0,bakeMap.direction?.tex||whiteT,q.u.uDir);gl.uniform1i(q.u.uDetail,bakeMap.direction?1:0);
+ // Read unflattened normals from the source and atlas UVs from the current mesh.
+ const vao=gl.createVertexArray(),src=gl.createBuffer();gl.bindVertexArray(vao);
+ gl.bindBuffer(gl.ARRAY_BUFFER,src);gl.bufferData(gl.ARRAY_BUFFER,mesh.src,gl.STREAM_DRAW);
+ gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);
+ gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vbo);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,52,24);
+ gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+ gl.bindVertexArray(null);gl.deleteVertexArray(vao);gl.deleteBuffer(src);gl.bindFramebuffer(F,null);
+ bakeMap.uvDir={tex,fbo};
+}
+function condReady(){
+ if(S||noModel||!mesh)return;
+ if(uvMode){if((COND.mask&3)&&!bakeMap.uvDir)uvDirection();return;}
+ if(!missingCond())return;
+ bakeGen('ao',false,0,null,true);
+}
+async function toggleCondition(mode){
+ if(S)return;
+ if(mode>=3&&!condOn(mode)&&!await preparePaintOnly(mode))return;
+ if(mode)COND.mask^=condBit(mode);else COND.mask=0;
+ const sel=$('#condSel');
+ sel.value=String(condOn(mode)?mode:condOn(COND.mode)?COND.mode:[1,2,3,4,5].find(condOn)||0);
+ sel.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function bindConditions(q,skip,flat){
+ const u=q.u,mask=skip?0:COND.mask,dir=flat?bakeMap.uvDir:bakeMap.direction;
+ bind(8,dir?.tex||whiteT,u.uCondMap);
+ gl.uniform1i(u.uBakedDir,dir?(flat?2:1):0);
+ // Projection over the mesh reserves unit 9 for dirty tiles, brush previews use 13.
+ bind(q===P.projm?13:9,bakeMap.mix?.tex||whiteT,u.uCondMix);
+ bind(14,bakeMap.cavity?.tex||whiteT,u.uCondCavity);
+ bind(15,bakeMap.edge?.tex||whiteT,u.uCondEdge);
+ gl.uniform1i(u.uCond,(mask&&missingCond())||(flat&&(mask&3)&&!dir)?32:mask);
+ gl.uniform4fv(u.uCondA,COND.width.map(a=>1-a));
+ gl.uniform4fv(u.uCondS,COND.contrast.map(v=>.35-.34*v));
+}
 function bakeGen(...args){
  const job=mapJob(...args);
  let step;do{step=job.next();}while(!step.done);
@@ -3868,7 +3955,7 @@ function beginStroke(x,y,p,at){
   if(target!=='content'||l.kind||!l.tex||(healMap?lyT(l)!==healMap:l.ax||l.nrm)){say(healMap?(LANG==='it'?'Seleziona il contenuto del livello della mappa.':'Select the map layer content.'):'Cerotto richiede un livello colore. Seleziona il contenuto del livello.');return false;}
   if(!P.heal)P.heal=prog(VS_FULL,FS_HEAL);
  }
- if(uvMode&&COND.mode>=3&&!bakeMap[MAP_KEYS[COND.mode-1]]){say('Calcola le mappe in vista 3D prima di dipingere.');return false;}condReady();if(!studio.prepare())return false;if(depthDirty)renderDepth();clearStroke();if(B.mix>0){drawScene(true);gl.bindTexture(T2,sceneT);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,B.blur?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);if(B.blur)gl.generateMipmap(T2);}if(tool!=='heal'&&!erase&&B.mix<1)pushRecent();
+ if(uvMode&&missingCond()){say('Calcola le mappe in vista 3D prima di dipingere.');return false;}condReady();if(!studio.prepare())return false;if(depthDirty)renderDepth();clearStroke();if(B.mix>0){drawScene(true);gl.bindTexture(T2,sceneT);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,B.blur?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);if(B.blur)gl.generateMipmap(T2);}if(tool!=='heal'&&!erase&&B.mix<1)pushRecent();
  S=newS(x,y,p);S.paintLayer=layers[active];
  if(tool==='smudge'&&B.mix>0&&!B.blur)S.shell=retouchField(false,$('#smudgeSeams').checked);
  if(B.modelSize&&!uvMode){
@@ -4087,7 +4174,7 @@ function project(o){o=o||{};if(S&&!S.kind&&!o.raw&&!o.plain&&!o.s0&&is3()){if(!u
 function projPass(o,q){q=q||P.proj;const trial=o.trial,primitive=trial?.primitive,view=trial?.camera||cam,flat=!trial&&uvMode;
  if(!trial)uvClean=false;
  gl.bindFramebuffer(F,trial?trial.fbo:ufbo);gl.viewport(0,0,trial?.size||R,trial?.size||R);gl.useProgram(q.p);bind(0,primitive?.position||posT[bIdx],q.u.uP);bind(1,primitive?.geometry||geoT[bIdx],q.u.uG);bind(2,o.s0||st0[sIdx],q.u.uS0);bind(3,o.s1||st1[sIdx],q.u.uS1);bind(4,trial?.depth||maskT,q.u.uDepth);bind(5,sel.tex,q.u.uSel);bind(6,primitive?.normal||nrmT[bIdx],q.u.uN2);bind(7,trial?.state||stateT,q.u.uState);
- gl.uniform1i(q.u.uRaw,o.raw?1:0);gl.uniform1i(q.u.uHasSel,!primitive&&hasSel&&!o.raw?1:0);gl.uniformMatrix4fv(q.u.uVP,false,VP);gl.uniform3fv(q.u.uCam,eye);gl.uniform1i(q.u.uMode,grainKind(B)!==1||B.dualPer!=='dab'?B.dualMode:0);grainBind(q,'model',o.raw||o.plain,primitive?.size);gl.uniform1i(q.u.uSym,flat||o.all?0:OPT.sym);gl.uniform1i(q.u.uCull,!o.all&&!flat&&OPT.cull?1:0);gl.uniform1i(q.u.uOcc,!o.all&&!flat&&OPT.occ?1:0);if(q.u.uAll)gl.uniform1i(q.u.uAll,o.all?1:0);gl.uniform1f(q.u.uPx,(view.ortho?view.dist:1)*2*Math.tan(FOV/2)/(trial?.height||H));gl.uniform1i(q.u.uOrtho,view.ortho?1:0);gl.uniform3fv(q.u.uFwd,fwd);{const cm=primitive||o.raw||o.plain||(flat&&COND.mode<3)?0:COND.mode,bm=cm>=3?bakeMap[MAP_KEYS[cm-1]]:cm?bakeMap.direction:null;bind(8,bm?bm.tex:whiteT,q.u.uCondMap);gl.uniform1i(q.u.uBakedDir,cm<3&&bm?1:0);gl.uniform1i(q.u.uCond,cm>2&&!bm?6:cm);gl.uniform1f(q.u.uCondA,1-COND.a);gl.uniform1f(q.u.uCondS,.35-.34*COND.s);}
+ gl.uniform1i(q.u.uRaw,o.raw?1:0);gl.uniform1i(q.u.uHasSel,!primitive&&hasSel&&!o.raw?1:0);gl.uniformMatrix4fv(q.u.uVP,false,VP);gl.uniform3fv(q.u.uCam,eye);gl.uniform1i(q.u.uMode,grainKind(B)!==1||B.dualPer!=='dab'?B.dualMode:0);grainBind(q,'model',o.raw||o.plain,primitive?.size);gl.uniform1i(q.u.uSym,flat||o.all?0:OPT.sym);gl.uniform1i(q.u.uCull,!o.all&&!flat&&OPT.cull?1:0);gl.uniform1i(q.u.uOcc,!o.all&&!flat&&OPT.occ?1:0);if(q.u.uAll)gl.uniform1i(q.u.uAll,o.all?1:0);gl.uniform1f(q.u.uPx,(view.ortho?view.dist:1)*2*Math.tan(FOV/2)/(trial?.height||H));gl.uniform1i(q.u.uOrtho,view.ortho?1:0);gl.uniform3fv(q.u.uFwd,fwd);bindConditions(q,primitive||o.raw||o.plain,flat);
  if(q.u.uThrough){gl.uniform1i(q.u.uThrough,o.through?1:0);if(o.through){gl.uniform2f(q.u.uCanvas,W,H);gradientParams(q,o.through);}}
  studio.project(q,o);gl.uniform1f(q.u.uAmt,B.dualAmt);gl.uniform1f(q.u.uSoftP,(B.soft||0)*4.);patBind(q,o);
  if(trial){
@@ -5521,11 +5608,21 @@ $('#nrmDel').addEventListener('click',()=>{const m=scene.materials[scene.cur||0]
 $('#genRedo').addEventListener('click',()=>{if(S||!lastGen)return;const g=lastGen;say('Calcolo in corso…',0);setTimeout(()=>{try{bakeGen('curv',g.asMask,0,g.layer);}catch(err){console.error(err);say('Il calcolo non è riuscito.',7000);}},60);});
 $('#genRad').addEventListener('input',e=>{$('#genRadV').textContent=e.target.value;});$('#genGain').addEventListener('input',e=>{$('#genGainV').textContent=(+e.target.value).toFixed(1);});
 {const cb=document.createElement('div');cb.id='condBox';cb.innerHTML='<label>Dipingi solo <select id="condSel" aria-label="Dove dipinge il pennello"><option value="0">ovunque</option><option value="1">su ciò che guarda in alto</option><option value="2">su ciò che guarda in basso</option><option value="3">negli incavi</option><option value="4">sui bordi</option><option value="5">maschera combinata</option></select></label><label class="cr">Ampiezza <output id="condAV"></output><input id="condA" type="range" min="0.02" max="1" step="0.01"></label><label class="cr">Contrasto <output id="condSV"></output><input id="condS" type="range" min="0" max="1" step="0.01"></label>';$('#quickBox').appendChild(cb);
- const sync=()=>{$('#condA').value=COND.a;$('#condS').value=COND.s;$('#condAV').textContent=Math.round(COND.a*100);$('#condSV').textContent=Math.round(COND.s*100);cb.querySelectorAll('.cr').forEach(e=>{e.hidden=COND.mode===0||COND.mode===5;});};
- const ranges=[];
- $('#condSel').addEventListener('change',e=>{if(COND.mode)ranges[COND.mode]=[COND.a,COND.s];
-  COND.mode=+e.target.value;[COND.a,COND.s]=ranges[COND.mode]||[COND.mode>2?.75:.4,.7];sync();if(COND.mode>2&&!bakeMap[MAP_KEYS[COND.mode-1]]){say('Preparo la mappa del modello…',0);setTimeout(condReady,60);}});
- $('#condA').addEventListener('input',e=>{COND.a=+e.target.value;sync();});$('#condS').addEventListener('input',e=>{COND.s=+e.target.value;sync();});sync();}
+ const sync=()=>{
+  const i=COND.mode-1;
+  cb.querySelectorAll('.cr').forEach(e=>{e.hidden=i<0||i>3;});
+  if(i<0||i>3)return;
+  $('#condA').value=COND.width[i];$('#condS').value=COND.contrast[i];
+  $('#condAV').textContent=Math.round(COND.width[i]*100);$('#condSV').textContent=Math.round(COND.contrast[i]*100);
+ };
+ $('#condSel').addEventListener('change',e=>{
+  COND.mode=+e.target.value;
+  if(COND.mode)COND.mask|=condBit(COND.mode);else COND.mask=0;
+  sync();
+  if(missingCond()&&!uvMode){say(LANG==='it'?'Preparo le mappe…':'Preparing maps…',1600);setTimeout(condReady,60);}
+ });
+ $('#condA').addEventListener('input',e=>{COND.width[COND.mode-1]=+e.target.value;sync();});
+ $('#condS').addEventListener('input',e=>{COND.contrast[COND.mode-1]=+e.target.value;sync();});sync();}
 const LOOK_DEF={accent:'#ff1ab6',stage:'#1c1c1f',tone:'scuro'},TONES={scuro:{ink:'#161617',panel:'#29292d',raise:'#35353a',line:'#3a3a40'},medio:{ink:'#252527',panel:'#343437',raise:'#434347',line:'#545459'},nero:{ink:'#0b0b0c',panel:'#151516',raise:'#202022',line:'#2c2c2f'}};let LOOK={...LOOK_DEF};
 function applyLook(save){const r=document.documentElement.style,t=TONES[LOOK.tone]||TONES.scuro;r.setProperty('--accent',LOOK.accent);for(const k in t)r.setProperty('--'+k,t[k]);r.setProperty('--stage',LOOK.stage);STAGE=[1,3,5].map(i=>parseInt(LOOK.stage.slice(i,i+2),16)/255);dirty=true;if(save)try{localStorage.setItem('lab-aspetto',JSON.stringify(LOOK));}catch(err){}}
 try{const sv=JSON.parse(localStorage.getItem('lab-aspetto')||'null');if(sv&&/^#[0-9a-f]{6}$/i.test(sv.accent)&&/^#[0-9a-f]{6}$/i.test(sv.stage))LOOK={...LOOK_DEF,...sv};if(LOOK.stage==='#39393c')LOOK.stage=LOOK_DEF.stage;}catch(err){}applyLook(false);
@@ -5825,7 +5922,7 @@ window.addEventListener('pan-splash',()=>{let on=true;try{on=localStorage.getIte
  const symB=pb('symBtn','i-sym','Simmetria'),onlyB=pb('onlyBtn','i-only','Dipingi solo');let lastSym='1';
  symB.addEventListener('click',()=>{const s=$('#optSym');if(s.value!=='0')lastSym=s.value;s.value=s.value==='0'?lastSym:'0';s.dispatchEvent(new Event('change'));sync();});
  const fly=elx('div','mlist pfly');fly.hidden=true;fly.setAttribute('role','menu');
- [...$('#condSel').options].forEach(o=>{const b=elx('button','mi',o.textContent.charAt(0).toUpperCase()+o.textContent.slice(1));b.type='button';b.dataset.v=o.value;b.addEventListener('click',()=>{const s=$('#condSel');s.value=o.value;s.dispatchEvent(new Event('change'));fly.hidden=true;sync();});fly.appendChild(b);});
+ [...$('#condSel').options].forEach(o=>{const b=elx('button','mi',o.textContent.charAt(0).toUpperCase()+o.textContent.slice(1));b.type='button';b.dataset.v=o.value;b.addEventListener('click',()=>{toggleCondition(+o.value);fly.hidden=true;sync();});fly.appendChild(b);});
  document.body.appendChild(fly);
  onlyB.addEventListener('click',()=>{if(!fly.hidden){fly.hidden=true;return;}const r=onlyB.getBoundingClientRect();fly.hidden=false;fly.style.left=(r.right+10)+'px';fly.style.top=Math.max(8,Math.min(r.top-6,innerHeight-fly.offsetHeight-8))+'px';sync();});
  window.addEventListener('pointerdown',e=>{if(!fly.hidden&&!fly.contains(e.target)&&!onlyB.contains(e.target))fly.hidden=true;},true);
@@ -5834,7 +5931,7 @@ window.addEventListener('pan-splash',()=>{let on=true;try{on=localStorage.getIte
  ['#msg','#restore','#ctx','#keysPop','#diag'].forEach(q=>{const e=$(q);if(e)document.body.appendChild(e);});
  const symmetry=$('#optSym'),condition=$('#condSel');
  let previousSym,previousCond,previousView,previousWire,previousMaps;
- function sync(){const sv=symmetry.value,cv=condition.value;
+ function sync(){const sv=symmetry.value,cv=String(COND.mask);
   const readyMaps=MAP_KEYS.reduce((mask,key,i)=>bakeMap[key]?mask|(1<<i):mask,0);
   if(previousMaps!==readyMaps){
    previousMaps=readyMaps;
@@ -5844,7 +5941,7 @@ window.addEventListener('pan-splash',()=>{let on=true;try{on=localStorage.getIte
   previousSym=sv;previousCond=cv;previousView=viewMode;previousWire=wireOn();
   const ax=+sv>=4?'Y ×'+sv:['','X','Y','Z'][+sv]||'';
   symB.setAttribute('aria-pressed',sv!=='0');symB.title='Simmetria'+(ax?' '+ax+': attiva':' (clic per attivarla)');onlyB.setAttribute('aria-pressed',cv!=='0');
-  fly.querySelectorAll('.mi').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===cv));
+  fly.querySelectorAll('.mi').forEach(b=>b.setAttribute('aria-checked',condOn(+b.dataset.v)));
   const selected=seg.querySelector('[aria-pressed=true]'),next=seg.querySelector('[data-v="'+viewMode+'"]');
   if(selected!==next){slideSelection(selected,next);selected?.setAttribute('aria-pressed','false');next?.setAttribute('aria-pressed','true');}wb.setAttribute('aria-pressed',!!wireOn());}
  syncTools=sync;sync();symmetry.addEventListener('change',sync);condition.addEventListener('change',sync);
@@ -8256,8 +8353,14 @@ function attachStrip(g,edge){
 function placePanel(p,where){
  let g=gof(p)||restorePane(p);if(!g)return;
  const from=rect(g);
+ if(p==='paintOnly'&&where==='tools'){
+  const dest=gof('tools')||restorePane('tools');
+  if(!dest)return;
+  if(dest!==g){removeTab(g,p);dest.tabs.push(p);}
+  dest.act='tools';draw(dest);finishMove();return;
+ }
  if(g.tabs.length>1){
-  const home=g.home||from;
+  const home=p==='paintOnly'?{...from,w:272,hh:116}:g.home||from;
   removeTab(g,p);
   g=mk({tabs:[p],act:p,...home});groups.push(g);
  }
@@ -8297,8 +8400,9 @@ function panelManager(){
     toggle.onclick=name.onclick=flip;
     const pos=elx('select');pos.dataset.place=p;pos.setAttribute('aria-label',label);
     const opts=[['',g?.edge==='split'?'Viewport':g?(it?'Posiziona…':'Place…'):(it?'Chiuso':'Hidden')],['left',it?'Sinistra':'Left'],['right',it?'Destra':'Right'],['top',it?'In alto':'Top'],['bottom',it?'In basso':'Bottom'],['float',it?'Flottante':'Floating']];
+    if(p==='paintOnly')opts.splice(1,0,['tools',it?'Con i pennelli':'With brushes']);
     for(const [id,title] of opts)pos.add(new Option(title,id));
-    pos.options[0].disabled=true;pos.value=g?.edge==='split'?'':g?.edge||'';pos.disabled=!wide();
+    pos.options[0].disabled=true;pos.value=p==='paintOnly'&&g&&combinesTools(g)?'tools':g?.edge==='split'?'':g?.edge||'';pos.disabled=!wide();
     pos.onchange=()=>{placePanel(p,pos.value);refresh();list.querySelector('[data-place="'+p+'"]').focus();};
     row.append(toggle,name,pos);list.appendChild(row);
    }
@@ -8315,8 +8419,14 @@ function targetsFor(moving){
   centers:Array.from(o.el.querySelectorAll('.dktab'),t=>{const r=t.getBoundingClientRect();return r.left+r.width/2;})
  }));
 }
-function hitTarget(targets,x,y){
+const combinesTools=g=>g.tabs.includes('tools')&&g.tabs.includes('paintOnly');
+function hitTarget(targets,x,y,moving){
  for(const {o,header:q,centers} of targets){
+  // Paint only and brushes share the same visible area, including at the bottom edge.
+  if(moving.tabs.length===1&&moving.act==='paintOnly'&&o.tabs.includes('tools')&&
+     x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.hh&&(o.act==='tools'||y<=q.bottom+4)){
+   return {o,idx:o.tabs.indexOf('tools')+1,paint:true,a:rect(o)};
+  }
   if(x>=q.left&&x<=q.right&&y>=q.top-4&&y<=q.bottom+4){
    const idx=centers.findIndex(v=>x<v);return {o,idx:idx<0?centers.length:idx,a:rect(o)};
   }
@@ -8539,9 +8649,15 @@ root.addEventListener('contextmenu',e=>{
 // The strip, funnel and Maps panel all use the same condition control.
 {
  const bar=panes.paintOnly=pane('paintOnly',elx('div','paintOnlyStrip'));
+ const header=elx('div','onlyDockHead'),handle=elx('div','onlyHandle'),title=elx('strong');
+ handle.dataset.p='paintOnly';handle.append(elx('i','grip'),title);
+ const close=elx('button','ib onlyClose');close.type='button';close.append(icon('i-close'));
+ close.onclick=()=>closePane('paintOnly');
+ handle.onpointerdown=e=>headDown(gof('paintOnly'),e);
+ header.append(handle,close);bar.append(header);
  const sel=$('#condSel'),settings=HEAD.paintOnly=elx('button','ib paintOnlySettings');
  settings.type='button';settings.append(icon('i-sliders'));
- settings.onclick=()=>{if($('#mapPane').hidden)$('#mapBtn').click();$(COND.mode===5?'#mapMixTab':'#mapBakeTab').click();};
+ settings.onclick=()=>{if($('#mapPane').hidden)$('#mapBtn').click();$(condOn(5)?'#mapMixTab':'#mapBakeTab').click();};
  const filters=[
   ['Alto','Up','M3 16l9-4 9 4-9 4z M12 12V3m-4 4 4-4 4 4'],
   ['Basso','Down','M3 8l9-4 9 4-9 4z M12 12v9m-4-4 4 4 4-4'],
@@ -8552,27 +8668,64 @@ root.addEventListener('contextmenu',e=>{
  const buttons=filters.map(([, ,path],i)=>{
   const mode=i+1,b=elx('button','onlyFilter');b.type='button';b.dataset.mode=mode;
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg><span></span>';
-  b.onclick=async()=>{
-   if(S)return;
-   const next=COND.mode===mode?0:mode;
-   if(next>=3&&!await preparePaintOnly(next))return;
-   sel.value=String(next);sel.dispatchEvent(new Event('change',{bubbles:true}));
-  };
+  b.onclick=()=>toggleCondition(mode);
   bar.append(b);return b;
  });
+ // Keep a single set of sliders and move the entire pane when docking.
+ const box=$('#condBox'),row=elx('div','onlyRow'),edit=elx('select','onlyEdit'),reset=elx('button','onlyReset'),mix=elx('button','onlyMix');
+ sel.parentElement.hidden=true;
+ reset.type=mix.type='button';edit.id='onlyEdit';reset.onclick=()=>toggleCondition(0);
+ mix.onclick=()=>settings.click();
+ edit.onchange=()=>{sel.value=edit.value;sel.dispatchEvent(new Event('change',{bubbles:true}));};
+ row.append(edit,reset);box.prepend(row);box.append(mix);bar.append(box);
  function labels(){
   const en=LANG==='en';
+  title.textContent=en?'Paint only':'Dipingi solo';
+  handle.title=en?'Drag to detach from brushes':'Trascina per separare dai pennelli';
+  close.title=en?'Close Paint only':'Chiudi Dipingi solo';close.setAttribute('aria-label',close.title);
+  edit.setAttribute('aria-label',en?'Filter to adjust':'Filtro da regolare');
+  edit.replaceChildren();
+  filters.forEach((f,i)=>{if(condOn(i+1))edit.add(new Option(f[+en],i+1));});
+  edit.value=sel.value;edit.disabled=edit.length<2;
+  reset.textContent=en?'Everywhere':'Ovunque';reset.title=en?'Clear all filters':'Disattiva tutti i filtri';
+  mix.hidden=COND.mode!==5;mix.textContent=en?'Edit combined mask…':'Modifica maschera combinata…';
   settings.title=en?'Bake maps and adjust the combined mask':'Calcola mappe e regola la maschera combinata';
   settings.setAttribute('aria-label',settings.title);
   buttons.forEach((b,i)=>{
    b.lastChild.textContent=filters[i][+en];
-   const on=COND.mode===i+1;
+   const on=condOn(i+1);
    b.setAttribute('aria-pressed',String(on));
    b.setAttribute('aria-label',sel.options[i+1].textContent);
-   b.title=sel.options[i+1].textContent+(on?(en?' · Click to paint everywhere':' · Clic per dipingere ovunque'):'');
+   b.title=sel.options[i+1].textContent+(on?(en?' · Click to remove this filter':' · Clic per disattivare questo filtro'):'');
   });
  }
- sel.addEventListener('change',labels);document.addEventListener('pan-language',labels);labels();
+ sel.addEventListener('change',()=>{
+  labels();
+  const g=gof('paintOnly');
+  if(g&&g.act==='paintOnly'){put(g);if(wide())anchors();}
+ });document.addEventListener('pan-language',labels);labels();
+}
+
+// A floating strip expands towards the viewport interior. Keep the saved anchor
+// and shrink it again on reset. User-sized larger panels keep their height.
+function fitPaintOnly(g){
+ if(g.act!=='paintOnly'||g.tabs.length!==1||g.edge||g.hh>220||!wide())return;
+ const height=COND.mode===5?182:COND.mask?210:116;
+ if(g.hh===height)return;
+ if(g.ay==='b'||(!g.ay&&g.y+g.hh/2>HH()/2))g.y+=g.hh-height;
+ g.hh=height;g.y=clamp(g.y,TOP,Math.max(TOP,HH()-M-height));
+}
+function mountPaintOnly(g,b){
+ const paired=combinesTools(g),bar=panes.paintOnly;
+ g.el.classList.toggle('paintDock',paired);
+ if(!g.tabs.includes('paintOnly'))return;
+ const header=bar.querySelector('.onlyDockHead');
+ header.hidden=!paired;
+ if(paired){
+  if(b.lastElementChild!==bar)b.appendChild(bar);
+  bar.classList.toggle('dkoff',g.act!=='tools');
+  header.insertBefore(HEAD.paintOnly,header.lastElementChild);
+ }
 }
 
  ALL.forEach(k=>store.appendChild(panes[k]));
@@ -8586,9 +8739,14 @@ root.addEventListener('contextmenu',e=>{
   ['n','s','e','w','ne','nw','se','sw'].forEach(d=>{const i=elx('i','dkr');i.dataset.d=d;el.appendChild(i);});g.el=el;root.appendChild(el);
   el.addEventListener('pointerdown',()=>{g.z=++zc;el.style.zIndex=g.z;},true);h.addEventListener('pointerdown',e=>headDown(g,e));el.querySelectorAll('.dkr').forEach(i=>i.addEventListener('pointerdown',e=>sizeDown(g,i.dataset.d,e)));draw(g);return g;}
  function draw(g){const tb=g.el.querySelector('.dkt'),b=g.el.querySelector('.dkb');tb.textContent='';if(!g.tabs.includes(g.act))g.act=g.tabs[0];
-  g.tabs.forEach(p=>{const t=elx('button','tab dktab',TITLES[p]);t.type='button';t.setAttribute('role','tab');t.dataset.p=p;t.title=T(TITLES[p]);t.setAttribute('aria-selected',p===g.act?'true':'false');t.addEventListener('click',()=>{if(dragged){dragged=false;return;}g.act=p;draw(g);save();});tb.appendChild(t);
+  const paired=combinesTools(g);
+  if(paired&&g.act==='paintOnly')g.act='tools';
+  g.tabs.forEach(p=>{
+   if(paired&&p==='paintOnly')return;
+   const t=elx('button','tab dktab',TITLES[p]);t.type='button';t.setAttribute('role','tab');t.dataset.p=p;t.title=T(TITLES[p]);t.setAttribute('aria-selected',p===g.act?'true':'false');t.addEventListener('click',()=>{if(dragged){dragged=false;return;}g.act=p;draw(g);save();});tb.appendChild(t);
    const el=panes[p];if(el.parentNode!==b)b.appendChild(el);el.classList.toggle('dkoff',p!==g.act);});
   {const sx=g.el.querySelector('.dkx');[...sx.children].forEach(c=>{if(c!==HEAD[g.act])store.appendChild(c);});if(HEAD[g.act]&&HEAD[g.act].parentNode!==sx)sx.appendChild(HEAD[g.act]);}
+  mountPaintOnly(g,b);
   if(g.tabs.length>1)requestAnimationFrame(()=>tb.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest',inline:'nearest'}));
   const close=g.el.querySelector('.dockClose');
   close.title=(LANG==='it'?'Chiudi ':'Close ')+T(TITLES[g.act]);close.setAttribute('aria-label',close.title);
@@ -8596,7 +8754,7 @@ root.addEventListener('contextmenu',e=>{
   g.el.dataset.act=g.act;
   if(groups.includes(g))refreshPreviewControls();
   requestAnimationFrame(()=>{if(!tb.isConnected)return;const t=tb.querySelector('[aria-selected=true]');if(t)tb.scrollLeft+=t.offsetLeft-tb.offsetLeft-(tb.clientWidth-t.offsetWidth)/2;});if(g.act==='ref'&&R)requestAnimationFrame(()=>{try{R.fit();R.draw();}catch(err){}});}
- function put(g){const horizontal=wide()&&g.edge!=='split'&&(g.edge||g.w>=500&&g.w>=g.hh*2.15);
+ function put(g){fitPaintOnly(g);const horizontal=wide()&&g.edge!=='split'&&(g.edge||g.w>=500&&g.w>=g.hh*2.15);
   g.el.classList.toggle('horizontal',!!horizontal);
   g.el.classList.toggle('lowPanel',wide()&&!horizontal&&g.hh<311);
   g.el.style.setProperty('--color-size',clamp(g.hh-99,110,196)+'px');
@@ -8662,19 +8820,26 @@ root.addEventListener('contextmenu',e=>{
  function mark(t){
   guide.hidden=!t;
   if(t){const {x,y,w,hh}=t.a;Object.assign(guide.style,{left:x+'px',top:y+'px',width:w+'px',height:hh+'px'});
-   guide.textContent=t.edge?(LANG==='it'?'Barra orizzontale':'Horizontal strip'):t.side?(LANG==='it'?'Dividi':'Split'):(LANG==='it'?'Unisci in schede':'Merge tabs');}
+   guide.textContent=t.paint?(LANG==='it'?'Unisci ai pennelli':'Dock with brushes'):t.edge?(LANG==='it'?'Barra orizzontale':'Horizontal strip'):t.side?(LANG==='it'?'Dividi':'Split'):(LANG==='it'?'Unisci in schede':'Merge tabs');}
   groups.forEach(o=>{o.el.classList.toggle('drop',!!t&&t.o===o);});}
- function headDown(g,e){if(e.button!==0||!wide()||e.target.closest('.dkx,.dockClose'))return;const original=snapshot(),tabEl=e.target.closest('.dktab'),x0=e.clientX,y0=e.clientY;let on=false,mv=g,ox=0,oy=0,tgt=null,targets;dragged=false;g.tween?.cancel();
+ function headDown(g,e){if(e.button!==0||!wide()||e.target.closest('.dkx,.dockClose'))return;const original=snapshot(),tabEl=e.target.closest('.dktab,.onlyHandle'),x0=e.clientX,y0=e.clientY;let on=false,mv=g,ox=0,oy=0,tgt=null,targets;dragged=false;g.tween?.cancel();
   track(e,m=>{const dx=m.clientX-x0,dy=m.clientY-y0;if(!on){if(Math.hypot(dx,dy)<5)return;on=true;dragged=true;document.body.classList.add('dkdrag');
-     if(tabEl&&g.tabs.length>1){const p=tabEl.dataset.p,r=tabEl.getBoundingClientRect();g.tabs=g.tabs.filter(t=>t!==p);if(g.act===p)g.act=g.tabs[0];draw(g);
-      mv=mk({tabs:[p],act:p,x:m.clientX-Math.min(60,r.width/2)-10,y:m.clientY-18,w:g.w,hh:p==='tools'?Math.min(500,HH()-TOP-M):Math.min(g.hh,Math.max(220,Math.round(HH()*.34)))});groups.push(mv);}
-     if(g.edge){
+     if(tabEl&&g.tabs.length>1){
+      const p=tabEl.dataset.p,r=tabEl.getBoundingClientRect(),tabs=p==='tools'&&combinesTools(g)?['tools','paintOnly']:[p];
+      if(tabs.length<g.tabs.length){
+       g.tabs=g.tabs.filter(t=>!tabs.includes(t));if(tabs.includes(g.act))g.act=g.tabs[0];draw(g);
+       mv=mk({tabs,act:p,x:m.clientX-Math.min(60,r.width/2)-10,y:m.clientY-18,
+        w:p==='paintOnly'?272:g.w,hh:p==='paintOnly'?116:p==='tools'?Math.min(500,HH()-TOP-M):Math.min(g.hh,Math.max(220,Math.round(HH()*.34)))});groups.push(mv);
+       fitPaintOnly(mv);
+      }
+     }
+     if(g.edge&&mv===g){
       const size=g.home||{w:260,hh:330};
       mv.w=size.w;mv.hh=size.hh;mv.x=x0-Math.min(90,mv.w/2);mv.y=y0-17;delete mv.edge;delete mv.home;
      }
      targets=targetsFor(mv);
      if(mv===g){ox=x0-mv.x;oy=y0-mv.y;}else{ox=m.clientX-mv.x;oy=m.clientY-mv.y;}mv.z=++zc;mv.el.classList.add('moving');}
-    tgt=m.altKey?null:edgeTarget(mv,m.clientX,m.clientY)||hitTarget(targets,m.clientX,m.clientY);mark(tgt);let nx=m.clientX-ox,ny=m.clientY-oy;if(!tgt&&!m.altKey)[nx,ny]=snapMove(mv,nx,ny);mv.x=clamp(nx,M,Math.max(M,WW()-M-mv.w));mv.y=clamp(ny,TOP,Math.max(TOP,HH()-M-mv.hh));put(mv);},
+    tgt=m.altKey?null:edgeTarget(mv,m.clientX,m.clientY)||hitTarget(targets,m.clientX,m.clientY,mv);mark(tgt);let nx=m.clientX-ox,ny=m.clientY-oy;if(!tgt&&!m.altKey)[nx,ny]=snapMove(mv,nx,ny);mv.x=clamp(nx,M,Math.max(M,WW()-M-mv.w));mv.y=clamp(ny,TOP,Math.max(TOP,HH()-M-mv.hh));put(mv);},
    m=>{mark(null);if(!on)return;mv.el.classList.remove('moving');
     if(m.type==='pointercancel'){setLayout(original,true);dragged=false;return;}
     const from=rect(mv);
@@ -10609,7 +10774,8 @@ const GUIDE=[
  ['**Esporta video** crea un WebM 720p senza audio a 6, 12, 24 o 30 fps. Il montaggio fino a 30 secondi distribuisce i fotogrammi sull’intero lavoro.','**Export video** creates silent 720p WebM at 6, 12, 24 or 30 fps. The short edit samples the whole session in up to 30 seconds.'],
  ['! Chi riceve il .pan può rivedere il processo. Per toglierlo usa **Cancella video** e salva una copia. Oltre 4096 fotogrammi o circa 96 MiB la sequenza viene diradata.','! Anyone with the .pan can replay your work. To omit it, delete the video and save a copy. Above 4096 frames or about 96 MiB the sequence is thinned.']);
  topic('bridge','Scambio con Blender','Blender bridge','addon add-on materiali bridge',document.querySelector('#bridgeBtn')?{sel:'#bridgeBtn'}:null,
- ['Installa **pan_studio.py** negli add-on di Blender. Su Windows indica PAN Studio.exe. Seleziona una mesh con UV e usa **N → PAN Studio → Invia a PAN** nella vista 3D.','Install **pan_studio.py** in Blender add-ons. On Windows choose PAN Studio.exe. Select a UV-mapped mesh in the 3D view and use **N → PAN Studio → Invia a PAN**.'],
+ ['Con PAN Studio 1.0.9 premi **Bridge** per installare o aggiornare il plugin. Se Blender è aperto, salva il lavoro e riaprilo. Nella vista 3D seleziona una o più mesh con UV e scegli **N → PAN Studio → Invia a PAN**.','In PAN Studio 1.0.9 click **Bridge** to install or update the add-on. If Blender is open, save your work and restart it. In the 3D view select one or more UV-mapped meshes and choose **N → PAN Studio → Invia a PAN**.'],
+ ['Controlla il numero di mesh selezionate. Per le mesh dello stesso progetto usa **Aggiorna in PAN**. L’ingranaggio apre la scelta manuale di oggetti e materiali. Se mescoli progetti diversi, **Invia come copie** conserva i collegamenti originali.','Check the selected mesh count. Use **Aggiorna in PAN** for meshes from the same project. Use the gear to choose objects and materials manually. Across different projects **Invia come copie** sends copies and preserves original links.'],
  ['Dipingi e scegli **Bridge → Invia colore a Blender**. Il colore torna sul modello originale. In Blender usa **Ripristina materiali** per recuperare i materiali precedenti.','Paint and use **Bridge → Send colour to Blender**. Colour returns to the original model. Choose **Ripristina materiali** in Blender to restore previous materials.']);
  topic('tablet','iPad con dita o Pencil','iPad touch or Pencil','wifi wireless wi-fi sidecar tastiera pulsantiera',document.querySelector('#ipadBtn')?{sel:'#ipadBtn'}:null,
  ['Su Mac con la stessa rete Wi-Fi privata apri **iPad → Mostra codice QR**. Scansiona con la fotocamera e apri in Safari. Tocca i comandi con le dita. Al termine scegli **Scollega iPad**.','On Mac use the same private Wi-Fi and choose **iPad → Show QR code**. Scan with the camera, open Safari and tap controls with your fingers. Choose **Disconnect iPad** when finished.'],
@@ -10671,8 +10837,8 @@ const GUIDE=[
  add('parts','**Alt/Opzione + clic** sull’occhio mostra solo la riga scelta. Sul lucchetto blocca tutte le altre. Ripeti sulla stessa icona per ripristinare lo stato iniziale. Oggetti e materiali conservano stati indipendenti.','**Alt/Option-click** an eye to show just that item, or a lock to protect all the others. Repeat on the same icon to restore the previous state. Objects and materials remember their states independently.');
  page('only').show={dock:'paintOnly'};
  page('only').b=body([
-  ['Apri **Vista → Dipingi solo** e trascina la scheda dove vuoi. Chiudila con la × o gestiscila da **Vista → Pannelli**.','Open **View → Paint only** and drag the tab into position. Close it with × or manage it under **View → Panels**.'],
-  ['**Alto**, **Basso**, **Incavi**, **Bordi** e **Mix** limitano il tratto. Premi di nuovo l’icona attiva per tornare a dipingere ovunque. Per i primi quattro filtri regola Ampiezza e Contrasto negli strumenti.','**Up**, **Down**, **Cavities**, **Edges** and **Mix** limit the stroke. Click the active icon again to paint everywhere. Adjust Width and Contrast in Tools for the first four filters.'],
+  ['Apri **Vista → Dipingi solo** e trascina la scheda dove vuoi. Trascinala sui pennelli per unirli nella stessa finestra. Per separarla trascina il titolo **Dipingi solo**. Puoi anche scegliere **Vista → Pannelli → Con i pennelli**.','Open **View → Paint only** and drag the tab into position. Drop it on the brushes to share one window. Drag the **Paint only** title to detach it. You can also choose **View → Panels → With brushes**.'],
+  ['**Alto**, **Basso**, **Incavi**, **Bordi** e **Mix** limitano il tratto. Attiva più icone per dipingere solo dove i filtri si sovrappongono. Con **Alto** e **Bordi** dipingi sui bordi rivolti verso l’alto. Premi di nuovo un’icona per togliere quel filtro o scegli **Ovunque** per azzerarli tutti. Sotto le icone scegli il filtro attivo da regolare. Ampiezza e Contrasto sono indipendenti per i primi quattro filtri.','**Up**, **Down**, **Cavities**, **Edges** and **Mix** limit the stroke. Turn on multiple icons to paint only where the filters overlap. **Up** and **Edges** together let you paint upward-facing edges. Click an icon again to remove that filter or choose **Everywhere** to clear all. Choose the filter to adjust below the icons. Range and Contrast are independent for the first four filters.'],
   ['L’icona dei cursori apre **Mappe**. Scegli le normali importate o finali di PAN e calcola le mappe. Alto, Basso e la componente verticale di Mix useranno anche quel rilievo. Ricalcola dopo le modifiche. Mix usa la maschera del filtro globale.','The sliders open **Maps**. Select imported or PAN final normals and bake. Up, Down and the upward channel of Mix will include that relief. Rebake after changes. Mix uses the global filter mask.']
  ]);
  add('layers','! **Alt/Opzione + clic sull’occhio** isola un livello o gruppo. Ripeti sullo stesso occhio per ripristinare le visibilità.','! **Alt/Option-click the eye** to solo a layer or group. Repeat on the same eye to restore visibility.');
@@ -10971,7 +11137,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Sfumino e Cerotto attraversano i tagli UV in 3D. Alt+clic su occhi e lucchetti isola e ripristina. La nuova scheda Dipingi solo usa anche le normali del bake.','Smudge and Heal cross UV seams in 3D. Alt/Option-click eyes and locks to isolate or restore. The new Paint only panel uses baked normals.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Combina i filtri di Dipingi solo e trascina la scheda sui pennelli per unirli. Per inviare più oggetti da Blender, installa PAN Studio 1.0.9, premi Bridge e riapri Blender.','Combine Paint only filters and drag the panel onto the brushes to dock it. To send several objects from Blender, install PAN Studio 1.0.9, click Bridge and reopen Blender.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;
@@ -12934,12 +13100,13 @@ function openMenu(menu){closeMenus();const list=menu.querySelector('.mlist');ref
  list.hidden=false;menu.querySelector('.mbtn').setAttribute('aria-expanded','true');}
 function refreshMi(list){
  list.querySelectorAll('.mi').forEach(it=>{const d=it.dataset;if(d.click){const t=$(d.click);it.disabled=!!t.disabled||(t.id==='export'&&t.hidden);}
-  else if(d.sel){const[id,v]=d.sel.split('=');if(id!=='#lAdj'&&!id.startsWith('#gen'))it.setAttribute('aria-checked',$(id).value===v?'true':'false');}
+  else if(d.sel){const[id,v]=d.sel.split('=');if(id!=='#lAdj'&&!id.startsWith('#gen'))it.setAttribute('aria-checked',String(id==='#condSel'?condOn(+v):$(id).value===v));}
   else if(d.chk){const t=$(d.chk);it.setAttribute('aria-checked',t.checked?'true':'false');it.disabled=!!t.disabled;}});}
 document.addEventListener('click',e=>{const b=e.target.closest('.mbtn');if(b){const m=b.parentElement;if(m.querySelector('.mlist').hidden)openMenu(m);else if(!(menuHover.m===m&&performance.now()-menuHover.t<700))closeMenus();menuHover.m=null;return;}
  const mo=e.target.closest('.mi.more');if(mo){const sb=mo.parentElement,was=sb.classList.contains('open');document.querySelectorAll('.sub.open').forEach(x=>x.classList.remove('open'));if(!was)sb.classList.add('open');return;}
  const it=e.target.closest('.mi');if(it){if(it.disabled)return;const d=it.dataset;closeMenus();if(d.click)$(d.click).click();
   else if(d.view){const v=d.view.split(',');setView(+v[0]*Math.PI/2,+v[1]*Math.PI/2);}else if(d.sel){const[id,v]=d.sel.split('=');const t=$(id),apply=()=>{t.value=v;t.dispatchEvent(new Event('change'));};
+   if(id==='#condSel'){toggleCondition(+v);return;}
    if(id==='#res'||id==='#model'){
     if(id==='#res'&&t.value===v)return;
     allowReplace(it.textContent.trim(),id==='#res').then(ok=>{if(ok)apply()});
@@ -13949,7 +14116,7 @@ function initBridge(){
    function apply(q){
     leaveUv();dropBakes();resetIsolation();selClear();camSnap();
     scene.uvs[index]=q.uv;scene.norm=q.norm;scene.edges=q.edges;scene.objects=q.objects;scene.bridge=q.bridge;
-    setMesh(q.src);bakeUV();validMask=null;syncState();renderParts();depthDirty=dirty=true;
+    setMesh(q.src);bakeUV();syncState();renderParts();depthDirty=dirty=true;
    }
    if(choice==='move'){
     for(const l of layers){
@@ -14654,8 +14821,8 @@ renderMix=function(){
  const preview=button('mapPreview',tr('Anteprima maschera','Preview mask'),()=>bakeMap.mix&&!pending?setViewMode(9):generate(9),mix);
  const actions=row('div','mapGrid','',mix);
  function paint(mode){
-  const s=$('#condSel');s.value=mode;s.dispatchEvent(new Event('change'));
-  btn.classList.toggle('maskOn',mode===5);if(viewMode>4)back();toggle(false);say(mode?tr('Pennello · maschera combinata','Brush · combined mask'):tr('Pennello libero','Free brush'));
+  if(condOn(5)!==!!mode)toggleCondition(5);
+  btn.classList.toggle('maskOn',mode===5);if(viewMode>4)back();toggle(false);say(mode?tr('Pennello · maschera combinata','Brush · combined mask'):tr('Mix disattivato','Mix disabled'));
  }
  button('mapPaint',tr('Attiva filtro','Enable filter'),()=>paint(5),actions);
  button('mapReset',tr('Disattiva filtro','Disable filter'),()=>paint(0),actions);
@@ -14682,21 +14849,21 @@ renderMix=function(){
  button('mapReturn',tr('Torna al modello','Back to model'),back,foot);
  let lastBake,lastMode,lastCond,lastPending,lastSource,lastNormal,lastEmpty,lastLang;
  function sync(){
-  if(lastBake===bakeMap.mix&&viewMode===lastMode&&lastCond===COND.mode&&lastPending===pending&&lastSource===source.value&&lastNormal===nmapT&&lastEmpty===noModel&&lastLang===LANG)return;
-  lastBake=bakeMap.mix;lastMode=viewMode;lastCond=COND.mode;lastPending=pending;lastSource=source.value;lastNormal=nmapT;lastEmpty=noModel;lastLang=LANG;
+  if(lastBake===bakeMap.mix&&viewMode===lastMode&&lastCond===COND.mask&&lastPending===pending&&lastSource===source.value&&lastNormal===nmapT&&lastEmpty===noModel&&lastLang===LANG)return;
+  lastBake=bakeMap.mix;lastMode=viewMode;lastCond=COND.mask;lastPending=pending;lastSource=source.value;lastNormal=nmapT;lastEmpty=noModel;lastLang=LANG;
   syncNormals();
   const ready=!!bakeMap.mix;
   go.classList.toggle('primary',!ready||pending);
   const disabled=!ready||!mesh||noModel;
-  if(btn.classList.contains('maskOn')!==(COND.mode===5))btn.classList.toggle('maskOn',COND.mode===5);
+  btn.classList.toggle('maskOn',condOn(5));
   go.textContent=!ready?tr('Calcola le 4 mappe','Bake 4 maps'):pending?tr('Ricalcola modifiche','Apply changes'):tr('Ricalcola','Rebake');
   views.forEach((b,i)=>{b.disabled=!ready;b.ariaPressed=String(viewMode===5+i);});
   preview.ariaPressed=String(viewMode===9);
   results.hidden=!ready;
-  $('#mapPaint').disabled=disabled||pending||COND.mode===5;
-  $('#mapReset').disabled=COND.mode!==5;
-  $('#mapPaint').ariaPressed=String(COND.mode===5);
-  $('#mapPaint').textContent=COND.mode===5?tr('Filtro attivo','Filter on'):tr('Attiva filtro','Enable filter');
+  $('#mapPaint').disabled=disabled||pending||condOn(5);
+  $('#mapReset').disabled=!condOn(5);
+  $('#mapPaint').ariaPressed=String(condOn(5));
+  $('#mapPaint').textContent=condOn(5)?tr('Filtro attivo','Filter on'):tr('Attiva filtro','Enable filter');
   preview.textContent=ready&&!pending?tr('Anteprima maschera','Preview mask'):tr('Calcola e mostra','Bake and preview');
   foot.hidden=viewMode<5||viewMode>9;
   for(const b of output.children)b.disabled=pending||!ready;
@@ -14704,7 +14871,7 @@ renderMix=function(){
   current.textContent=foot.hidden?'':(pending?tr('Ricalcola per copiare le modifiche.','Rebake to copy changes.'):names[viewMode-5]+tr(' · Copia il risultato',' · Copy result'));
  }
  syncMapsPanel=()=>{if(!panel.hidden){if(uvMode)toggle(false);else sync();}};
- $('#condSel').addEventListener('change',()=>{btn.classList.toggle('maskOn',COND.mode===5);syncMapsPanel();});
+ $('#condSel').addEventListener('change',()=>{btn.classList.toggle('maskOn',condOn(5));syncMapsPanel();});
  // Memorizza solo etichette statiche, mai i nomi scelti per i preset personali.
  const localized=[];
  for(const root of [panel,btn,...$('#viewSel').options]){

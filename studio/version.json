@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 136,
+ "version": 137,
  "file": "index.html",
- "sha256": "60c4d9c2e14a472cbedc5328be7cc75b506544edd713730a5e07ed2fb3f3c4de",
- "note": "Sfumino e Cerotto attraversano i tagli UV in 3D. Alt+clic su occhi e lucchetti isola e ripristina. La nuova scheda Dipingi solo usa anche le normali del bake."
+ "sha256": "16842d54e764ac074a2c8802575fb9c4946b43b5757cce0b3bd84b4e376c3668",
+ "note": "Combina i filtri di Dipingi solo e trascina la scheda sui pennelli per unirli. Per inviare più oggetti da Blender, installa PAN Studio 1.0.9, premi Bridge e riapri Blender."
 }
