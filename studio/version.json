@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 137,
+ "version": 138,
  "file": "index.html",
- "sha256": "16842d54e764ac074a2c8802575fb9c4946b43b5757cce0b3bd84b4e376c3668",
- "note": "Combina i filtri di Dipingi solo e trascina la scheda sui pennelli per unirli. Per inviare più oggetti da Blender, installa PAN Studio 1.0.9, premi Bridge e riapri Blender."
+ "sha256": "3abf0258dfe20f7a9b26b80ecfe16f1ac09b227da5204cce8c9aff63767e57c4",
+ "note": "Blend If risponde meglio durante i trascinamenti prolungati. Con l’app completa 1.0.10 il plugin Blender si aggiorna insieme a PAN Studio."
 }
