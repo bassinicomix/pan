@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="147">
+<meta name="lab-version" content="148">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2855,13 +2855,13 @@ void main(){vId=aId;face=gl_VertexID/3+1;gl_Position=vec4((aUv-uOff)*2.-1.,0.,1.
 const FS_REGION=HEAD+GL_VIS+`
 uniform highp sampler2D uColor;
 uniform ivec2 uSeed;
+uniform vec4 uReference;
 uniform float uTolerance;
 uniform int uMetric,uMaterial,uContiguous,uChannel,uPremultiply,uSelected;
 uniform highp sampler2D uSelection;
 flat in int face;
 out vec4 o;
-vec4 regionSample(ivec2 p){
- vec4 c=texelFetch(uColor,p,0);
+vec4 regionSample(vec4 c){
  if(uChannel>0)return vec4(vec3(c[uChannel-1]),1.);
  if(uPremultiply==1)return vec4(c.rgb*c.a,c.a);
  if(uMetric==1)return vec4(dot(c.rgb,vec3(.2126,.7152,.0722)));
@@ -2873,7 +2873,8 @@ void main(){
     texelFetch(uState,ivec2(int(vId.y+.5),1),0).g>.5||
     (uMaterial>=0&&int(vId.y+.5)!=uMaterial))discard;
  ivec2 p=ivec2(gl_FragCoord.xy);
- vec4 delta=abs(regionSample(p)-regionSample(uSeed));
+ vec4 seed=uSeed.x<0?uReference:texelFetch(uColor,uSeed,0);
+ vec4 delta=abs(regionSample(texelFetch(uColor,p,0))-regionSample(seed));
  bool allowed=uSelected==0||texelFetch(uSelection,p,0).r>0.;
  float pass=allowed&&all(lessThanEqual(delta,vec4(uTolerance)))?1.:0.;
  o=uContiguous==1?vec4(vec3(face&255,(face>>8)&255,(face>>16)&255)/255.,pass):vec4(pass);
@@ -3660,11 +3661,18 @@ function useSet(i){
 function syncSetTools(){
  for(const id of ['bkMat','wandMat']){
   const box=$('#'+id);
-  if(box)box.closest('label').hidden=!!scene.sets;
+  if(!box)continue;
+  const independent=!!scene.sets;
+  box.closest('label').hidden=independent&&(uvMode||!$('#optAcross').checked);
+  if(box.independent===independent)continue;
+  box.independent=independent;
+  const key=independent?'pan.independent.'+id:(id==='bkMat'?'pan.bucket.':'pan.selection.')+id;
+  let saved=null;try{saved=localStorage.getItem(key);}catch{}
+  box.checked=saved==null?!independent:saved==='true';
  }
 }
 function showSet(){
- syncSetTools();
+ syncSetTools();syncSel();
  picked.clear();renderParts();renderLayers();syncButtons();viewName();docInfo();
 }
 function selectSet(i,silent=false){
@@ -4629,7 +4637,7 @@ function loadMesh(data,view,shade,objects,materials,norm,uv,layout=null){projHan
  Object.assign(cam,{tx:0,ty:0,tz:0,dist:3.6},view);depthDirty=true;dirty=true;docInfo();}
 function leaveUv(){$('#gradThrough').disabled=false;if(!uvMode)return;uvMode=false;$('#optWire').checked=wire3d;if(cam3d){Object.assign(cam,cam3d);cam3d=null;}$('#optUv').checked=false;}
 function setUvMode(on){on=!!on;if(S||on===uvMode||!mesh||noModel)return;$('#gradThrough').disabled=on;if(on){cam3d={...cam};uvMode=true;Object.assign(cam,{yaw:0,pitch:0,tx:0,ty:0,tz:0,dist:1.12/Math.tan(FOV/2),ortho:true});}else leaveUv();
- $('#optUv').checked=uvMode;$('#optWire').checked=wireOn();$('#optProj').value=cam.ortho?'1':'0';setMesh(mesh.src);bakeUV(true);particleLabels();syncState();renderParts();viewName();depthDirty=dirty=true;}
+ $('#optUv').checked=uvMode;$('#optWire').checked=wireOn();$('#optProj').value=cam.ortho?'1':'0';setMesh(mesh.src);bakeUV(true);particleLabels();syncState();syncSetTools();syncSel();renderParts();viewName();depthDirty=dirty=true;}
 function uploadNormals(){resetParticleRelief();queueMicrotask(particleLabels);dropBakes();dirty=true;if(nmapT){gl.deleteTexture(nmapT);nmapT=null;}if(!scene.materials.some((m,i)=>m.nimg&&(!scene.sets||i===scene.cur)))return;nmapT=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
  scene.materials.forEach((m,i)=>{if(!m.nimg||(scene.sets&&i!==scene.cur))return;const c=document.createElement('canvas'),t=tileOf(i),r=t.r;c.width=c.height=r;c.getContext('2d').drawImage(m.nimg,0,0,r,r);gl.bindTexture(T2,nmapT);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texSubImage2D(T2,0,t.x,t.y,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);});}
 let renderMix;
@@ -5383,13 +5391,13 @@ function ensureMapTarget(){
  }
  return lyT(layers[active])===k;
 }
-function canPaint(){if(noModel){say('Prima serve un modello: crea un progetto o aprine uno.');return false;}if(!ensureMapTarget())return false;fixTarget();const l=layers[active];{const M=lyMode();if(M&&axHid(l)){say(M.iso?'Questa mappa non ha ancora un livello: creane uno con il +.':'Scegli un livello fra quelli in elenco per dipingerci.',6000);return false;}}if(l.variant&&l.variant!==scene.variant){say(LANG==='it'?'Passa alla variante '+l.variant+' per dipingere su questo livello.':'Switch to variant '+l.variant+' to paint here.');return false}if(!effVis(l)){say('Il livello attivo è nascosto: rendilo visibile per dipingerci.');return false;}
+function canPaint(){if(!hasSel&&sharedSelection()){bucketHint('Materiale fuori dalla selezione.','Material outside the selection.');return false;}if(noModel){say('Prima serve un modello: crea un progetto o aprine uno.');return false;}if(!ensureMapTarget())return false;fixTarget();const l=layers[active];{const M=lyMode();if(M&&axHid(l)){say(M.iso?'Questa mappa non ha ancora un livello: creane uno con il +.':'Scegli un livello fra quelli in elenco per dipingerci.',6000);return false;}}if(l.variant&&l.variant!==scene.variant){say(LANG==='it'?'Passa alla variante '+l.variant+' per dipingere su questo livello.':'Switch to variant '+l.variant+' to paint here.');return false}if(!effVis(l)){say('Il livello attivo è nascosto: rendilo visibile per dipingerci.');return false;}
  if(effLock(l)){say('Il livello è bloccato: togli il lucchetto per dipingerci.');return false;}
  if(target==='mask'&&!l.mask){say('Questa regolazione non ha una maschera: aggiungila per dipingerci.');return false;}return true;}
 /* ---------- selezione ---------- */
-function syncSel(){$('#selBox').hidden=!hasSel;dirty=true;}
-function selClear(){if(sel){gl.bindFramebuffer(F,sel.fbo);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);}hasSel=false;if(selHide)selHideSet(false);syncSel();}
-function selOp(op){if(op===1&&!hasSel)op=0;gl.bindFramebuffer(F,scratch.fbo);gl.viewport(0,0,R,R);const q=P.selop;gl.useProgram(q.p);bind(0,sel.tex,q.u.uL);bind(1,strokeUV,q.u.uStroke);gl.uniform1i(q.u.uOp,op);full();put(sel,scratch.tex);hasSel=true;if(selHide)selHideSet(false);syncSel();}
+function syncSel(){$('#selBox').hidden=!hasSel&&!sharedSelection();dirty=true;}
+function selClear(){if(sel){sel.across=false;gl.bindFramebuffer(F,sel.fbo);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);}hasSel=false;if(selHide)selHideSet(false);syncSel();}
+function selOp(op){if(op===1&&!hasSel)op=0;if(!op)sel.across=false;gl.bindFramebuffer(F,scratch.fbo);gl.viewport(0,0,R,R);const q=P.selop;gl.useProgram(q.p);bind(0,sel.tex,q.u.uL);bind(1,strokeUV,q.u.uStroke);gl.uniform1i(q.u.uOp,op);full();put(sel,scratch.tex);hasSel=true;if(selHide)selHideSet(false);syncSel();}
 const selModeOf=e=>e.shiftKey&&e.altKey?'intersect':e.shiftKey?'add':e.altKey?'sub':$('#selMode').value;
 function ovlClear(){octx.clearRect(0,0,ovl.width,ovl.height);}
 function ovlLine(pts,close){ovlClear();if(pts.length<2)return;octx.beginPath();pts.forEach((p,i)=>i?octx.lineTo(p[0]*dpr,p[1]*dpr):octx.moveTo(p[0]*dpr,p[1]*dpr));if(close)octx.closePath();
@@ -5927,7 +5935,7 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false});
 window.addEventListener('keydown',e=>{const tg=e.target;if(document.querySelector('.dlgw'))return;if(tg&&(tg.tagName==='INPUT'&&(tg.type==='text'||tg.type==='number')&&!tg.readOnly||tg.tagName==='SELECT'&&!(e.ctrlKey||e.metaKey)))return;
  if(e.code==='Space'){space=true;e.preventDefault();return;}const z=e.key.toLowerCase()==='z',mod=e.ctrlKey||e.metaKey;
- if(mod&&z){e.preventDefault();e.shiftKey?redo():undo();return;}if(mod&&e.shiftKey&&e.key.toLowerCase()==='i'){e.preventDefault();$('#selInv').click();return;}if(mod&&e.key.toLowerCase()==='i'){e.preventDefault();if(!e.repeat)$('#lInv').click();return;}if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();if(!e.repeat)$(e.shiftKey?'#saveAsBtn':'#saveBtn').click();return;}if(mod&&e.key.toLowerCase()==='d'){e.preventDefault();selDo(selClear);return;}if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}if(mod&&e.key.toLowerCase()==='e'){e.preventDefault();if(e.shiftKey)mergeVisible();else $('#lMerge').click();return;}if(mod&&e.key.toLowerCase()==='g'){e.preventDefault();$(e.shiftKey?'#gUngroup':'#gAdd').click();return;}if(mod&&e.shiftKey&&e.key.toLowerCase()==='n'){e.preventDefault();if(!e.repeat&&!noModel)$('#lAdd').click();return;}if(mod)return;
+ if(mod&&z){e.preventDefault();e.shiftKey?redo():undo();return;}if(mod&&e.shiftKey&&e.key.toLowerCase()==='i'){e.preventDefault();$('#selInv').click();return;}if(mod&&e.key.toLowerCase()==='i'){e.preventDefault();if(!e.repeat)$('#lInv').click();return;}if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();if(!e.repeat)$(e.shiftKey?'#saveAsBtn':'#saveBtn').click();return;}if(mod&&e.key.toLowerCase()==='d'){e.preventDefault();changeSelection();return;}if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}if(mod&&e.key.toLowerCase()==='e'){e.preventDefault();if(e.shiftKey)mergeVisible();else $('#lMerge').click();return;}if(mod&&e.key.toLowerCase()==='g'){e.preventDefault();$(e.shiftKey?'#gUngroup':'#gAdd').click();return;}if(mod&&e.shiftKey&&e.key.toLowerCase()==='n'){e.preventDefault();if(!e.repeat&&!noModel)$('#lAdd').click();return;}if(mod)return;
  if(e.key.toLowerCase()==='v'){vHeld=true;if(!e.repeat&&hoverM&&!S&&(!mode||mode==='pick'))pick(hoverM);return;}
  if(e.key.toLowerCase()==='x'){swapColors();return;}if(e.key.toLowerCase()==='d'){hsv={h:hsv.h,s:0,v:0};hsv2={h:0,s:0,v:1};syncColor();return;}if(e.key.toLowerCase()==='u'){setUvMode(!uvMode);return;}if((e.key.toLowerCase()==='p'||e.code==='Numpad5')&&!uvMode){const t=$('#optProj');t.value=cam.ortho?'0':'1';t.dispatchEvent(new Event('change'));return;}
  if(e.key.toLowerCase()==='w'){toggleWire();return;}
@@ -6492,7 +6500,7 @@ function setTool(t){if(!paintB||!TOOLS[t])return;if(S?.kind==='part'&&!PT.down&&
 Object.keys(TOOLS).forEach(k=>$('#tool_'+k).addEventListener('click',()=>{if(k==='brush')window.__dock?.restore('tools');setTool(k);}));
 function selectBrush(i){if(S?.kind==='part'&&!PT.down)ptEnd();if(S)return;paintB=brushes[i];studio.recent(paintB);brushes.forEach((b,k)=>{for(const el of brushRows(b))el.setAttribute('aria-pressed',k===i?'true':'false');});setTool(tool==='eraser'?'eraser':'brush');}
 $('#swatch2').addEventListener('click',swapColors);
-$('#selNone').addEventListener('click',()=>selDo(selClear));$('#selInv').addEventListener('click',()=>{if(hasSel&&!S)selDo(()=>selOp(3));});
+$('#selNone').addEventListener('click',()=>changeSelection());$('#selInv').addEventListener('click',()=>changeSelection(true));
 $('#fillBtn').addEventListener('click',()=>fillSel(false));
 $('#wandTol').addEventListener('input',e=>{$('#wandTolOut').textContent=e.target.value;});$('#gradOp').addEventListener('input',e=>{$('#gradOpOut').textContent=pct(+e.target.value);});
 const MODES=['Normale','Moltiplica','Scolora','Sovrapponi','Luce soffusa','Scherma colore','Scherma lineare','Brucia colore','Scurisci','Schiarisci','Colore'];
@@ -6985,7 +6993,7 @@ $('#optUv').addEventListener('change',e=>{setUvMode(e.target.checked);e.target.c
 $('#optCull').addEventListener('change',e=>{OPT.cull=e.target.checked;});$('#optOcc').addEventListener('change',e=>{OPT.occ=e.target.checked;});
 $('#optB3').checked=OPT.b3;$('#optB3').addEventListener('change',e=>{if(S){e.target.checked=OPT.b3;return;}OPT.b3=e.target.checked;try{localStorage.setItem('lab-b3',OPT.b3?'1':'0');}catch(err){}say(OPT.b3?'Pennello sulla superficie: ogni colpo segue la forma del modello.':'Pennello proiettato dalla vista, come prima.');});
 try{$('#optAcross').checked=localStorage.getItem('pan-across')!=='0';}catch{}
-$('#optAcross').addEventListener('change',e=>{if(S){e.target.checked=!e.target.checked;return;}try{localStorage.setItem('pan-across',e.target.checked?'1':'0');}catch{}});
+$('#optAcross').addEventListener('change',e=>{if(S){e.target.checked=!e.target.checked;return;}try{localStorage.setItem('pan-across',e.target.checked?'1':'0');}catch{}syncSetTools();});
 $('#optWrap').checked=OPT.wrap;$('#optWrap').addEventListener('change',e=>{if(S){e.target.checked=OPT.wrap;return;}OPT.wrap=e.target.checked;try{localStorage.setItem('pan-wrap',OPT.wrap?'1':'0');}catch(err){}say(OPT.wrap?'Il pennello avvolge: colora ciò che il cerchio copre e che sta vicino al punto toccato, anche oltre uno spigolo.':'Il pennello resta piatto sul punto che tocca, come prima.');});
 $('#optDepth').value=String(OPT.depth);$('#optDepth').addEventListener('change',e=>{OPT.depth=+e.target.value;try{localStorage.setItem('lab-depth',e.target.value);}catch(err){}say(OPT.depth?'Il pennello resta sulla superficie sotto il suo centro.':'Il pennello colora tutto ciò che copre, come prima.');});$('#optSym').addEventListener('change',e=>{OPT.sym=+e.target.value;});
 $('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);
@@ -7818,12 +7826,52 @@ function regionCharts(){
  return mesh.regionCharts={chart,uv,cuts:new Uint32Array(cuts)};
 }
 
+// Importers can split a surface into objects at a material boundary.
+// Join only an unambiguous pair sharing the complete edge in reverse.
+function splitMaterialEdges(){
+ if(mesh.splitEdges)return mesh.splitEdges;
+ const list=[],s=mesh.src;
+ if(scene.objects.length>1){
+  const next=triAdj(true);
+  for(let a=0;a<next.length;a++){
+   const b=next[a],i=10*a,j=10*b;
+   if(b<=a||next[b]!==a||s[i+8]===s[j+8]||s[i+9]===s[j+9])continue;
+   const k=10*(b%3===2?b-2:b+1);
+   if(Math.round(s[i]*1e5)===Math.round(s[k]*1e5)&&Math.round(s[i+1]*1e5)===Math.round(s[k+1]*1e5)&&
+      Math.round(s[i+2]*1e5)===Math.round(s[k+2]*1e5))list.push(a,b,k/10,b);
+  }
+ }
+ return mesh.splitEdges=new Uint32Array(list);
+}
+
+function regionFace(px,p){return px[p*4]+256*px[p*4+1]+65536*px[p*4+2];}
+// Find the closest rasterized texel just inside each side, independently
+// of the colour test. A non-matching border must not be skipped.
+function regionSide(uv,edge,a,b,R){
+ const c=3*(edge-edge%3)+3-a-b;
+ const x=uv[a*2]*R,y=uv[a*2+1]*R,dx=uv[b*2]*R-x,dy=uv[b*2+1]*R-y;
+ const sign=Math.sign(dx*(uv[c*2+1]*R-y)-dy*(uv[c*2]*R-x));
+ return {r:R,x,y,dx,dy,sign,id:1+(edge/3|0)};
+}
+function regionSampleAt(px,s,t){
+ const R=s.r;
+ const x=s.x+t*s.dx,y=s.y+t*s.dy;
+ let best=3,found=-1;
+ for(let j=Math.max(0,Math.floor(y)-1);j<=Math.min(R-1,Math.floor(y)+1);j++){
+  for(let i=Math.max(0,Math.floor(x)-1);i<=Math.min(R-1,Math.floor(x)+1);i++){
+   const u=i+.5-x,v=j+.5-y,d=u*u+v*v,p=i+j*R;
+   if(d>=best||(s.dx*v-s.dy*u)*s.sign<-.001||regionFace(px,p)!==s.id)continue;
+   found=p;best=d;
+  }
+ }
+ return found;
+}
+
 // RGB contains the owner triangle plus one. Alpha is the colour test.
 // Keep UV neighbours in the same chart even when unrelated islands touch.
-function regionFlood(px,seed,cross){
+function regionFlood(px,todo,cross,keepFaces=false){
  const {chart,uv,cuts}=regionCharts(),n=R*R;
- const face=p=>px[p*4]+256*px[p*4+1]+65536*px[p*4+2];
- const owner=p=>chart[face(p)],match=p=>px[p*4+3]>1;
+ const owner=p=>chart[regionFace(px,p)],match=p=>px[p*4+3]>1;
  const links=new Map();
  function connect(p,q){
   const list=links.get(p);
@@ -7831,37 +7879,18 @@ function regionFlood(px,seed,cross){
   else if(typeof list==='number'){if(list!==q)links.set(p,[list,q]);}
   else if(list.at(-1)!==q)list.push(q);
  }
- // Find the closest rasterized texel just inside each side, independently
- // of the colour test. A non-matching border must not be skipped.
- function side(edge,a,b){
-  const c=3*(edge-edge%3)+3-a-b;
-  const x=uv[a*2]*R,y=uv[a*2+1]*R,dx=uv[b*2]*R-x,dy=uv[b*2+1]*R-y;
-  const sign=Math.sign(dx*(uv[c*2+1]*R-y)-dy*(uv[c*2]*R-x));
-  return {x,y,dx,dy,sign,id:1+(edge/3|0)};
- }
- function sample(s,t){
-  const x=s.x+t*s.dx,y=s.y+t*s.dy;
-  let best=3,found=-1;
-  for(let j=Math.max(0,Math.floor(y)-1);j<=Math.min(R-1,Math.floor(y)+1);j++){
-   for(let i=Math.max(0,Math.floor(x)-1);i<=Math.min(R-1,Math.floor(x)+1);i++){
-    const u=i+.5-x,v=j+.5-y,d=u*u+v*v,p=i+j*R;
-    if(d>=best||(s.dx*v-s.dy*u)*s.sign<-.001||face(p)!==s.id)continue;
-    found=p;best=d;
-   }
-  }
-  return found;
- }
  if(cross&&!tilMode())for(let i=0;i<cuts.length;i+=4){
-  const e=cuts[i],f=cuts[i+1],a=side(e,e,e%3===2?e-2:e+1),b=side(f,cuts[i+2],cuts[i+3]);
+  const e=cuts[i],f=cuts[i+1];
+  if(scene.sets&&(mesh.src[e*10+9]!==scene.cur||mesh.src[f*10+9]!==scene.cur))continue;
+  const a=regionSide(uv,e,e,e%3===2?e-2:e+1,R),b=regionSide(uv,f,cuts[i+2],cuts[i+3],R);
   if(!a.sign||!b.sign)continue;
   const steps=Math.ceil(1.5*Math.max(Math.hypot(a.dx,a.dy),Math.hypot(b.dx,b.dy)));
   for(let k=0;k<steps;k++){
-   const t=(k+.5)/steps,p=sample(a,t),q=sample(b,t);
+   const t=(k+.5)/steps,p=regionSampleAt(px,a,t),q=regionSampleAt(px,b,t);
    if(p<0||q<0||!match(p)||!match(q))continue;
    connect(p,q);connect(q,p);
   }
  }
- const todo=[seed];
  while(todo.length){
   let p=todo.pop();if(!match(p))continue;
   const id=owner(p),left=p-p%R,right=left+R;
@@ -7879,12 +7908,12 @@ function regionFlood(px,seed,cross){
    up=a;down=b;
   }
  }
- for(let i=0;i<px.length;i+=4)px[i]=px[i+3]===1?255:0;
+ if(!keepFaces)for(let i=0;i<px.length;i+=4)px[i]=px[i+3]===1?255:0;
 }
 
 // Wand and bucket share one seed-based test and the same UV connectivity.
 // The red channel of scratch holds the resulting region before gutter expansion.
-function colourRegion(source,x,y,{tolerance,contiguous,cross,material,metric=0,channel=0,premultiply=false,selected=false}){
+function rasterRegion(source,x,y,{tolerance,contiguous,material,metric=0,channel=0,premultiply=false,selected=false},reference){
  const q=P.region,cull=gl.isEnabled(gl.CULL_FACE);
  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);
  gl.disable(gl.CULL_FACE);
@@ -7893,7 +7922,8 @@ function colourRegion(source,x,y,{tolerance,contiguous,cross,material,metric=0,c
  bind(0,source,q.u.uColor);bind(1,stateT,q.u.uState);
  bind(2,sel.tex,q.u.uSelection);gl.uniform1i(q.u.uSelected,+selected);
  gl.uniform1i(q.u.uPremultiply,+premultiply);gl.uniform1i(q.u.uChannel,channel);
- gl.uniform2i(q.u.uSeed,x,y);gl.uniform1f(q.u.uTolerance,(tolerance+.01)/255);
+ if(reference)gl.uniform4fv(q.u.uReference,reference);
+ gl.uniform2i(q.u.uSeed,reference?-1:x,y);gl.uniform1f(q.u.uTolerance,(tolerance+.01)/255);
  gl.uniform1i(q.u.uMetric,metric);
  gl.uniform1i(q.u.uMaterial,material);
  gl.uniform1i(q.u.uContiguous,+contiguous);
@@ -7904,15 +7934,228 @@ function colourRegion(source,x,y,{tolerance,contiguous,cross,material,metric=0,c
   paintFaces();
  }
  gl.bindVertexArray(null);if(cull)gl.enable(gl.CULL_FACE);
+}
+function colourRegion(source,x,y,options){
+ const {contiguous,cross}=options;
+ rasterRegion(source,x,y,options);
  if(contiguous){
   const px=readSurf({fbo:ufbo}),seed=x+y*R;
   if(!px[seed*4+3]){
    clearUV();return false;
   }
-  regionFlood(px,seed,cross);
+  regionFlood(px,[seed],cross);
   gl.bindTexture(T2,scratch.tex);gl.texSubImage2D(T2,0,0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);
  }else put(scratch,strokeUV);
  return true;
+}
+
+// Preserve the original sample across page switches. It must not be sampled
+// again at the same UV or replaced with a colour from the next seam.
+function regionReference(source,x,y){
+ const fbo=mkFbo([source]);
+ try{
+  if(gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE)===gl.FLOAT){
+   const pixel=new Float32Array(4);gl.readPixels(x,y,1,1,gl.RGBA,gl.FLOAT,pixel);return pixel;
+  }
+  const pixel=new Uint8Array(4);gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+  return Float32Array.from(pixel,v=>v/255);
+ }finally{gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fbo);}
+}
+function acrossRegion(id){
+ return scene.sets&&!uvMode&&$('#optAcross').checked&&!$('#'+id+'Mat').checked&&
+   (!$('#'+id+'Contig').checked||$('#'+id+'Seams').checked);
+}
+
+// Edge coordinates are oriented consistently, but scaled separately. Both
+// sides must pass the original colour test, including the first border pixel.
+function regionBoundaries(){
+ const {uv,cuts}=regionCharts(),s=mesh.src,edges=scene.sets.map(()=>[]);
+ for(const list of [cuts,splitMaterialEdges()])for(let k=0;k<list.length;k+=4){
+  const e=list[k],f=list[k+1],i=s[e*10+9],j=s[f*10+9];
+  if(i===j)continue;
+  const a=regionSide(uv,e,e,e%3===2?e-2:e+1,scene.sets[i].r);
+  const b=regionSide(uv,f,list[k+2],list[k+3],scene.sets[j].r);
+  if(!a.sign||!b.sign)continue;
+  const steps=Math.ceil(1.5*Math.max(Math.hypot(a.dx,a.dy),Math.hypot(b.dx,b.dy)));
+  const edge={steps};
+  edges[i].push({side:a,peer:b,next:j,edge});
+  edges[j].push({side:b,peer:a,next:i,edge});
+ }
+ return edges;
+}
+function regionContinue(px,edges,pending){
+ for(const {side,peer,next,edge} of edges){
+  const {steps}=edge;
+  let ticks;
+  for(let k=0;k<steps;k++){
+   if(edge.sent?.[k])continue;
+   const p=regionSampleAt(px,side,(k+.5)/steps);
+   if(p<0||px[p*4+3]!==1)continue;
+   (edge.sent??=new Uint8Array(steps))[k]=1;
+   (ticks??=[]).push(k);
+  }
+  if(!ticks)continue;
+  if(!pending.has(next))pending.set(next,[]);
+  pending.get(next).push({peer,ticks,steps});
+ }
+}
+// Keep only a bit per texel between visits. A region can leave A through
+// one island and re-enter a different island of A through B.
+function scanRegionPages(run,x,y,options){
+ const {origin,wand}=run,contiguous=options.contiguous;
+ const edges=contiguous?regionBoundaries():null;
+ const pending=new Map([[origin,[]]]),masks=new Map();
+ if(!contiguous)scene.sets.forEach((_,i)=>{if(i!==origin)pending.set(i,[]);});
+ let reference;
+ while(pending.size){
+  const [i,arrivals]=pending.entries().next().value;
+  pending.delete(i);
+  const mat=scene.materials[i];
+  if(!mat.visible||mat.locked)continue;
+  if(!wand&&i!==origin&&strokeTarget(run,i)===null)continue;
+  // A read-only probe must not permanently allocate all the layers of an
+  // untouched 4K material. Use a temporary page until it actually matches.
+  const blank=scene.sets[i].blank?scene.sets[i]:null;
+  if(blank)scene.sets[i]=newTextureSet(blank.r);
+  try{
+   if(!selectSet(i,true))continue;
+   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);
+   const px=onRegionLayer(run,()=>{
+    const mask=target==='mask',l=layers[active];
+    const input=wand?{source:wandSource()}:bucketSource(mask?l.mask:l,mask);
+    if(!input?.source)return;
+    if(!reference)reference=regionReference(input.source,x,y);
+    rasterRegion(input.source,x,y,{...options,...input,selected:!wand&&hasSel},reference);
+    const pixels=readSurf({fbo:ufbo});clearUV();
+    return pixels;
+   });
+   if(!px){if(i===origin)return masks;continue;}
+   let bits=masks.get(i);
+   if(contiguous){
+    const seeds=[];
+    if(!arrivals.length){
+     const p=x+y*R;
+     if(!px[p*4+3])return masks;
+     seeds.push(p);
+    }
+    for(const {peer,ticks,steps} of arrivals)for(const k of ticks){
+     const p=regionSampleAt(px,peer,(k+.5)/steps);
+     if(p>=0&&px[p*4+3]&&!(bits?.[p>>3]&(1<<(p&7)))&&seeds.at(-1)!==p)seeds.push(p);
+    }
+    if(!seeds.length)continue;
+    regionFlood(px,seeds,true,true);
+    regionContinue(px,edges[i],pending);
+   }
+   // In non-contiguous mode the GPU already produced the final mask.
+   const value=contiguous?1:255;
+   for(let p=0,n=R*R;p<n;p++)if(px[4*p+3]===value){
+    if(!bits)bits=new Uint8Array(Math.ceil(n/8));
+    bits[p>>3]|=1<<(p&7);
+   }
+   if(bits)masks.set(i,bits);
+   else if(i===origin)return masks;
+  }finally{
+   if(blank){
+    selectSet(origin,true);releaseSet(scene.sets[i]);scene.sets[i]=blank;
+   }
+  }
+ }
+ return masks;
+}
+
+// Match the channel even when another layer is selected on the destination.
+// A missing map exists provisionally during sampling. Keep it only if the
+// fill actually writes pixels, and include its creation in the same undo.
+function onRegionLayer(run,fn){
+ if(scene.cur===run.origin||run.wand&&$('#wandSource').value!=='layer')return fn();
+ const old=active,tgt=target;
+ let added=null;
+ try{
+  target=run.target;
+  if(lyT(layers[active])!==run.key)active=layers.findLastIndex(l=>lyT(l)===run.key);
+  if(active<0){
+   if(run.wand||target==='mask')return;
+   const k=run.key;
+   added=newLayer(AXN[k]?AXN[k]+' 1':T(k==='n'?'Normal ':'Livello ')+'1');
+   added.nrm=k!=='c';added.ax=AXN[k]?k:'';
+   active=layers.length;layers.push(added);
+  }
+  const layer=layers[active];
+  if(target==='mask'&&!layer.mask)return;
+  if(!run.wand&&(effLock(layer)||!effVis(layer)||axHid(layer)||target!=='mask'&&layer.kind))return;
+  const result=fn();
+  if(added&&result?.undo){
+   const l=added;added=null;
+   return groupOp([{refs:[l],srefs:[],bytes:0,
+    undo(){layers.splice(layers.indexOf(l),1);active=old;},
+    redo(){layers.push(l);active=old;},free(){}},result]);
+  }
+  return result;
+ }finally{
+  active=old;target=tgt;
+  if(added){layers.pop();freeLayer(added);reg.delete(added);ax.stale=true;hIdx=-1;}
+ }
+}
+
+function previewRegionMask(bits,wand,color){
+ const data=new Uint8Array(R*R);
+ for(let i=0;i<data.length;i++)if(bits[i>>3]&(1<<(i&7)))data[i]=255;
+ const tex=mkTex(R,R,gl.R8,gl.RED,gl.UNSIGNED_BYTE,gl.NEAREST);
+ try{
+  gl.texSubImage2D(T2,0,0,0,R,R,gl.RED,gl.UNSIGNED_BYTE,data);
+  const l=layers[active],mask=target==='mask';
+  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);
+  if(wand)bucketPreview(sel,true,[1,1,1],false,true,tex);
+  else bucketPreview(mask?l.mask:l,mask,color,false,false,tex);
+ }finally{gl.deleteTexture(tex);}
+}
+function materialRegion(m,wand,mode,protect=false){
+ const uv=uvAt(m);if(!uv||S)return;
+ const x=clamp(uv[0]*R|0,0,R-1),y=clamp(uv[1]*R|0,0,R-1);
+ const id=wand?'wand':'bk',origin=scene.cur,ops=new Map(),keep=erase;
+ const run={origin,wand,key:lyT(layers[active]),target,selected:hasSel,color:rgb.slice()};
+ const prior=scene.sets.map((p,i)=>i===origin?hasSel:!!p.sel),had=prior.some(Boolean);
+ const options={material:-1,tolerance:+$('#'+id+'Tol').value,contiguous:$('#'+id+'Contig').checked,
+  metric:wand?+$('#wandMetric').value:0};
+ try{
+  const masks=scanRegionPages(run,x,y,options);
+  if(masks.size){
+   const targets=new Set(masks.keys());
+   if(wand&&(mode==='new'||mode==='intersect'))prior.forEach((v,i)=>{if(v)targets.add(i);});
+   if(!wand)erase=false;
+   for(const i of targets){
+    if(wand&&(mode==='sub'||mode==='intersect')&&had&&!prior[i])continue;
+    const bits=masks.get(i);
+    if(!selectSet(i,true))continue;
+    gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);
+    let op;
+    if(wand){
+     op=selectionChange(()=>{
+      if(!bits){
+       if(mode==='intersect'){clearUV();selOp(4);sel.across=true;}
+       else selClear();
+       return;
+      }
+      previewRegionMask(bits,true,run.color);
+      selOp(selectionOp(mode));clearUV();selAfter(mode,true);
+      if(protect)selOp(3);
+      sel.across=true;
+     });
+    }else op=onRegionLayer(run,()=>{
+     previewRegionMask(bits,false,run.color);
+     let edit;
+     commitStroke(null,o=>{edit=o;});
+     return edit;
+    });
+    if(op)ops.set(i,op);
+   }
+  }
+ }finally{
+  erase=keep;selectSet(origin,true);
+  pushMaterialStroke(ops,origin);syncSel();showSet();
+ }
+ if(!ops.size)bucketHint(wand?'Nessun pixel da selezionare.':'Nessun pixel da riempire. Controlla la selezione.',
+  wand?'No matching pixels.':'Nothing to fill. Check the selection.');
 }
 
 // Sample visible, connected faces on eligible materials. UV seams need not
@@ -7938,17 +8181,9 @@ function retouchFaces(cross,multi){
   const a=cuts[i],b=cuts[i+1];
   if(multi||s[10*a+9]===s[10*b+9])ids[root(1+(a/3|0))]=root(1+(b/3|0));
  }
- // Importers can split a surface into objects at a material boundary.
- // Join only an unambiguous pair sharing the complete edge in reverse.
- if(multi&&scene.objects.length>1){
-  const next=triAdj(true);
-  for(let a=0;a<next.length;a++){
-   const b=next[a],i=10*a,j=10*b;
-   if(b<=a||next[b]!==a||s[i+8]===s[j+8]||s[i+9]===s[j+9])continue;
-   const k=10*(b%3===2?b-2:b+1);
-   if(Math.round(s[i]*1e5)===Math.round(s[k]*1e5)&&Math.round(s[i+1]*1e5)===Math.round(s[k+1]*1e5)&&
-      Math.round(s[i+2]*1e5)===Math.round(s[k+2]*1e5))ids[root(1+(a/3|0))]=root(1+(b/3|0));
-  }
+ if(multi){
+  const edges=splitMaterialEdges();
+  for(let i=0;i<edges.length;i+=4)ids[root(1+(edges[i]/3|0))]=root(1+(edges[i+1]/3|0));
  }
  for(let i=1;i<ids.length;i++)ids[i]=root(i);
  return mesh[key]=ids;
@@ -8161,9 +8396,7 @@ function faceMask(tris){
  gl.bindVertexArray(null);if(cull)gl.enable(gl.CULL_FACE);
 }
 
-function colorMask(m,surf,mask,tri){
- const uv=uvAt(m);if(!uv)return false;
- const x=clamp(uv[0]*R|0,0,R-1),y=clamp(uv[1]*R|0,0,R-1);
+function bucketSource(surf,mask){
  const local=mask||$('#bkSource').value==='layer';
  const key=!local&&relView()?lyT(layers[active]):'c';
  let source=local?surf.tex:comp[cIdx],channel=0;
@@ -8172,9 +8405,17 @@ function colorMask(m,surf,mask,tri){
  }else if(AXK.includes(key)){
   composeAx();channel=AXK.indexOf(key)+1;if(!ax.on[channel-1])return false;source=ax.tex;
  }
+ return {source,channel,premultiply:local&&!mask};
+}
+function colorMask(m,surf,mask,tri){
+ const uv=uvAt(m);if(!uv)return false;
+ const x=clamp(uv[0]*R|0,0,R-1),y=clamp(uv[1]*R|0,0,R-1);
+ const input=bucketSource(surf,mask);
+ if(!input)return false;
+ const {source,channel,premultiply}=input;
  const contiguous=$('#bkContig').checked,cross=contiguous&&$('#bkSeams').checked;
  return colourRegion(source,x,y,{
-  tolerance:+$('#bkTol').value,contiguous,cross,channel,premultiply:local&&!mask,selected:hasSel,
+  tolerance:+$('#bkTol').value,contiguous,cross,channel,premultiply,selected:hasSel,
   material:cross&&$('#bkMat').checked?mesh.src[tri*30+9]:-1
  });
 }
@@ -8208,17 +8449,18 @@ function bucketAt(m){
  if(!bucketWritable(t))return bucketHint('Oggetto o materiale bloccato.','Object or material locked.');
  if(tilMode()&&tileN[0]*tileN[1]>144)return bucketHint('Troppe ripetizioni UV.','Too many UV repeats.');
  if(area==='color'){
+  if(acrossRegion('bk'))return materialRegion(m,false);
   if(!colorMask(m,surf,mask,t))return bucketHint('Nessun pixel da riempire qui. Controlla la selezione.','Nothing to fill here. Check the selection.');
  }else{
   faceMask(triRegion(t,area==='poly'));
  }
  bucketPreview(surf,mask,rgb,false);bucketCommit();
 }
-function bucketPreview(surf,mask,color,accumulate,region=false){
+function bucketPreview(surf,mask,color,accumulate,region=false,maskTex=scratch.tex){
  const l=layers[active];
  const q=P.bucketFill||(P.bucketFill=prog(VS_FULL,FS_BUCKET_FILL));
  gl.bindFramebuffer(F,ufbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);
- bind(0,scratch.tex,q.u.uMask);bind(1,sel.tex,q.u.uSel);bind(2,posT[bIdx],q.u.uPos);bind(3,surf.tex,q.u.uLayer);
+ bind(0,maskTex,q.u.uMask);bind(1,sel.tex,q.u.uSel);bind(2,posT[bIdx],q.u.uPos);bind(3,surf.tex,q.u.uLayer);
  gl.uniform1i(q.u.uSelected,!region&&hasSel?1:0);gl.uniform1i(q.u.uTiles,tilMode()?1:0);gl.uniform1i(q.u.uLock,!mask&&l.lock?1:0);
  gl.uniform3fv(q.u.uColor,color);
  // L'unione per massimo conserva il bordo di una selezione morbida anche al secondo passaggio.
@@ -8317,7 +8559,7 @@ $('#bkTol').addEventListener('input',()=>{$('#bkTolOut').textContent=$('#bkTol')
 function bucketOptions(){
  const area=$('#bkArea').value;
  $('#bkSeams').disabled=!$('#bkContig').checked;
- $('#bkMat').disabled=$('#bkSeams').disabled||!$('#bkSeams').checked;
+ $('#bkMat').disabled=scene.sets?$('#bkContig').checked&&!$('#bkSeams').checked:$('#bkSeams').disabled||!$('#bkSeams').checked;
  $('#bkArea').closest('.row').hidden=chooseBucketObject;
  $('#bkColor').hidden=chooseBucketObject||area!=='color';
  const labels=LANG==='it'?{
@@ -8335,7 +8577,7 @@ for(const id of ['bkSeams','bkMat']){
  const input=$('#'+id),key='pan.bucket.'+id;
  try{input.checked=localStorage.getItem(key)!=='false';}catch{}
  input.addEventListener('change',()=>{
-  try{localStorage.setItem(key,String(input.checked));}catch{}
+  try{localStorage.setItem(id==='bkMat'&&scene.sets?'pan.independent.'+id:key,String(input.checked));}catch{}
   bucketOptions();
  });
 }
@@ -8439,6 +8681,10 @@ function surfaceClick(m,op){
    selAfter(protect?'new':op,true);clearUV();
    if(protect)selOp(3);
   });
+ }else if(acrossRegion('wand')){
+  const tri=triHit(m.gx,m.gy);
+  if(tri<0||!bucketWritable(tri))return bucketHint('Oggetto o materiale bloccato.','Object or material locked.');
+  materialRegion(m,true,protect?'new':op,protect);
  }else selDo(()=>{if(wandAt(m,protect?'new':op)&&protect&&hasSel)selOp(3);});
 }
 
@@ -8593,7 +8839,7 @@ for(const id of ['selLine','selDim','wandContig','wandSeams','wandMat']){
    else if(!input.options||Array.from(input.options).some(o=>o.value===v))input.value=v;
   }
  }catch{}
- const saveSelection=()=>{try{localStorage.setItem(key,input.type==='checkbox'?input.checked:input.value);}catch{}};
+ const saveSelection=()=>{try{localStorage.setItem(id==='wandMat'&&scene.sets?'pan.independent.'+id:key,input.type==='checkbox'?input.checked:input.value);}catch{}};
  input.addEventListener('input',()=>{
   if(input.type==='range')saveControl(saveSelection);else saveSelection();
   wandUI();
@@ -8615,7 +8861,10 @@ function wandSource(){
   bind(2,ax.tex||whiteT,q.u.uAx);gl.uniform4fv(q.u.uAxOn,ax.on);
   full();return scratch.tex;
  }
- if(viewMode===3)return NB.tex||nmapT;
+ if(viewMode===3){
+  if(NB.show&&(NB.stale||NB.dn||!NB.tex))nbBake();
+  return NB.tex||nmapT;
+ }
  if(viewMode>=5)return bakeMap[MAP_KEYS[viewMode-5]]?.tex;
  return comp[cIdx];
 }
@@ -8646,16 +8895,16 @@ function wandAt(m,mode){
 // Estimate distance to the 50% contour in display pixels. The coverage pass
 // sees the projected surface, so it never samples across unrelated UV islands.
 function selectionOverlay(){
- if(!hasSel||selHide||noModel||!mesh)return;
+ if(selHide||noModel||!mesh||!hasSel&&!sharedSelection())return;
  const style=+$('#selLine').value,shade=+$('#selDim').value/100;
  if(!style&&!shade)return;
  if(!P.selectionView)P.selectionView=prog(VS_SCENE,HEAD+GL_VIS+`
   uniform sampler2D uMask,uLayer;
-  uniform int uAlpha;
+  uniform int uAlpha,uEmpty;
   in vec2 vUv;out vec4 o;
   void main(){
    if(hid()||(uAlpha==1&&texture(uLayer,vUv).a<.01))discard;
-   o=vec4(texture(uMask,vUv).r,0.,0.,1.);
+   o=vec4(uEmpty==1?0.:texture(uMask,vUv).r,0.,0.,1.);
   }`);
  if(!P.selectionLine)P.selectionLine=prog(VS_FULL,HEAD+`
   uniform sampler2D uScreen;
@@ -8690,12 +8939,47 @@ function selectionOverlay(){
  gl.bindFramebuffer(F,scfbo);gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.useProgram(mask.p);bind(0,sel.tex,mask.u.uMask);bind(1,comp[cIdx],mask.u.uLayer);
- gl.uniform1i(mask.u.uAlpha,viewMode<=2?1:0);drawMesh(mask);
+ gl.uniform1i(mask.u.uAlpha,viewMode<=2?1:0);
+ if(!scene.sets||uvMode){
+  gl.uniform1i(mask.u.uEmpty,0);drawMesh(mask);
+ }else{
+  // Resolve every mask using its own UVs before tracing one screen outline.
+  bind(7,stateT,mask.u.uState);gl.uniformMatrix4fv(mask.u.uVP,false,VP);
+  gl.bindVertexArray(mesh.vao);
+  scene.sets.forEach((p,i)=>{
+   const current=i===scene.cur,s=current?(hasSel?sel:null):p.sel;
+   gl.uniform1i(mask.u.uEmpty,s?0:1);bind(0,s?.tex||whiteT,mask.u.uMask);
+   bind(1,current?comp[cIdx]:p.colour?.tex||whiteT,mask.u.uLayer);
+   paintFaces(i);
+  });
+ }
  gl.bindFramebuffer(F,null);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);
  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
  gl.useProgram(line.p);bind(0,sceneT,line.u.uScreen);
  gl.uniform1i(line.u.uStyle,style);gl.uniform1f(line.u.uScale,dpr);gl.uniform1f(line.u.uShade,shade);
  full();gl.disable(gl.BLEND);
+}
+
+// A multi-material selection belongs to the gesture, not to the page
+// currently open in the Layers panel.
+function sharedSelection(){
+ return !!(scene.sets&&!uvMode&&scene.sets.some((p,i)=>i===scene.cur?hasSel&&sel.across:p.sel?.across));
+}
+function changeSelection(invert=false){
+ if(S)return;
+ const change=invert?()=>selOp(3):selClear;
+ if(!sharedSelection()||hasSel&&!sel.across){if(hasSel)selDo(change);return;}
+ const origin=scene.cur,ops=new Map();
+ const pages=scene.sets.map((p,i)=>i===origin?hasSel&&sel.across:p.sel?.across);
+ try{
+  pages.forEach((v,i)=>{
+   if(v&&selectSet(i,true)){
+    const op=selectionChange(change);if(op)ops.set(i,op);
+   }
+  });
+ }finally{
+  selectSet(origin,true);pushMaterialStroke(ops,origin);syncSel();showSet();
+ }
 }
 
 // Vista 3D del documento, indipendente da zoom e spostamento della tela.
@@ -9149,12 +9433,12 @@ function setEmpty(v){v=!!v;if(noModel===v)return;noModel=v;document.body.classLi
 
 /* ===== v62: opzioni del riferimento, finestra staccata, Ctrl H ===== */
 var selHide=false;
-function selHideSet(v){selHide=!!v&&hasSel;const mi=document.getElementById('miSelHide');if(mi)mi.setAttribute('aria-checked',selHide?'true':'false');dirty=true;}
+function selHideSet(v){selHide=!!v&&(hasSel||sharedSelection());const mi=document.getElementById('miSelHide');if(mi)mi.setAttribute('aria-checked',selHide?'true':'false');dirty=true;}
 (()=>{
  /* --- Ctrl H: nasconde il contorno della selezione, che resta attiva --- */
  window.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=='h'||document.querySelector('.dlgw'))return;const t=e.target;if(t&&t.tagName==='INPUT'&&(t.type==='text'||t.type==='number')&&!t.readOnly)return;e.preventDefault();if(e.repeat)return;
-  if(!hasSel){say('Non c’è una selezione da nascondere.');return;}selHideSet(!selHide);say(selHide?'Selezione nascosta: resta attiva. Ctrl H la mostra di nuovo.':'Selezione di nuovo visibile.');},true);
- {const ref=document.querySelector('.mi[data-click="#selNone"]');if(ref){const b=elx('button','mi','Nascondi la selezione');b.type='button';b.id='miSelHide';b.setAttribute('role','menuitemcheckbox');b.setAttribute('aria-checked','false');b.appendChild(elx('kbd','','Ctrl H'));b.addEventListener('click',()=>{closeMenus();if(!hasSel){say('Non c’è una selezione da nascondere.');return;}selHideSet(!selHide);});ref.after(b);}}
+  if(!hasSel&&!sharedSelection()){say('Non c’è una selezione da nascondere.');return;}selHideSet(!selHide);say(selHide?'Selezione nascosta: resta attiva. Ctrl H la mostra di nuovo.':'Selezione di nuovo visibile.');},true);
+ {const ref=document.querySelector('.mi[data-click="#selNone"]');if(ref){const b=elx('button','mi','Nascondi la selezione');b.type='button';b.id='miSelHide';b.setAttribute('role','menuitemcheckbox');b.setAttribute('aria-checked','false');b.appendChild(elx('kbd','','Ctrl H'));b.addEventListener('click',()=>{closeMenus();if(!hasSel&&!sharedSelection()){say('Non c’è una selezione da nascondere.');return;}selHideSet(!selHide);});ref.after(b);}}
  /* --- riferimento: opzioni, cestino, finestra staccata --- */
  const R=window.__ref;if(!R||!R.parts)return;const{pB,box,bar}=R.parts,mb=$('#colMode'),sec=$('#colorBox'),tabs=sec.querySelector('.ctabs'),tB=tabs.querySelectorAll('.tab')[1];
  let det=false,st={x:null,y:null,w:360,h:420};try{const v=JSON.parse(localStorage.getItem('pan-refwin')||'null');if(v&&typeof v==='object'){st={...st,...v};det=!!v.det;}}catch(err){}
@@ -11724,9 +12008,24 @@ function mergeVisible(){return mergeMany(layers.filter(l=>!l.nrm&&effVis(l)),tru
 $('#miMergeVis').addEventListener('click',()=>mergeVisible());
 /* ---------- v78. Le selezioni entrano in "Annulla": ogni cambio ricorda com'era prima ---------- */
 const FS_SELR=HEAD+'uniform sampler2D uT;out vec4 o;void main(){float v=texelFetch(uT,ivec2(gl_FragCoord.xy),0).r;o=vec4(v,v,v,1.);}';
-function selSnap(){if(!hasSel||!sel)return null;const t=mkTex(R,R,gl.R8,gl.RED,gl.UNSIGNED_BYTE,gl.NEAREST);gl.bindFramebuffer(F,sel.fbo);gl.bindTexture(T2,t);gl.copyTexSubImage2D(T2,0,0,0,0,0,R,R);gl.bindFramebuffer(F,null);return{t,r:R};}
-function selRest(s){if(!s||s.r!==R){selClear();return;}if(!P.selr)P.selr=prog(VS_FULL,FS_SELR);gl.bindFramebuffer(F,sel.fbo);gl.viewport(0,0,R,R);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.useProgram(P.selr.p);bind(0,s.t,P.selr.u.uT);full();gl.bindFramebuffer(F,null);hasSel=true;if(selHide)selHideSet(false);syncSel();}
-function selDo(fn){if(S){return;}const had=hasSel,b=selSnap();fn();if(!had&&!hasSel)return;const a=selSnap();pushOp({bytes:R*R*((b?1:0)+(a?1:0)),refs:[],srefs:[],undo(){selRest(b);},redo(){selRest(a);},free(){if(b)gl.deleteTexture(b.t);if(a)gl.deleteTexture(a.t);}});}
+function selSnap(){if(!hasSel||!sel)return null;const t=mkTex(R,R,gl.R8,gl.RED,gl.UNSIGNED_BYTE,gl.NEAREST);gl.bindFramebuffer(F,sel.fbo);gl.bindTexture(T2,t);gl.copyTexSubImage2D(T2,0,0,0,0,0,R,R);gl.bindFramebuffer(F,null);return{t,r:R,across:!!sel.across};}
+function selRest(s){if(!s||s.r!==R){selClear();return;}if(!P.selr)P.selr=prog(VS_FULL,FS_SELR);gl.bindFramebuffer(F,sel.fbo);gl.viewport(0,0,R,R);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.useProgram(P.selr.p);bind(0,s.t,P.selr.u.uT);full();gl.bindFramebuffer(F,null);hasSel=true;sel.across=s.across;if(selHide)selHideSet(false);syncSel();}
+function selDo(fn){
+ const shared=sharedSelection(),op=selectionChange(fn);
+ if(!op)return;
+ // Replacing a shared wand mask with a local selection (including a lasso)
+ // also retires its other pieces. Otherwise they would constrain later fills.
+ if(!shared||hasSel&&sel.across){pushOp(op);return;}
+ const origin=scene.cur,ops=new Map([[origin,op]]);
+ try{
+  scene.sets.forEach((p,i)=>{
+   if(i!==origin&&p.sel?.across&&selectSet(i,true))ops.set(i,selectionChange(selClear));
+  });
+ }finally{
+  selectSet(origin,true);pushMaterialStroke(ops,origin);syncSel();showSet();
+ }
+}
+function selectionChange(fn){if(S)return;const had=hasSel,b=selSnap();fn();if(!had&&!hasSel)return;const a=selSnap();return {bytes:R*R*((b?1:0)+(a?1:0)),refs:[],srefs:[],undo(){selRest(b);},redo(){selRest(a);},free(){if(b)gl.deleteTexture(b.t);if(a)gl.deleteTexture(a.t);}};}
 /* ---------- v78. Zona franca: appena fuori dal profilo del modello il clic vale ancora come "sul modello" ---------- */
 function hitNear(m){if(hit(m))return true;if(noModel)return false;const r=Math.round(clamp(B&&B.size?B.size/2:14,14,40)*dpr),gx=m.gx|0,gy=m.gy|0,x0=clamp(gx-r,0,W-1),y0=clamp(gy-r,0,H-1),w=Math.min(W-x0,gx+r+1-x0),h=Math.min(H-y0,gy+r+1-y0);if(w<1||h<1)return false;
  const px=new Float32Array(w*h*4);gl.bindFramebuffer(F,dfbo);gl.readPixels(x0,y0,w,h,gl.RGBA,gl.FLOAT,px);const cx=gx-x0,cy=gy-y0,r2=r*r;for(let j=0;j<h;j+=2)for(let i=0;i<w;i+=2){if(px[(j*w+i)*4]>0){const dx=i-cx,dy=j-cy;if(dx*dx+dy*dy<=r2)return true;}}return false;}
@@ -12308,11 +12607,11 @@ const GUIDE=[
   en:['Use **+** in Brushes and choose **Import brushes (.abr)** or use File → Import → **Import an .abr file**. The group takes the file name.','PAN reads tip, size, spacing, angle and roundness; pressure on size, roundness, opacity and flow with their minimums; random variations; the stroke thinning out along its path; scatter and dab count, also tied to pressure; colour variations; the **second tip** (here “Grain”) with mode, scale, spacing, scatter and count; and the **texture**, the pattern that gives the stroke its grain, with mode, depth, size and invert. The texture size is in screen pixels and does not change with the brush size, as in Photoshop.','- Everything stays adjustable in [[bopt]]: the texture has its own page, **Texture**, and an imported texture can be given to any brush.','- **Paint → Fine brush detail** is on by default for all brushes, including ABRs already in your library. PAN uses the stored sample for the active tip up to about 4K. Turn it off to compare new strokes. Brushes larger than 600 px start at 600.','! No equivalent for: wet edges, stepped fade of angle and roundness, pen rotation and wheel, dab count and scatter tied to tilt (they stay at full value), texture applied to each single dab (it is applied to the stroke).','“Remove imported brushes” removes them all.']}}]},
 {id:'tools',t:{it:'Selezioni e riempimenti',en:'Selections and fills'},topics:[
  {id:'select',t:{it:'Lazo e bacchetta magica',en:'Lasso and magic wand'},k:'selezione seleziona contorno sfuma tolleranza deseleziona inverti selection feather tolerance',show:{sel:'#tool_lasso'},
-  b:{it:['- **Lazo** ({k:tLasso}): disegni un contorno sul modello; può partire anche dal vuoto.','- **Bacchetta magica** ({k:tWand}): un clic seleziona i colori simili; Tolleranza decide quanto simili, con **Attraversa i tagli UV** la ricerca continua sulla faccia adiacente se anche lì il colore rientra nella tolleranza. Disattiva la voce per restare sull’isola UV.',
+  b:{it:['- **Lazo** ({k:tLasso}): disegni un contorno sul modello; può partire anche dal vuoto.','- **Bacchetta magica** ({k:tWand}): un clic seleziona i colori simili; Tolleranza decide quanto simili, con **Attraversa i tagli UV** la ricerca continua sulla faccia adiacente se anche lì il colore rientra nella tolleranza. Disattiva la voce per restare sull’isola UV. Con texture indipendenti e **Pittura → Dipingi tra materiali** attivo, la tolleranza si riferisce sempre al primo clic. In **Campionamento** attiva **Solo questo materiale** per limitare la selezione.',
    'In **Campionamento** puoi confrontare colore, luminanza o opacità, leggere il livello attivo e limitarti al materiale cliccato. **Contorno selezione** regola solo la vista, anche con il lazo.',
    'Maiusc aggiunge alla selezione, Alt toglie. “Bordi morbidi” e “Sfuma” ammorbidiscono il contorno.',
    'Con una selezione attiva si dipinge solo lì dentro, e Modifica → Riempi, Svuota e Inverti i colori agiscono solo lì.','- {k:desel} deseleziona, {k:invSel} inverte, {k:hideSel} nasconde il contorno senza togliere la selezione.','- Una [[adjust|regolazione]] aggiunta con una selezione attiva la prende come maschera.'],
-  en:['- **Lasso** ({k:tLasso}): draw an outline on the model; it may start on the empty area.','- **Magic wand** ({k:tWand}): a click selects similar colours; Tolerance sets how similar, **Cross UV seams** continues onto adjacent faces if the colour is within tolerance. Turn it off to stay on one UV island.',
+  en:['- **Lasso** ({k:tLasso}): draw an outline on the model; it may start on the empty area.','- **Magic wand** ({k:tWand}): a click selects similar colours; Tolerance sets how similar, **Cross UV seams** continues onto adjacent faces if the colour is within tolerance. Turn it off to stay on one UV island. With independent textures and **Paint → Paint across materials** enabled, tolerance always refers to the first click. Enable **Same material only** under **Sampling** to limit the selection.',
    'Use **Sampling** to compare colour, luminance or opacity, read the active layer and limit selection to the clicked material. **Selection outline** only affects the display, including the lasso.',
    'Shift adds to the selection, Alt subtracts. “Soft edges” and “Feather” soften the outline.',
    'With an active selection you paint only inside it, and Edit → Fill, Clear and Invert colours act only there.','- {k:desel} deselects, {k:invSel} inverts, {k:hideSel} hides the outline without dropping the selection.','- An [[adjust|adjustment]] added with an active selection takes it as its mask.']}},
@@ -12542,8 +12841,8 @@ const GUIDE=[
  edit('bopt',4,'- **Grana** offre [[grain|tre modalità]] e una dimensione indipendente.','- **Grain** offers [[grain|three modes]] and independent size.');
  edit('bopt',7,'- **Mescolanza** regola [[feel|colore e trascinamento]] o lo [[heightPaint|spessore Normal]].','- **Mixing** adjusts [[feel|colour and drag]] or [[heightPaint|Normal thickness]].');
  edit('fill',0,'**Secchiello** ({k:tBucket}) scrive sul livello attivo. Scegli Area.','**Bucket** ({k:tBucket}) writes to the active layer. Choose Area.');
- page('fill').b.it.splice(1,0,'- **Poligono piano** evidenzia la faccia. Trascina su più facce tenendo premuto il tasto sinistro o la penna. Annulla rimuove tutto il gesto.','- **Parte collegata** segue spigoli condivisi anche attraverso le cuciture UV, entro lo stesso oggetto.','- **Colore simile** confronta il colore visibile o il livello attivo. Con Solo zone contigue e Attraversa i tagli UV, il riempimento segue le facce dello stesso oggetto entro la tolleranza del colore iniziale. Disattiva Solo questo materiale per passare tra materiali.');
- page('fill').b.en.splice(1,0,'- **Flat polygon** highlights the face. Drag across faces with the left button or pen held down. Undo removes the entire gesture.','- **Connected part** follows shared edges across UV seams within one object.','- **Similar colour** samples visible colour or the active layer. With Contiguous only and Cross UV seams, the fill follows connected faces of the same object within the original colour tolerance. Turn off Same material only to cross material boundaries.');
+ page('fill').b.it.splice(1,0,'- **Poligono piano** evidenzia la faccia. Trascina su più facce tenendo premuto il tasto sinistro o la penna. Annulla rimuove tutto il gesto.','- **Parte collegata** segue spigoli condivisi anche attraverso le cuciture UV, entro lo stesso oggetto.','- **Colore simile** confronta il colore visibile o il livello attivo. Con **Solo zone contigue** e **Attraversa i tagli UV** il riempimento segue le facce collegate entro la tolleranza del colore iniziale. Con texture indipendenti lascia attivo **Pittura → Dipingi tra materiali** e disattiva **Solo questo materiale**. Un solo Annulla ripristina tutte le texture coinvolte.');
+ page('fill').b.en.splice(1,0,'- **Flat polygon** highlights the face. Drag across faces with the left button or pen held down. Undo removes the entire gesture.','- **Connected part** follows shared edges across UV seams within one object.','- **Similar colour** samples visible colour or the active layer. With **Contiguous areas only** and **Cross UV seams**, the fill follows connected faces within the original colour tolerance. With independent textures keep **Paint → Paint across materials** enabled and turn off **Same material only**. One Undo restores all affected textures.');
  add('layers','**Importa texture** · Se hai più materiali, scegli quello da aggiornare. Sotto il nome del materiale trovi gli oggetti che lo condividono. La scelta vale anche per Normal, Offset e Specular. Con un solo materiale l’importazione è immediata.','**Import texture** · When several materials exist, choose the target. PAN lists the objects sharing that material. This also applies to Normal, Offset and Specular. Single materials are selected automatically.');
  add('fill','La striscia mostra colori e opacità. I quadretti indicano la trasparenza. **X** scambia i colori. Trascina per vedere la direzione fra i due punti. **Maiusc** vincola a passi di 45°. **Esc** annulla prima del rilascio.','The strip shows colors and opacity over a transparency grid. **X** swaps colors. Drag to preview the direction between the handles. **Shift** snaps in 45° steps. **Esc** cancels before release.');
  add('fill','**Sfumatura (G) · Attraversa il modello** estende la sfumatura lineare o radiale al retro e alle facce coperte, anche fuori inquadratura. Vale in 3D e rispetta selezione, visibilità e blocchi. Disattivala per tornare alla proiezione normale.','**Gradient (G) · Through model** extends linear or radial gradients to the back and occluded faces, even outside the frame. Works in 3D and respects selection, visibility and locks. Turn it off for normal projection.');
@@ -12901,7 +13200,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Sfumino e Cerotto attraversano i confini tra materiali con texture indipendenti in 3D. Il tratto rispetta le mappe isolate e si annulla con un solo comando.','Smudge and Heal cross material boundaries in 3D with independent textures. Isolated maps stay separate and one Undo restores the whole stroke.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Bacchetta magica e Secchiello attraversano i materiali con texture indipendenti in 3D. La tolleranza resta riferita al colore del clic iniziale. Annulla agisce su tutti i materiali coinvolti.','Magic Wand and Bucket cross materials with independent textures in 3D. Tolerance always uses the colour of the initial click. Undo restores all affected materials together.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{

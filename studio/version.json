@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 147,
+ "version": 148,
  "file": "index.html",
- "sha256": "ea024ab66e0fd9d03c1ad60f61e35860efe39e29cf5fec490e5d800cf4505979",
- "note": "Sfumino e Cerotto attraversano i confini tra materiali con texture indipendenti in 3D. Il tratto rispetta le mappe isolate e si annulla con un solo comando."
+ "sha256": "e06dd25a421aec7237c563e0b21a877eedb94085da9ff758c32b85956a873e9e",
+ "note": "Bacchetta magica e Secchiello attraversano i materiali con texture indipendenti in 3D. La tolleranza resta riferita al colore del clic iniziale. Annulla agisce su tutti i materiali coinvolti."
 }
