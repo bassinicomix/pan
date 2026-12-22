@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 133,
+ "version": 134,
  "file": "index.html",
- "sha256": "3f109aa78d5e4caf23e2faac9dd85f73b4fe244cb016c4bd7bf7aff0864c60cb",
- "note": "PAN Studio 1.0.8 · build 133. Le particelle seguono le normal map e il rilievo dipinto. Migliorati primo tratto su Mac, bacchetta, secchiello, sfumatura, maschere, anteprime e protezione dei progetti."
+ "sha256": "09e49a25e8866a68e51d32cc9933e9d0e6e5d6aa5a64edd0d9901300cb297d4d",
+ "note": "Bacchetta magica attraverso i tagli UV, nuove opzioni di campionamento e contorno personalizzabile anche per il lazo."
 }
