@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 139,
+ "version": 140,
  "file": "index.html",
- "sha256": "9967c17b002981a74314bee939246040bd2ee7604a7f8be548ad672876a3c37d",
- "note": "Cursori più fluidi durante i trascinamenti prolungati, anche in Compose. Anteprime più leggere per livelli, pennelli e stencil. Le copie automatiche attendono una pausa."
+ "sha256": "4512e4ba03fbbb218dee2d7ced98eaf70525797ec248b913e7101c7a1b7dbba9",
+ "note": "Tratti più nitidi con Sampled Brush 10 12 nella cartella Base. La vista 3D conserva più dettaglio sulle superfici inclinate e riduce le righe lungo i tagli UV."
 }

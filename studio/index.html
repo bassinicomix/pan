@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="139">
+<meta name="lab-version" content="140">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2644,19 +2644,57 @@ vec3 cmLitW(vec3 alb,vec3 N,vec3 Ln,vec3 Vv,vec3 lc,vec4 mm,float dk,vec2 rw){fl
  vec3 sc=mix(vec3(1.),alb/max(max(alb.r,max(alb.g,alb.b)),.02),mm.w);return alb*lc*l*dk+sc*lc*(mm.y*uCmE.w*max(0.,1.-off*2.*uCmE.z)*D*l);}
 vec3 cmLit(vec3 alb,vec3 N,vec3 Ln,vec3 Vv,vec3 lc,vec4 mm,float dk){float off=mm.x-.5,w=max(1.-uCmE.x,.02),l=clamp((dot(N,Ln)-off*uCmE.y)/w*.5+.5,0.,1.);l=l*l*(3.-2.*l);float rg=clamp(mm.z+uCmA.y,.06,1.),a2=rg*rg;a2*=a2;float nh=max(dot(N,normalize(Ln+Vv)),0.),dd=nh*nh*(a2-1.)+1.,D=min(a2/(3.14159*dd*dd),6.);
  vec3 sc=mix(vec3(1.),alb/max(max(alb.r,max(alb.g,alb.b)),.02),mm.w);return alb*lc*l*dk+sc*lc*(mm.y*uCmE.w*max(0.,1.-off*2.*uCmE.z)*D*l);}
-// Limit minification to the gutter around UV islands in the viewport only.
-vec4 surfaceSample(sampler2D t,vec2 uv){
- vec2 dx=dFdx(uv),dy=dFdy(uv),size=vec2(textureSize(t,0));
- float scale=min(1.,6./max(.001,max(length(dx*size),length(dy*size))));
- return textureGrad(t,vSurface,dx*scale,dy*scale);
+// The mask contains UV coverage, independent of the pigment's alpha.
+// Compute a single footprint for colour, normals and packed channels.
+uniform highp sampler2D uCoverage;
+uniform int uGrid;
+vec2 sampleUV,gradX,gradY;
+ivec2 edgeBase;
+vec4 edgeWeight;
+bool edgeSample;
+void surfaceFootprint(){
+ vec2 dim=vec2(textureSize(uLayer,0));
+ gradX=dFdx(vUv);gradY=dFdy(vUv);
+ float span=max(length(gradX*dim),length(gradY*dim));
+ float scale=min(1.,6./max(.001,span));
+ gradX*=scale;gradY*=scale;
+ edgeSample=false;sampleUV=vSurface;
+ if(uGrid==0)return;
+ // Gently tighten magnified texels while keeping subpixel motion continuous.
+ vec2 st=vSurface*dim-.5,f=fract(st);
+ f=mix(f,f*f*(3.-2.*f),.48*(1.-smoothstep(.35,1.,span)));
+ sampleUV=(floor(st)+.5+f)/dim;
+ float r=max(1.,span*scale);
+ float grid=float(uGrid),material=floor(vId.y+.5);
+ vec2 cell=vec2(mod(material,grid),floor(material/grid));
+ vec2 lo=cell*dim/grid,hi=(cell+1.)*dim/grid;
+ bool nearCell=uGrid>1&&any(lessThan(min(sampleUV*dim-lo,hi-sampleUV*dim),vec2(2.5*r)));
+ if(!nearCell&&textureGrad(uCoverage,sampleUV,gradX,gradY).r>.999)return;
+ // At a cut, reconstruct from the covered texels only. A dark or transparent
+ // texel inside the island is just as valid as any other colour.
+ edgeBase=ivec2(floor(st));
+ vec4 w=vec4(1.-f.x,f.x,1.-f.x,f.x)*vec4(1.-f.y,1.-f.y,f.y,f.y);
+ for(int i=0;i<4;i++){
+  ivec2 q=edgeBase+ivec2(i&1,i>>1);
+  vec2 p=vec2(q)+.5;
+  if(any(lessThan(p,lo))||any(greaterThanEqual(p,hi))||texelFetch(uCoverage,q,0).r<.5)w[i]=0.;
+ }
+ float sum=dot(w,vec4(1.));
+ if(sum>.0001){edgeWeight=w/sum;edgeSample=true;}
 }
-void main(){if(hid())discard;vec4 cc=surfaceSample(uLayer,vUv);if(uOtherOn>0){vec4 ot=texture(uOther,vUv2*uRep);if(uOtherPm==0)ot.rgb*=ot.a;cc=uOtherOn==1?cc+ot*(1.-cc.a):ot+cc*(1.-ot.a);}
+vec4 surfaceSample(sampler2D t){
+ if(!edgeSample||any(notEqual(textureSize(t,0),textureSize(uLayer,0))))return textureGrad(t,sampleUV,gradX,gradY);
+ vec4 value=vec4(0.);
+ for(int i=0;i<4;i++)if(edgeWeight[i]>0.)value+=edgeWeight[i]*texelFetch(t,edgeBase+ivec2(i&1,i>>1),0);
+ return value;
+}
+void main(){surfaceFootprint();if(hid())discard;vec4 cc=surfaceSample(uLayer);if(uOtherOn>0){vec4 ot=texture(uOther,vUv2*uRep);if(uOtherPm==0)ot.rgb*=ot.a;cc=uOtherOn==1?cc+ot*(1.-cc.a):ot+cc*(1.-ot.a);}
  // Solo le viste colore seguono la copertura. Le mappe tecniche restano leggibili.
  bool paint=(uView==1||uView==2)&&uCm<=1&&uLk.y<.5;
  float coverage=paint?cc.a:1.;
  vec3 c=cc.a>0.?cc.rgb/cc.a:uBase;
- vec4 t=uHasNm==1?surfaceSample(uNm,vUv):vec4(0.);
- vec4 mm=vec4(.5,0.,1.,1.);if(uCm>0){float Lc=(max(max(c.r,c.g),c.b)+min(min(c.r,c.g),c.b))*.5;vec2 bw=texture(uBl,vSurface).rg;float bl=bw.g>.002?bw.r/bw.g:Lc;mm=vec4(clamp(.5+uCmA.x*(bl-Lc),0.,1.),cmV(uCmR,Lc),cmV(uCmG,Lc),cmV(uCmB,Lc));if(uAxOn.x+uAxOn.y+uAxOn.z+uAxOn.w>.5){vec4 av=surfaceSample(uAx,vUv);if(uAxOn.x>.5)mm.y=av.r;if(uAxOn.y>.5)mm.z=av.g;if(uAxOn.z>.5)mm.w=av.b;if(uAxOn.w>.5)mm.x=av.a;}
+ vec4 t=uHasNm==1?surfaceSample(uNm):vec4(0.);
+ vec4 mm=vec4(.5,0.,1.,1.);if(uCm>0){float Lc=(max(max(c.r,c.g),c.b)+min(min(c.r,c.g),c.b))*.5;vec2 bw=texture(uBl,vSurface).rg;float bl=bw.g>.002?bw.r/bw.g:Lc;mm=vec4(clamp(.5+uCmA.x*(bl-Lc),0.,1.),cmV(uCmR,Lc),cmV(uCmG,Lc),cmV(uCmB,Lc));if(uAxOn.x+uAxOn.y+uAxOn.z+uAxOn.w>.5){vec4 av=surfaceSample(uAx);if(uAxOn.x>.5)mm.y=av.r;if(uAxOn.y>.5)mm.z=av.g;if(uAxOn.z>.5)mm.w=av.b;if(uAxOn.w>.5)mm.x=av.a;}
   if(uCmT.x<.5)mm.x=.5;if(uCmT.y<.5)mm.y=0.;if(uCmT.z<.5)mm.z=1.;if(uCmT.w<.5)mm.w=0.;}
  if(uView==1){vec3 N=normalize(vN);if(t.a>.5){vec3 d1=dFdx(vP),d2=dFdy(vP);vec2 u1=dFdx(vUv),u2=dFdy(vUv);vec3 p2=cross(d2,N),p1=cross(N,d1),T=p2*u1.x+p1*u2.x,B=p2*u1.y+p1*u2.y;float m=max(dot(T,T),dot(B,B));
    if(m>1e-30){vec3 Tt=cross(B,N);if(dot(Tt,T)<0.)Tt=-Tt;float tl=dot(Tt,Tt);if(tl>1e-30){Tt*=inversesqrt(tl);vec3 Bt=cross(N,Tt);if(dot(Bt,B)<0.)Bt=-Bt;vec3 q=t.xyz*2.-1.;N=normalize(Tt*q.x+Bt*q.y+N*max(q.z,.05));}}}
@@ -2665,7 +2703,7 @@ void main(){if(hid())discard;vec4 cc=surfaceSample(uLayer,vUv);if(uOtherOn>0){ve
   }else if(uCm>0){vec3 al=c;c=al*uLk.z+cmLit(al,N,Ln,Vv,uLc,mm,uLk.w-uLk.z)*sh;if(uLc2.x+uLc2.y+uLc2.z>0.)c+=cmLitW(al,N,L2,Vv,Lc2,mm,.95,uRim.xy);}else{
   float d=dot(N,Ln)*.5+.5,dd=d*d;dd=mix(min(dd,.25),dd,sh);if(uLk.y>.5)c=vec3(.62);vec3 alb=c;c*=uLk.z+(uLk.w-uLk.z)*dd*uLc;if(uLk.x>0.)c+=uLc*pow(max(dot(N,normalize(Ln+Vv)),0.),42.)*uLk.x*smoothstep(0.,.25,dot(N,Ln))*sh;
   if(uLc2.x+uLc2.y+uLc2.z>0.){float r=clamp((dot(N,L2)+uRim.x)/(1.+max(uRim.x,0.)),0.,1.);r=mix(pow(r,1.3),smoothstep(0.,.1,r),uRim.y);c+=alb*Lc2*r*1.15;if(uLk.x>0.)c+=Lc2*pow(max(dot(N,normalize(Vv+L2)),0.),42.)*uLk.x*smoothstep(0.,.25,r);}}}
- else if(uView==3)c=t.a>.5?t.rgb:vec3(.5,.5,1.);else if(uView>=4)c=texture(uMap,vUv).rgb;
+ else if(uView==3)c=t.a>.5?t.rgb:vec3(.5,.5,1.);else if(uView>=4)c=surfaceSample(uMap).rgb;
  if(uCm>1)c=uCm==2?vec3(mm.x):uCm==3?vec3(mm.y):uCm==4?vec3(mm.z):uCm==5?vec3(mm.w):mm.yzw;
  if(coverage<=0.)discard;
  if(uPeel==0){o=vec4(c,coverage);return;}
@@ -2890,8 +2928,9 @@ const GRAIN_BLEND=`float blend(float a,float b){
  if(uMode==4)return smoothstep(1.-uSoftP*.12,1.05+uSoftP*.12,a+b); if(uMode==5)return b<=0.?0.:max(0.,1.-(1.-a)/b);
  return a<.5?2.*a*b:1.-2.*(1.-a)*(1.-b);}
 `;
-const STROKE_RESULT=` vec4 s0=textureLod(uS0,uv,0.),s1=textureLod(uS1,uv,0.);
- if(uSoftP>0.){vec2 st=uSoftP/vec2(textureSize(uS0,0));vec3 cs=s0.rgb*s0.a;float as=s0.a;for(int k=0;k<4;k++){vec2 dq=vec2(float(k&1)*2.-1.,float(k>>1)*2.-1.)*st;vec4 q0=textureLod(uS0,uv+dq,0.);cs+=q0.rgb*q0.a;as+=q0.a;s1+=textureLod(uS1,uv+dq,0.);}s0=vec4(as>0.?cs/as:s0.rgb,as*.2);s1*=.2;}
+const PROJECTED_STROKE=` vec4 s0=textureLod(uS0,uv,0.),s1=textureLod(uS1,uv,0.);
+ if(uSoftP>0.){vec2 st=uSoftP/vec2(textureSize(uS0,0));vec3 cs=s0.rgb*s0.a;float as=s0.a;for(int k=0;k<4;k++){vec2 dq=vec2(float(k&1)*2.-1.,float(k>>1)*2.-1.)*st;vec4 q0=textureLod(uS0,uv+dq,0.);cs+=q0.rgb*q0.a;as+=q0.a;s1+=textureLod(uS1,uv+dq,0.);}s0=vec4(as>0.?cs/as:s0.rgb,as*.2);s1*=.2;}`;
+const STROKE_RESULT=`${PROJECTED_STROKE}
  float a=s0.a;
  if(uGrainKind>=2&&a>0.){
   float textureValue=uGrainKind==2?s1.g:tileValue(gl_FragCoord.xy);
@@ -2900,7 +2939,7 @@ const STROKE_RESULT=` vec4 s0=textureLod(uS0,uv,0.),s1=textureLod(uS1,uv,0.);
  }else if(uGrainKind==1&&uMode>0)a=s1.r>.004?s0.a*min(blend(s1.r,s1.g*uAmt)/s1.r,1./max(s0.a,1e-4)):0.;
  if(uPatOn==1&&s1.r>.004&&a>0.){float t=textureLod(uPat,vec2(uv.x,1.-uv.y)*vec2(textureSize(uDepth,0))*uPatS,uPatL).r;if(uPatP.y>.5)t=1.-t;t=clamp((t-.5)*(1.+uPatP.w)+.5+uPatP.z,0.,1.);float f=mix(s1.r,patF(s1.r,t,uPatM),uPatP.x);a*=min(f/s1.r,1./max(a,1e-4));}
  return vec4(s0.rgb,clamp(a*face,0.,1.));}`;
-const FS_PROJ=HEAD+PATTERN_GLSL+TILE_GLSL+GRADIENT_GLSL+`uniform int uThrough;uniform vec2 uCanvas;uniform int uGuard;uniform float uWorld;uniform sampler2D uInfluence;uniform int uInfluenced;uniform sampler2D uCondMap,uCondCavity,uCondEdge,uCondMix;uniform int uCond,uBakedDir;uniform vec4 uCondA,uCondS;uniform sampler2D uP,uG,uS0,uS1;uniform highp sampler2D uDepth;uniform mat4 uVP;uniform vec3 uCam;uniform int uMode,uCull,uOcc,uSym,uHasSel,uOrtho,uRaw;uniform vec3 uFwd;uniform sampler2D uSel,uN2,uState;uniform float uPx,uAmt,uSoftP;out vec4 o;
+const FS_PROJ=HEAD+PATTERN_GLSL+TILE_GLSL+GRADIENT_GLSL+`uniform int uThrough;uniform vec2 uCanvas;uniform int uGuard;uniform float uWorld;uniform sampler2D uInfluence;uniform int uInfluenced;uniform sampler2D uCondMap,uCondCavity,uCondEdge,uCondMix;uniform int uCond,uBakedDir;uniform vec4 uCondA,uCondS;uniform highp sampler2D uP,uG,uS0,uS1;uniform highp sampler2D uDepth;uniform mat4 uVP;uniform vec3 uCam;uniform int uMode,uCull,uOcc,uSym,uHasSel,uOrtho,uRaw;uniform vec3 uFwd;uniform sampler2D uSel,uN2,uState;uniform float uPx,uAmt,uSoftP;out vec4 o;
 ${GRAIN_BLEND}
 float worldTile(vec3 p,vec3 n){
  if(uWorld==0.)return tileValue(gl_FragCoord.xy);
@@ -3054,7 +3093,7 @@ let P;
 function rpl(src,a,b){if(!src.includes(a))throw new Error('shader: manca '+a.slice(0,40));return src.replace(a,b);}
 /* come FS_DAB, ma lavora sulla texture: per ogni pixel prende il punto 3D e misura la distanza dal centro del colpo sul piano tangente */
 let FS_DAB3=FS_DAB;
-FS_DAB3=rpl(FS_DAB3,'layout(location=0)out vec4 o0;',`uniform sampler2D uPosT,uNrmT;uniform vec4 uC3[${MAXP}],uN3[${MAXP}],uC3d[${MAXD}],uBC;uniform vec3 uT3[${MAXP}],uB3[${MAXP}],uT3d[${MAXD}],uB3d[${MAXD}],uMir3,uEye3;uniform vec2 uPz;uniform int uWrap;\nlayout(location=0)out vec4 o0;`);
+FS_DAB3=rpl(FS_DAB3,'layout(location=0)out vec4 o0;',`uniform highp sampler2D uPosT,uNrmT;uniform vec4 uC3[${MAXP}],uN3[${MAXP}],uC3d[${MAXD}],uBC;uniform vec3 uT3[${MAXP}],uB3[${MAXP}],uT3d[${MAXD}],uB3d[${MAXD}],uMir3,uEye3;uniform vec2 uPz;uniform int uWrap;\nlayout(location=0)out vec4 o0;`);
 FS_DAB3=rpl(FS_DAB3,'vec3 col=p0.rgb;float S=p0.a,U=p1.r,D=p1.g;vec2 fc=gl_FragCoord.xy;','vec3 col=p0.rgb;float S=p0.a,U=p1.r,D=p1.g;vec2 fc=gl_FragCoord.xy;o0=p0;o1=p1;vec4 Pw=texelFetch(uPosT,ip,0);if(Pw.a<=0.)return;{vec3 Qb=Pw.xyz-uBC.xyz;if(dot(Qb,Qb)>uBC.w*uBC.w)return;}vec3 Np=normalize(texelFetch(uNrmT,ip,0).xyz);float wz=1.;vec3 E3=Pw.xyz*uMir3-uEye3;float Z3=dot(E3,uFw);vec2 S3=vec2(dot(E3,uCX),dot(E3,uCY))*(uPz.x/(uPz.y>0.?uPz.y:max(Z3,1e-5)))+uRes*.5;if(uWrap==1&&uPz.y<=0.&&Z3<=1e-5)return;');
 FS_DAB3=rpl(FS_DAB3,'vec4 d=uDab[i];vec2 dd=fc-d.xy;float r=d.z*.75;\n  if(abs(dd.x)>r||abs(dd.y)>r)continue;float t;','vec4 d=uDab[i];vec4 c4=uC3[i];if(c4.w<=0.)continue;vec3 Q=Pw.xyz-c4.xyz;vec2 dd=uWrap==1?S3-d.xy:vec2(dot(Q,uT3[i]),dot(Q,uB3[i]))*c4.w;float r=d.z*.75;\n  if(abs(dd.x)>r||abs(dd.y)>r)continue;{vec4 n4=uN3[i];wz=uWrap==1?1.-smoothstep(n4.w*.72,n4.w,length(Q)):(1.-smoothstep(n4.w*.5,n4.w*1.25,abs(dot(Q,n4.xyz))))*smoothstep(-.1,.35,dot(Np,n4.xyz));}if(wz<=0.)continue;float t;');
 FS_DAB3=rpl(FS_DAB3,'tipAt(uTip2,fc-q.xy,','tipAt(uTip2,dd+d.xy-q.xy,');
@@ -3073,8 +3112,27 @@ const FS_ROUND3=rpl(FS_DAB3,'void main(){ivec2 ip=',`
 #define uGrainKind 0
 void main(){ivec2 ip=`).replace('if(abs(fz.x)>1.5)','if(false)');
 /* come FS_PROJ, ma il tratto è già sulla texture: resta solo da togliere ciò che la camera non vede */
-let FS_PROJ3=rpl(FS_PROJ,'vec4 s0=textureLod(uS0,uv,0.),s1=textureLod(uS1,uv,0.);','vec4 s0=texelFetch(uS0,ivec2(gl_FragCoord.xy),0),s1=texelFetch(uS1,ivec2(gl_FragCoord.xy),0);');
-FS_PROJ3=rpl(FS_PROJ3,'vec2 st=uSoftP/vec2(textureSize(uS0,0));','int sr=int(ceil(uSoftP));');FS_PROJ3=rpl(FS_PROJ3,'vec2 dq=vec2(float(k&1)*2.-1.,float(k>>1)*2.-1.)*st;vec4 q0=textureLod(uS0,uv+dq,0.);','ivec2 dq=ivec2((k&1)*2-1,(k>>1)*2-1)*sr+ivec2(gl_FragCoord.xy);vec4 q0=texelFetch(uS0,dq,0);');FS_PROJ3=rpl(FS_PROJ3,'s1+=textureLod(uS1,uv+dq,0.);','s1+=texelFetch(uS1,dq,0);');
+// Interpolate adjacent radii in premultiplied colour. Rounding up made even
+// 1% softness jump to a whole texel and 30% jump to two texels.
+const SURFACE_STROKE=`ivec2 at=ivec2(gl_FragCoord.xy);
+ vec4 s0=texelFetch(uS0,at,0),s1=texelFetch(uS1,at,0);
+ if(uSoftP>0.){
+  ivec2 last=textureSize(uS0,0)-1;
+  vec3 cs=s0.rgb*s0.a;float weight=s0.a;
+  for(int j=0;j<2;j++){
+   int radius=int(floor(uSoftP))+j;
+   float t=(j==0?1.-fract(uSoftP):fract(uSoftP));
+   if(t<=0.)continue;
+   for(int k=0;k<4;k++){
+    ivec2 p=clamp(at+ivec2((k&1)*2-1,(k>>1)*2-1)*radius,ivec2(0),last);
+    vec4 c=texelFetch(uS0,p,0);
+    cs+=c.rgb*(c.a*t);weight+=c.a*t;s1+=texelFetch(uS1,p,0)*t;
+   }
+  }
+  s0=vec4(weight>0.?cs/weight:s0.rgb,weight*.2);s1*=.2;
+ }
+ `;
+let FS_PROJ3=rpl(FS_PROJ,PROJECTED_STROKE,SURFACE_STROKE);
 FS_PROJ3=rpl(FS_PROJ3,'face=smoothstep(.03,.42,dot(Ns,V));','face=smoothstep(-.05,.15,dot(Ns,V));');
 FS_PROJ3=rpl(FS_PROJ3,'uniform float uPx,uAmt,uSoftP;out vec4 o;','uniform float uPx,uAmt,uSoftP;uniform int uAll;out vec4 o;');FS_PROJ3=rpl(FS_PROJ3,'if(c.w<=0.)return vec4(0.);vec3 n=c.xyz/c.w;if(abs(n.x)>1.||abs(n.y)>1.)return vec4(0.);','vec3 n=c.xyz/max(c.w,1e-6);if(uAll==0&&(c.w<=0.||abs(n.x)>1.||abs(n.y)>1.))return vec4(0.);');
 const FS_PROJM=FS_PROJ.replace('void main(){','in vec3 vPos;in vec3 vFn;in vec2 vId;in vec3 vNrm;uniform sampler2D uTM;uniform int uTK;\nvoid main(){if(uTK>0&&texelFetch(uTM,ivec2(gl_FragCoord.xy)/uTK,0).r<.5)discard;').replaceAll('texelFetch(uN2,ip,0).xyz','vNrm').replace('vec4 P=texelFetch(uP,ip,0);','vec4 P=vec4(vPos,1.);').replace('vec4 g4=texelFetch(uG,ip,0);','vec4 g4=vec4(vFn,vId.y);').replace('texelFetch(uN2,ip,0).a','vId.x');
@@ -3226,11 +3284,29 @@ function setScene(objects,materials,grid,norm){
  clearTimeout(autoT);savedAt='';fileAt='';fileDirty=false;projHandle=null;fileRev++;
  resetIsolation();lapse.reset();setEmpty(false);if(scene.other&&scene.other.tex)gl.deleteTexture(scene.other.tex);scene={uvs:[],uvPaint:0,uvCur:0,other:null,uvOrder:[],duo:null,objects:(objects||['Oggetto']).slice(0,256).map(o=>typeof o==='string'?mkPart(o):o),materials:(materials||['Materiale']).slice(0,256).map(o=>typeof o==='string'?mkPart(o):o),cur:0,norm:norm||{ce:[0,0,0],sc:1,mn:[-1,-1,-1],mx:[1,1,1]}};G=grid||gridFor(scene.materials.length);syncState();renderParts();}
 var geoStamp=0;
+// The existing position atlas marks the surface at 1 and the paint gutter
+// at .5. Cache that distinction on the GPU only when geometry changes.
+let coverageTex=null,coverageSize=0;
+function bakeCoverage(){
+ if(coverageTex&&coverageSize!==R){gl.deleteTexture(coverageTex);coverageTex=null;}
+ if(tilMode())return;
+ if(!P.coverage)P.coverage=prog(VS_FULL,HEAD+`
+  uniform highp sampler2D uP;out float coverage;
+  void main(){coverage=step(.75,texelFetch(uP,ivec2(gl_FragCoord.xy),0).a);}`);
+ if(!coverageTex){
+  coverageTex=mkTex(R,R,gl.R8,gl.RED,gl.UNSIGNED_BYTE,gl.LINEAR_MIPMAP_LINEAR);
+  coverageSize=R;
+ }
+ const fb=mkFbo([coverageTex]);
+ gl.useProgram(P.coverage.p);bind(0,posT[bIdx],P.coverage.u.uP);full();
+ gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fb);
+ gl.bindTexture(T2,coverageTex);gl.generateMipmap(T2);
+}
 function bakeUV(keepRelief=false){if(!keepRelief)resetParticleRelief();geoStamp=(geoStamp|0)+1;compWrap();if(!posT[1]){posT[1]=mkTex(R,R,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);nrmT[1]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);geoT[1]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);bfbo[1]=mkFbo([posT[1],nrmT[1],geoT[1]]);}
  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,R,R);gl.bindFramebuffer(F,bfbo[0]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
  gl.useProgram(P.uv.p);gl.uniform2f(P.uv.u.uOff,0,0);gl.bindVertexArray(mesh.vao);gl.drawArrays(gl.TRIANGLES,0,mesh.n);bIdx=0;
  gl.useProgram(P.dil.p);if(!tilMode())for(let i=0;i<8;i++){gl.bindFramebuffer(F,bfbo[1-bIdx]);bind(0,posT[bIdx],P.dil.u.uP);bind(1,nrmT[bIdx],P.dil.u.uN);bind(2,geoT[bIdx],P.dil.u.uG);full();bIdx=1-bIdx;}
- const o=1-bIdx;gl.bindFramebuffer(F,null);gl.deleteFramebuffer(bfbo[o]);[posT,nrmT,geoT].forEach(a=>{gl.deleteTexture(a[o]);a[o]=null;});bfbo[o]=null;prepareTileBounds();}
+ const o=1-bIdx;gl.bindFramebuffer(F,null);gl.deleteFramebuffer(bfbo[o]);[posT,nrmT,geoT].forEach(a=>{gl.deleteTexture(a[o]);a[o]=null;});bfbo[o]=null;bakeCoverage();prepareTileBounds();}
 function fillBase(l){transparency.mark(l);if(mesh?.src.swordBase)return mesh.src.swordBase(l);gl.viewport(0,0,R,R);gl.bindFramebuffer(F,l.fbo);gl.useProgram(P.base.p);bind(0,posT[bIdx],P.base.u.uP);bind(1,nrmT[bIdx],P.base.u.uN);
  gl.uniform3fv(P.base.u.uCol,BASE_COL);gl.uniform1f(P.base.u.uShade,0);full();}
 function resetLayers(){dropLayers();const base=newLayer(T('Fondo'));layers=[base];target='content';fillBase(base);
@@ -3909,8 +3985,9 @@ const PRESETS=[
  {id:'tondo',name:'Tondo base',note:'punta rotonda',tip:null,size:42,opacity:1,flow:1,spacing:.07,hard:.82,pSize:true,minSize:.35,pOpacity:true},
  {id:'spatola',name:'Spatola',note:'larga e stretta',tip:'spatula',size:96,opacity:1,flow:.85,spacing:.03,pOpacity:true,angleMode:'dir'},
  {id:'uber',name:'UberBrush',note:'da Photoshop',tip:'uber',size:150,opacity:1,flow:1,spacing:.18,angleMode:'dir',dual:true,dualTip:'speckle',dualMode:3,dualScale:1.0525,dualSpacing:.11},
- {id:'s1012',name:'Sampled Brush 10 12',note:'da Photoshop',tip:'chalk',size:150,opacity:1,flow:1,spacing:.06,pSize:true,minSize:.85,pOpacity:true,pFlow:true,angleMode:'dir',angle:179,angleJit:.02,soft:.3,
-  dual:true,dualTip:'wood',dualMode:4,dualScale:3,dualSpacing:.01,dualFlip:true,dualScatter:1,dualAmt:.82,hJit:.02,sJit:.03,vJit:.06},
+ // Preserve the separated bristle tracks. The original wood mask remains available in Brush options.
+ {id:'s1012',name:'Sampled Brush 10 12',note:'da Photoshop',tip:'chalk',size:150,opacity:1,flow:1,spacing:.02,pSize:true,minSize:.85,pOpacity:true,pFlow:true,angleMode:'dir',angle:179,angleJit:0,soft:0,
+  dual:false,dualTip:'wood',dualMode:4,dualScale:3,dualSpacing:.01,dualFlip:true,dualScatter:1,dualAmt:.82,hJit:.02,sJit:.03,vJit:.06},
  {id:'morbido',name:'Tondo morbido',note:'sfumature',tip:null,size:120,opacity:1,flow:.35,spacing:.06,hard:.05,pOpacity:true,pFlow:true},
  {id:'sfumino',name:'Sfumino',note:'trascina il colore',tip:null,size:70,opacity:1,flow:.6,spacing:.05,hard:.3,pFlow:true,mix:1}
 ];
@@ -4434,12 +4511,30 @@ const transparency=(()=>{
   reset(){release(main);release(preview);main=preview=null}};
 })();
 
+// Limit anisotropy to the display pass. The same composite texture also
+// feeds painting, baking, sampling and export, with their original filters.
+const surfaceFiltering=(()=>{
+ const ext=gl.getExtension('EXT_texture_filter_anisotropic');
+ if(!ext)return null;
+ const n=Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+ if(n<=1)return null;
+ const s=gl.createSampler();
+ if(!s)return null;
+ gl.samplerParameteri(s,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.samplerParameteri(s,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.samplerParameteri(s,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.samplerParameteri(s,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.samplerParameterf(s,ext.TEXTURE_MAX_ANISOTROPY_EXT,n);
+ return s;
+})();
 function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  const flatUV=uvMode&&!mini,displayMode=mini?.mode||viewMode;
  const normalStyle=mini?.mode?(displayMode===10?'map':'paint'):NB?.view;
  const q=P.scene;gl.useProgram(q.p);
  const envOn=cmOn&&!flatUV&&!toTex&&Object.hasOwn(studioLooks,CM.bl?.profile);
- environmentUniforms(q.u,envOn);bind(0,axV==='height'?NB.G.tex:comp[cIdx],q.u.uLayer);
+ // The transparency resolve uses unit 0 for an unmipped framebuffer.
+ const colourUnit=13;
+ environmentUniforms(q.u,envOn);bind(colourUnit,axV==='height'?NB.G.tex:comp[cIdx],q.u.uLayer);
  const vm0=toTex?2:cmOn?(flatUV?2:1):nbOn?(normalStyle==='map'||flatUV?3:1):displayMode===1&&flatUV?2:displayMode,vm=vm0===4||vm0===10?1:vm0,bm=mini?.sampleMap|| (vm>4?bakeMap[MAP_KEYS[vm-5]]:null),nmT=nbOn?(cmOn&&CM.tx&&!CM.tx.n?null:NB.tex):nmapT;bind(2,nmT||whiteT,q.u.uNm);bind(3,bm?bm.tex:whiteT,q.u.uMap);gl.uniform1i(q.u.uView,vm>4&&!bm?2:vm);gl.uniform1i(q.u.uHasNm,nmT?1:0);
  {const cm=(cmOn||axV&&axV!=='height')&&CM.a?CM:null;gl.uniform1i(q.u.uCm,cm?(axV==='visible'?cmShowN():axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV&&axV!=='visible'?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
@@ -4447,12 +4542,18 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const D=(NB.light.d2||1.6)*bb.r;gl.uniform3f(q.u.uP2,bb.c[0]+L2[0]*D,bb.c[1]+L2[1]*D,bb.c[2]+L2[2]*D);gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);gl.uniform3fv(q.u.uEyeF,eye);if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,envOn?l.k:1.2);{const k1=typeof l.k==='number'?l.k:1;if(envOn)gl.uniform3fv(q.u.uLc,c1.map(c=>(c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4))*k1));
  else gl.uniform3f(q.u.uLc,c1[0]*k1,c1[1]*k1,c1[2]*k1);}gl.uniform3f(q.u.uLc2,c2[0]*k2,c2[1]*k2,c2[2]*k2);gl.uniform3f(q.u.uRim,clamp(+l.rw||0,-.5,.5),clamp(+l.rs||0,0,1),clamp(+l.re||0,0,1));}else{gl.uniform3f(q.u.uRim,0,0,0);gl.uniform4f(q.u.uLk,0,0,.38,1.12);gl.uniform3f(q.u.uLc,1,1,1);gl.uniform3f(q.u.uLc2,0,0,0);}}
  gl.uniform1i(q.u.uPeel,0);bind(9,whiteT,q.u.uPriorZ);bind(10,whiteT,q.u.uPriorColor);
- if(!flatUV&&!axV&&(vm===1||vm===2)&&transparency.needed()){
-  transparency.draw(q,mini,toTex,target);return;
- }
- // Campionamento e contagocce leggono il colore puro. Solo la vista lo fonde con lo sfondo.
- if(!toTex){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
- drawMesh(q,mini?.vao,mini?.state);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
+ const protect=!flatUV&&!tilMode()&&!!coverageTex;
+ bind(12,protect?coverageTex:whiteT,q.u.uCoverage);gl.uniform1i(q.u.uGrid,protect?G:0);
+ const filtered=protect&&!toTex&&surfaceFiltering;
+ if(filtered)gl.bindSampler(colourUnit,surfaceFiltering);
+ try{
+  if(!flatUV&&!axV&&(vm===1||vm===2)&&transparency.needed()){
+   transparency.draw(q,mini,toTex,target);return;
+  }
+  // Campionamento e contagocce leggono il colore puro. Solo la vista lo fonde con lo sfondo.
+  if(!toTex){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);}
+  drawMesh(q,mini?.vao,mini?.state);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
+ }finally{if(filtered)gl.bindSampler(colourUnit,null);}
 }
 function drawScene0(toTex,blm,sampleVisible=false){if(NB&&NB.show&&!toTex&&!noModel)nbTick();const nbOn=!!(NB&&NB.show&&NB.tex&&!toTex),cmOn=!!(nbOn&&CM&&CM.on),axV=toTex&&relView()&&layers[active]?.nrm&&!layers[active].ax&&!sampleVisible&&heightSource()?'height':toTex&&CM&&CM.on&&ax&&mesh&&!noModel?(sampleVisible&&CM.show!=='all'?'visible':lyMode()?.iso||layers[active]?.ax||''):'';if(cmOn||axV&&axV!=='height')cmTick();updateVP();shdDummy();const shM=nbOn&&!uvMode&&!noModel&&NB.light.sh?shadowPass(nbLight()):null;axesTick();gl.bindFramebuffer(F,toTex?scfbo:(blm&&BLM?BLM.ms:null));gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(STAGE[0],STAGE[1],STAGE[2],toTex?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!toTex)bgDraw();if(noModel){gl.disable(gl.DEPTH_TEST);return;}
  drawModel(toTex,nbOn,cmOn,axV,shM,null,toTex?scfbo:(blm&&BLM?BLM.ms:null));
@@ -11451,7 +11552,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Cursori più fluidi durante i trascinamenti prolungati, anche in Compose. Anteprime più leggere per livelli, pennelli e stencil. Le copie automatiche attendono una pausa.','Smoother slider drags, including in Compose. Lighter previews for layers, brushes and stencils. Automatic saves wait for a pause.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Tratti più nitidi con Sampled Brush 10 12 nella cartella Base. La vista 3D conserva più dettaglio sulle superfici inclinate e riduce le righe lungo i tagli UV.','Sharper strokes with Sampled Brush 10 12 in the Base folder. The 3D view keeps more detail on angled surfaces and reduces lines along UV seams.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
