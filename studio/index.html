@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="149">
+<meta name="lab-version" content="150">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -3659,7 +3659,7 @@ function activateBake(b,keepRelief=false){
  if(!coverageTex){gl.viewport(0,0,R,R);bakeCoverage();}
  prepareTileBounds();
 }
-function useSet(i){
+function useSet(i,painting=false){
  const p=scene.sets[i],old=scene.cur,prior=mesh;
  scene.cur=i;p.blank=false;
  if(p.uv!=null&&p.uv!==scene.uvPaint&&scene.uvs[p.uv]){
@@ -3674,9 +3674,15 @@ function useSet(i){
  let cached=null;
  if(old!==i&&mesh===prior&&!uvMode){
   cached=takeBake(i,p.r);
+  if(spareDabs?.R===R&&R===p.r)[below,spareDabs.below]=[spareDabs.below,below];
   keepBake(mesh.ranges[old],{R,posT,nrmT,geoT,bfbo,bIdx});
   posT=[];nrmT=[];geoT=[];bfbo=[];
  }
+ // A brush hit on another material can immediately use the colour
+ // already on screen. Keep the normal refresh for document edits and
+ // modes that need height, auxiliary maps or a separate UV preview.
+ const readyColour=painting&&cached&&R===p.r&&viewMode<=2&&!CM.on&&!NB.show&&
+  !scene.other&&!scene.uvs.some(u=>u.doc)&&p.layers.length&&p.colour;
  if(R!==p.r)allocTex(p.r,true);
  for(let j=0;j<2;j++)if(!comp[j]){
   if(p.colour){comp[j]=p.colour.tex;cfbo[j]=p.colour.fbo;p.colour=null;}
@@ -3694,7 +3700,11 @@ function useSet(i){
  if(uvMode)setMesh(mesh.src);
  uploadNormals();activateBake(cached);bakeMap=p.bakes;
  if(!layers.length)resetLayers();
- else{refreshSnap();compose();}
+ else if(readyColour&&comp.includes(readyColour.tex)){
+  cIdx=comp.indexOf(readyColour.tex);compL=layers;compR=R;
+  if(below.L!==layers||below.variant!==scene.variant)below.s=null;
+  CS.ok=false;CM.stale=ax.stale=true;
+ }else{refreshSnap();compose();}
  syncState();syncSel();setResolutionField();depthDirty=dirty=true;
 }
 function syncSetTools(){
@@ -3710,16 +3720,21 @@ function syncSetTools(){
   box.checked=saved==null?!independent:saved==='true';
  }
 }
-function showSet(){
+function showSet(painting=false){
  syncSetTools();syncSel();
- picked.clear();renderParts();renderLayers();syncButtons();viewName();docInfo();
+ picked.clear();renderParts();renderLayers(painting);syncButtons();viewName();docInfo();
 }
-function selectSet(i,silent=false){
+function selectSet(i,silent=false,painting=false){
  if(!scene.sets||i===scene.cur)return true;
  if(S||!scene.sets[i])return false;
  if(!silent){openBif(false);dropRetouch();}
- parkSet();useSet(i);
- if(!silent)showSet();
+ const model=mesh,reuseDepth=painting&&!depthDirty&&!uvMode;
+ parkSet();useSet(i,painting);
+ // Selecting a material in 3D leaves the visible triangles unchanged.
+ // Keep the depth block just read by pointSet instead of waiting for a
+ // second read behind the full-resolution composite.
+ if(reuseDepth&&mesh===model)depthDirty=false;
+ if(!silent)showSet(painting);
  return true;
 }
 function atSet(i,fn){
@@ -3747,7 +3762,15 @@ function pointSet(m){
   if(depthDirty)renderDepth();
   const {b,i}=dabPixel(m.gx,m.gy,is3()),id=b.rgba[i*4+3];
   if(!id)return;
-  if(id<255||scene.sets.length<256){selectSet(id-1);return;}
+  if(id<255||scene.sets.length<256){
+   // Read up to four adjacent blocks before the first dab can enqueue
+   // work ahead of the next depth read. Allow some travel on large maps.
+   if((R>=2048||id-1!==scene.cur)&&$('#optAcross').checked){
+    const r=Math.min(dabSide/2,B.size*dpr*tipK()+(R>=2048?128:8));
+    for(const dx of [-r,r])for(const dy of [-r,r])dabPixel(m.gx+dx,m.gy+dy,is3());
+   }
+   selectSet(id-1,false,true);return;
+  }
  }
  const face=triHit(m.gx,m.gy);
  if(face>=0)selectSet(mesh.src[face*30+9]);
@@ -3989,48 +4012,92 @@ function bindStrokeContext(c){
   ut0,ut1,ufb3,u3Idx,u3R,u3Used,TB,TD,CS,TR,below,comp,cfbo,cIdx,compL,compR,
   scratch,CM,ax,NB,hc,hfbo,hIdx,hR,hFmt,S}=c);
 }
-// Reuse a single auxiliary page's cleared working buffers during a burst
-// of strokes. Never retain a selection, a layer, or a displayed composite.
-let spareDabs=null,spareTimer=0;
+// One independent projection workspace, shared by every non-active material.
+// It owns no layers, selections, live previews or history. Keep it until
+// the size, geometry or document changes, also after a long pause.
+let spareDabs=null;
 function dropSpareDabs(){
- clearTimeout(spareTimer);
  if(!spareDabs)return;
  const c=spareDabs;spareDabs=null;
- for(const t of [...c.ut0,...c.ut1,c.strokeUV])if(t)gl.deleteTexture(t);
- for(const f of [...c.ufb3,c.ufbo])if(f)gl.deleteFramebuffer(f);
+ for(const t of [...c.ut0,...c.ut1,c.strokeUV,c.below.tex,...c.comp])if(t)gl.deleteTexture(t);
+ for(const f of [...c.ufb3,c.ufbo,...c.cfbo])if(f)gl.deleteFramebuffer(f);
+ freeSurf(c.scratch);
 }
 function parkDabs(c){
  dropSpareDabs();
- spareDabs={R:c.R,ut0:c.ut0,ut1:c.ut1,ufb3:c.ufb3,u3R:c.u3R,strokeUV:c.strokeUV,ufbo:c.ufbo};
- spareTimer=setTimeout(dropSpareDabs,12000);
+ spareDabs={R:c.R,ut0:c.ut0,ut1:c.ut1,ufb3:c.ufb3,u3R:c.u3R,
+  strokeUV:c.strokeUV,ufbo:c.ufbo,comp:c.comp,cfbo:c.cfbo,scratch:c.scratch,below:c.below};
+ // Clear both ping-pong targets now, not on the next pen-down.
+ gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);
+ for(const f of [...c.ufb3,c.ufbo]){gl.bindFramebuffer(F,f);gl.clear(gl.COLOR_BUFFER_BIT);}
+ gl.bindFramebuffer(F,null);
 }
-function strokeBuffers(p){
- R=p.r;
+function allocateStrokeWork(r){
+ R=r;
  gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
- for(let k=0;k<2;k++)allocComposite(k);
- hasSel=!!p.sel;
- sel=p.sel||{tex:whiteT};
- scratch=mkL();
- if(spareDabs?.R===R){
-  clearTimeout(spareTimer);
-  ({ut0,ut1,ufb3,u3R,strokeUV,ufbo}=spareDabs);
-  spareDabs=null;
-  for(const f of ufb3){gl.bindFramebuffer(F,f);gl.clear(gl.COLOR_BUFFER_BIT);}
+ if(spareDabs&&spareDabs.R!==R)dropSpareDabs();
+ const work=spareDabs;
+ spareDabs=null;
+ if(work){
+  ({ut0,ut1,ufb3,u3R,strokeUV,ufbo,scratch,comp,cfbo}=work);
  }else{
-  dropSpareDabs();
+  ut0=[];ut1=[];ufb3=[];u3R=0;comp=[];cfbo=[];
+  scratch=mkL();
   strokeUV=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);
-  ufbo=mkFbo([strokeUV]);
+  ufbo=mkFbo([strokeUV]);clearUV();
  }
- clearUV();
+ u3Used=false;u3Idx=cIdx=0;uvClean=true;
+ for(let k=0;k<2;k++)if(!comp[k])allocComposite(k);
+ below=work?.below||{tex:null,R,s:null,k:-1,L:null};
+}
+function reserveStrokeWork(r){
+ if(spareDabs?.R===r)return;
+ const saved=strokeContext();
+ try{
+  allocateStrokeWork(r);
+  if(OPT.b3)ensure3();
+  below.tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);
+  parkDabs(strokeContext());
+ }finally{bindStrokeContext(saved);}
+}
+// Complete the expensive work while the document is still opening.
+// Never simulate a stroke or touch the brush, selection, undo or film.
+function prepareProjectPaint(){
+ if(!mesh||noModel||S||uvMode||tilMode()||gl.isContextLost())return;
+ gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+ if(OPT.b3)ensure3();
+ if(!below.tex||below.R!==R){
+  if(below.tex)gl.deleteTexture(below.tex);
+  below={tex:mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR),R,s:null,k:-1,L:null};
+ }
+ if(scene.sets&&$('#optAcross').checked){
+  const other=scene.sets.find((p,i)=>i!==scene.cur&&!p.blank&&scene.materials[i].visible&&!scene.materials[i].locked);
+  if(other)reserveStrokeWork(other.r);
+ }
+ updateVP();
+ if(TD.on){
+  const grid=tboxReady();
+  if(grid)tdScreen(grid);
+  if(spareBake?.R===R&&scene.sets?.length===2){
+   const next=tboxReady(false,spareBake);
+   if(next)tdScreen(next);
+  }
+ }
+ if(OPT.b3&&scene.sets){
+  sharedUVTiles();
+  if(spareBake?.R===R){
+   const i=mesh.ranges.indexOf(spareBake.range);
+   if(i>=0)sharedUVTiles(i,spareBake.posT[spareBake.bIdx]);
+  }
+ }
+ gl.bindFramebuffer(F,null);
 }
 function startStrokePage(page,run){
  const {p}=page;
  layers=p.layers.slice();groups=p.groups;active=page.a;target=run.target;
  reg=p.reg;regM=p.regM;bakeMap=p.bakes;nmapT=p.nmap||null;
- posT=[];nrmT=[];geoT=[];bfbo=[];comp=[];cfbo=[];cIdx=0;
- sel=scratch=strokeUV=ufbo=coverageTex=compL=null;compR=0;
- ut0=[];ut1=[];ufb3=[];u3R=u3Idx=0;u3Used=false;
- below={tex:null,R:0,s:null,k:-1,L:null};TB=TR=null;CS={ok:false};
+ posT=[];nrmT=[];geoT=[];bfbo=[];
+ coverageTex=compL=null;compR=0;TB=TR=null;CS={ok:false};
  TD={...TD};
  for(const k in TD)if(TD[k] instanceof Uint8Array)TD[k]=new Uint8Array(TGA);
  ax={...ax,tex:null,fbo:null,sc:[],sf:[],r:0,on:[0,0,0,0],stale:true};
@@ -4038,7 +4105,13 @@ function startStrokePage(page,run){
  NB={...NB,tex:null,fbo:null,vm:null,vl:null,T:null,G:null,res:0,stale:true,dn:true};
  hc=[];hfbo=[];hIdx=-1;hR=0;
  const cached=takeBake(page.i,p.r);
- strokeBuffers(p);
+ allocateStrokeWork(p.r);
+ // The stroke uses a shallow layer list until commit. The input colours
+ // are reusable only for the same document, layer prefix and variant.
+ if(below.L===p.layers&&below.variant===scene.variant)below.L=layers;
+ else below.s=null;
+ hasSel=!!p.sel;sel=p.sel||{tex:whiteT};
+ if(cached&&p.coverage){coverageTex=p.coverage;coverageSize=p.r;}
  activateBake(cached,true);tdReset();
  if(is3())page.sharedUV=sharedUVTiles();
  if(!layers.length){
@@ -4103,20 +4176,26 @@ function updateStrokePage(page,final,ops,capture){
  }
 }
 
-function releaseStrokePage(page,keep=false){
+function releaseStrokePage(page,keep=false,commit=false){
  const {p,context:c}=page;
  const live=p.live;
  if(c){
   const keepTex=keep&&live?new Set([live.colour.tex,live.coverage,live.packed?.tex,live.normal?.tex,live.blur?.tex]):new Set();
   const free=(t,f)=>{if(t&&!keepTex.has(t)){gl.deleteTexture(t);if(f)gl.deleteFramebuffer(f);}};
-  c.comp.forEach((t,k)=>free(t,c.cfbo[k]));
+  // A committed preview replaces the parked colour. Recycle the displaced
+  // surface only after commit. An evicted preview must remain independent.
+  if(keep&&live){
+   const k=c.cIdx,old=commit?p.colour:null;
+   c.comp[k]=old?.tex||null;c.cfbo[k]=old?.fbo||null;
+   if(commit)p.colour=null;
+  }
   c.hc.forEach((t,k)=>free(t,c.hfbo[k]));
   c.ax.sc.forEach((t,k)=>free(t,c.ax.sf[k]));
   free(c.ax.tex,c.ax.fbo);free(c.CM.a,c.CM.fa);free(c.CM.b,c.CM.fb);
-  free(c.coverageTex);free(c.below.tex);
+  if(c.coverageTex!==p.coverage)free(c.coverageTex);
   keepBake(mesh.ranges[page.i],c);
   parkDabs(c);
-  if(c.scratch)freeSurf(c.scratch);
+
   const old=NB;NB=c.NB;
   if(keepTex.has(NB.tex))NB.tex=NB.fbo=null;
   try{nbDrop();}finally{NB=old;}
@@ -4155,7 +4234,7 @@ function otherStrokePages(final=false,capture=null){
   }
   updateStrokePage(page,final,ops,capture);
   if(final){
-   releaseStrokePage(page,ops.has(page.i));
+   releaseStrokePage(page,ops.has(page.i),true);
    if(ops.has(page.i))finishStrokePage(page);
   }
  }
@@ -4463,7 +4542,7 @@ function tboxReady(defer=false,spare=null){
  const range=spare?spare.range:scene.sets&&mesh.ranges[scene.cur];
  if(range?.bounds?.size===R){
   const {box,list}=range.bounds;
-  Object.assign(entry,{box,list,ok:true});return entry;
+  Object.assign(entry,{box,list,ok:true,bounds:range.bounds},range.bounds.view);return entry;
  }
  const textures=[],buffers=[];
  let fence=null;
@@ -4494,7 +4573,7 @@ function tboxReady(defer=false,spare=null){
     /* Per ogni riquadro due scatole [min xyz, max xyz]. Una scatola vuota ha min > max. */
     const box=new Float32Array(TGA*12),list=[];for(let i=0;i<TGA;i++){if(!(rd[0][i*4+3]>0))continue;list.push(i);for(let h=0;h<2;h++)for(let k=0;k<3;k++){box[i*12+h*6+k]=rd[h*2][i*4+k];box[i*12+h*6+3+k]=rd[h*2+1][i*4+k];}}
     entry.box=box;entry.list=new Uint32Array(list);entry.ok=list.length>0;
-    if(range&&entry.ok&&scene.sets.length<=8)range.bounds={size:R,box,list:entry.list};
+    if(range&&entry.ok&&scene.sets.length<=8)entry.bounds=range.bounds={size:R,box,list:entry.list};
     if(defer&&range&&is3()&&!S&&!fileBusy&&!document.hidden){
      const index=spare?mesh.ranges.indexOf(range):scene.cur;
      if(index>=0)sharedUVTiles(index,key);
@@ -4553,13 +4632,16 @@ function tdSpheres(bs,bc,br,mir,kr,pad){const bx=TB.box,L=TB.list,bat=TD.bat;bat
    if(hit){bat[i]=1;n++;}}}}
  return n;}
 /* riquadri che cadono, a schermo, dentro il rettangolo toccato dal pennello a proiezione */
-function tdScreen(){const tb=TB;if(tb.scr)return tb.scr;const L=tb.list,bx=tb.box,scr=new Float32Array(TGA*8),sym=OPT.sym,ms=sym>0?[[1,1,1],[sym===1?-1:1,sym===2?-1:1,sym===3?-1:1]]:[[1,1,1]];
+function tdScreen(tb=TB){
+ if(tb.scr&&tb.width===W&&tb.height===H&&tb.sym===OPT.sym&&tb.matrix.every((v,i)=>v===VP[i]))return tb.scr;
+ const L=tb.list,bx=tb.box,scr=new Float32Array(TGA*8),sym=OPT.sym,ms=sym>0?[[1,1,1],[sym===1?-1:1,sym===2?-1:1,sym===3?-1:1]]:[[1,1,1]];
  for(let j=0;j<L.length;j++){const i=L[j];for(let h=0;h<2;h++){const a=i*12+h*6,o=i*8+h*4;if(bx[a]>bx[a+3]){scr[o]=1e9;scr[o+2]=-1e9;continue;}let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,bad=false;
   for(const m of ms)for(let c=0;c<8&&!bad;c++){const x=(c&1?bx[a+3]:bx[a])*m[0],y=(c&2?bx[a+4]:bx[a+1])*m[1],z=(c&4?bx[a+5]:bx[a+2])*m[2],w=VP[3]*x+VP[7]*y+VP[11]*z+VP[15];if(w<1e-4){bad=true;break;}
    const sx=((VP[0]*x+VP[4]*y+VP[8]*z+VP[12])/w*.5+.5)*W,sy=((VP[1]*x+VP[5]*y+VP[9]*z+VP[13])/w*.5+.5)*H;x0=Math.min(x0,sx);x1=Math.max(x1,sx);y0=Math.min(y0,sy);y1=Math.max(y1,sy);}
   if(bad){x0=y0=-1e9;x1=y1=1e9;}scr[o]=x0;scr[o+1]=y0;scr[o+2]=x1;scr[o+3]=y1;}}
  tb.width=W;tb.height=H;tb.sym=OPT.sym;tb.matrix=VP.slice();
  tb.screenGroups=tileBounds(L,scr,2);
+ if(tb.bounds)tb.bounds.view={scr,screenGroups:tb.screenGroups,width:W,height:H,sym,matrix:tb.matrix};
  return tb.scr=scr;}
 /* quanto può arrivare lontano dal centro un colpo, in parti della sua misura: punta tonda, punta campionata (ruotata), doppia punta che riempie il riquadro */
 function tipK(){return grainKind(B)===1&&B.dualPer==='dab'&&B.dualMode===4?1.0607:(B.tip||B.altTip)?.7072:.5;}
@@ -4661,23 +4743,29 @@ function composeH(preview=false){const stack=mapPreview&&!mapPreview.ax?layers.c
  stack.forEach((l,i)=>{if(!l.nrm||l.ax||!effVis(l))return;let base=null;if(l.clip){base=baseOf(i);if(base&&(!base.nrm||base.ax))base=null;if(base&&!effVis(base))return;}const hm=!!(l.mask&&l.maskOn),bhm=!!(base&&base.mask&&base.maskOn);gl.bindFramebuffer(F,hfbo[1-k]);
   bind(0,hc[k],u.uPrev);bind(1,l.tex||whiteT,u.uL);bind(2,strokeUV,u.uStroke);bind(3,hm?l.mask.tex:whiteT,u.uMask);bind(4,base&&base.tex?base.tex:whiteT,u.uBaseL);bind(5,bhm?base.mask.tex:whiteT,u.uBaseMask);bind(6,l.lut||whiteT,u.uLut);
   compLayerU(u,l,i,act,base,hm,bhm,false);full();k=1-k;});hIdx=k;}
-function compose(){liveAdj?.prepare();if(!S&&!CMT)below.s=null;if(S&&ax&&CM&&CM.on&&layers[active]&&layers[active].ax&&compL===layers&&compR===R){composeAx(ax.stale?null:layers[active].ax);dirty=true;return;}
+function compose(prime=false){if(prime===true)CS.ok=false;liveAdj?.prepare();if(!S&&!CMT)below.s=null;if(S&&ax&&CM&&CM.on&&layers[active]&&layers[active].ax&&compL===layers&&compR===R){composeAx(ax.stale?null:layers[active].ax);dirty=true;return;}
  const axq=!!(ax&&ax.quiet);if(ax)ax.stale=true;if(NB&&!axq){NB.stale=true;NB.liveD=true;}if(CM&&!axq)CM.stale=true;
  /* un tratto su un livello normal non cambia il colore: si ricompone solo l'altezza */
  if(S&&layers[active]&&layers[active].nrm&&!layers[active].ax&&NB&&NB.show&&compL===layers&&compR===R){composeH();dirty=true;return;}
- if(adjHook){const h=adjHook;adjHook=null;try{h();}finally{adjHook=h;}}gl.viewport(0,0,R,R);const useB=!noBelow&&(!!S||CMT)&&!!below.s&&below.k===active&&below.L===layers&&below.R===R&&!!below.tex;TRc=useB&&TR&&CS.ok&&CS.k===active&&CS.L===layers&&CS.R===R?TR:null;let cap=!noBelow&&S&&!useB?active:-1,drawn=0,prev=null;
+ if(adjHook){const h=adjHook;adjHook=null;try{h();}finally{adjHook=h;}}gl.viewport(0,0,R,R);const useB=!noBelow&&(!!S||CMT)&&!!below.s&&below.variant===scene.variant&&below.k===active&&below.L===layers&&below.R===R&&!!below.tex;TRc=useB&&TR&&CS.ok&&CS.k===active&&CS.L===layers&&CS.R===R?TR:null;let cap=!noBelow&&(S||prime===true)&&!useB?active:-1,drawn=0,prev=null;
  if(useB){cIdx=1;prev=below.tex;}else{gl.bindFramebuffer(F,cfbo[0]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);cIdx=0;prev=comp[0];}const q=P.comp;gl.useProgram(q.p);
  const u=q.u,act=layers[active];
  layers.forEach((l,i)=>{if(useB&&i<below.k)return;
   if(i===cap){cap=-1;if(!below.tex||below.R!==R){if(below.tex)gl.deleteTexture(below.tex);below.tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);below.R=R;}
-   gl.bindFramebuffer(F,cfbo[cIdx]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(T2,below.tex);gl.copyTexSubImage2D(T2,0,0,0,0,0,R,R);below.s=S;below.k=active;below.L=layers;gl.useProgram(q.p);}
+   gl.bindFramebuffer(F,cfbo[cIdx]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(T2,below.tex);gl.copyTexSubImage2D(T2,0,0,0,0,0,R,R);below.s=true;below.variant=scene.variant;below.k=active;below.L=layers;gl.useProgram(q.p);}
   if(l.nrm||l.ax||!effVis(l)||(compOnly&&!compOnly.has(l)))return;let base=null;if(l.clip){base=baseOf(i);if(base&&!effVis(base))return;}
   const dst=1-cIdx,hm=!!(l.mask&&l.maskOn),bhm=!!(base&&base.mask&&base.maskOn);gl.bindFramebuffer(F,cfbo[dst]);
   bind(0,prev,u.uPrev);bind(1,l.tex||whiteT,u.uL);bind(2,strokeUV,u.uStroke);bind(3,hm?l.mask.tex:whiteT,u.uMask);bind(4,base&&base.tex?base.tex:whiteT,u.uBaseL);bind(5,bhm?base.mask.tex:whiteT,u.uBaseMask);bind(6,l.lut||whiteT,u.uLut);
   compLayerU(u,l,i,act,base,hm,bhm,true);fullC(q);cIdx=dst;prev=comp[cIdx];drawn++;});
+ // With a single visible top layer, a tiled recomposition writes into
+ // comp[0]. Seed that exact slot during load so the next pass can be local.
+ if(prime===true&&below.s&&active===layers.length-1&&act&&!act.kind&&!act.ax&&!act.nrm&&effVis(act)){
+  if(cIdx===1){comp.reverse();cfbo.reverse();cIdx=0;}
+  CS.ok=true;
+ }
  if(useB&&!drawn&&layers.slice(below.k).some(l=>!l.nrm&&effVis(l))){below.s=null;compose();return;}
  
- {const t=TR;TR=TRc;try{compositeMips(comp[cIdx]);}finally{TR=t;}}TD.st[TRc?'ctiled':'cfull']++;TRc=null;CS.ok=useB;CS.k=active;CS.L=layers;CS.R=R;compL=layers;compR=R;composeH();dirty=true;thumbsSoon();}
+ {const t=TR;TR=TRc;try{compositeMips(comp[cIdx]);}finally{TR=t;}}TD.st[TRc?'ctiled':'cfull']++;TRc=null;CS.ok=useB||(prime===true&&CS.ok);CS.k=active;CS.L=layers;CS.R=R;compL=layers;compR=R;composeH();dirty=true;thumbsSoon();}
 function swapL(l){transparency.invalidate(l);const t={tex:l.tex,fbo:l.fbo};l.tex=scratch.tex;l.fbo=scratch.fbo;scratch=t;}
 function snap(l){const t=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);gl.bindFramebuffer(F,l.fbo);gl.bindTexture(T2,t);gl.copyTexSubImage2D(T2,0,0,0,0,0,R,R);return t;}
 function put(l,t){transparency.invalidate(l);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,tmpFbo);gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T2,t,0);
@@ -6983,7 +7071,7 @@ function partButton(list,item,lock){
  if(mem.get(list)?.item===item)b.classList.add('soloTarget');
  return b;
 }
-function renderLayers(){if(tool==='heal')healUI();const root=$('#layerList');root.textContent='';{const mu=scene.uvs&&scene.uvs.length>1,u=mu&&scene.uvs[scene.uvPaint];root.classList.toggle('uvtag',!!mu);if(u){root.style.setProperty('--uvc',GCOL[u.col||0]);const cap=document.createElement('div');cap.className='uvcap';cap.textContent='UV: '+u.name;root.appendChild(cap);}}if(scene.sets){const title=elx('div','uvcap setLabel',scene.materials[scene.cur].name+' · '+R+' px');title.title=title.textContent;root.appendChild(title);}let prev=0,n0=!relView();if(layers[active]&&axHid(layers[active])){let k=layers.length-1;while(k>=0&&axHid(layers[k]))k--;if(k<0){k=layers.length-1;while(k>0&&layers[k].nrm)k--;}active=k;target='content';}picked=new Set(layers.filter(l=>picked.has(l)&&!axHid(l)));picked.add(layers[active]);
+function renderLayers(deferThumbs=false){if(tool==='heal')healUI();const root=$('#layerList');root.textContent='';{const mu=scene.uvs&&scene.uvs.length>1,u=mu&&scene.uvs[scene.uvPaint];root.classList.toggle('uvtag',!!mu);if(u){root.style.setProperty('--uvc',GCOL[u.col||0]);const cap=document.createElement('div');cap.className='uvcap';cap.textContent='UV: '+u.name;root.appendChild(cap);}}if(scene.sets){const title=elx('div','uvcap setLabel',scene.materials[scene.cur].name+' · '+R+' px');title.title=title.textContent;root.appendChild(title);}let prev=0,n0=!relView();if(layers[active]&&axHid(layers[active])){let k=layers.length-1;while(k>=0&&axHid(layers[k]))k--;if(k<0){k=layers.length-1;while(k>0&&layers[k].nrm)k--;}active=k;target='content';}picked=new Set(layers.filter(l=>picked.has(l)&&!axHid(l)));picked.add(layers[active]);
  for(let i=layers.length-1;i>=0;i--){const l=layers[i],g=grp(l);if(!g)l.gid=0;if(axHid(l)){prev=0;continue;}if(!l.nrm&&!n0){n0=true;if(NB&&NB.row0)root.appendChild(NB.row0());}
   if(g&&g.id!==prev){const h=document.createElement('div');h.className='layer grp';h.style.setProperty('--gc',GCOL[g.color]);
    const car=tbtn('eyeb car'+(g.collapsed?' shut':''),'i-caret',!g.collapsed,g.collapsed?'Apri il gruppo':'Chiudi il gruppo',()=>{g.collapsed=!g.collapsed;renderLayers();});
@@ -7005,7 +7093,7 @@ function renderLayers(){if(tool==='heal')healUI();const root=$('#layerList');roo
   row.appendChild(lockButton(l));
   root.appendChild(row);}
  if(viewMode===3&&NB?.row0&&!root.querySelector('#nrmRow0'))root.appendChild(NB.row0());
- lyDress(root);syncLayerProps();maskThumbs();}
+ lyDress(root);syncLayerProps();if(deferThumbs===true)thumbsSoon();else maskThumbs();}
 function renderUvs(root){$('#uvBar').hidden=false;if(scene.uvOrder.length!==scene.uvs.length)scene.uvOrder=scene.uvs.map((u,i)=>i);const mv=(i,d)=>{const o=scene.uvOrder,a=o.indexOf(i),b=a+d;if(b<0||b>=o.length)return;o[a]=o[b];o[b]=i;dirty=true;renderParts();autosaveSoon();},ab=(t,ti,fn,off)=>{const b=document.createElement('button');b.type='button';b.className='ordb';b.textContent=t;b.title=ti;b.setAttribute('aria-label',ti);b.disabled=off;b.addEventListener('click',fn);return b;};
  [...scene.uvOrder].reverse().forEach(i=>{const u=scene.uvs[i],row=document.createElement('div'),nm=document.createElement('span'),sp=document.createElement('span');row.className='layer part'+(i===scene.uvCur?' cur':'');nm.className='pname';nm.textContent=u.name;sp.className='gap';
   row.addEventListener('click',e=>{if(e.target.closest('button'))return;scene.uvCur=i;renderParts();});const paint=i===scene.uvPaint,fx=scene.other&&scene.other.set===i;
@@ -7140,7 +7228,7 @@ $('#optUv').addEventListener('change',e=>{setUvMode(e.target.checked);e.target.c
 $('#optCull').addEventListener('change',e=>{OPT.cull=e.target.checked;});$('#optOcc').addEventListener('change',e=>{OPT.occ=e.target.checked;});
 $('#optB3').checked=OPT.b3;$('#optB3').addEventListener('change',e=>{if(S){e.target.checked=OPT.b3;return;}OPT.b3=e.target.checked;try{localStorage.setItem('lab-b3',OPT.b3?'1':'0');}catch(err){}say(OPT.b3?'Pennello sulla superficie: ogni colpo segue la forma del modello.':'Pennello proiettato dalla vista, come prima.');});
 try{$('#optAcross').checked=localStorage.getItem('pan-across')!=='0';}catch{}
-$('#optAcross').addEventListener('change',e=>{if(S){e.target.checked=!e.target.checked;return;}try{localStorage.setItem('pan-across',e.target.checked?'1':'0');}catch{}syncSetTools();});
+$('#optAcross').addEventListener('change',e=>{if(S){e.target.checked=!e.target.checked;return;}try{localStorage.setItem('pan-across',e.target.checked?'1':'0');}catch{}syncSetTools();if(!e.target.checked)dropSpareDabs();else if(scene.sets)prepareProjectPaint();});
 $('#optWrap').checked=OPT.wrap;$('#optWrap').addEventListener('change',e=>{if(S){e.target.checked=OPT.wrap;return;}OPT.wrap=e.target.checked;try{localStorage.setItem('pan-wrap',OPT.wrap?'1':'0');}catch(err){}say(OPT.wrap?'Il pennello avvolge: colora ciò che il cerchio copre e che sta vicino al punto toccato, anche oltre uno spigolo.':'Il pennello resta piatto sul punto che tocca, come prima.');});
 $('#optDepth').value=String(OPT.depth);$('#optDepth').addEventListener('change',e=>{OPT.depth=+e.target.value;try{localStorage.setItem('lab-depth',e.target.value);}catch(err){}say(OPT.depth?'Il pennello resta sulla superficie sotto il suo centro.':'Il pennello colora tutto ciò che copre, come prima.');});$('#optSym').addEventListener('change',e=>{OPT.sym=+e.target.value;});
 $('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);
@@ -7404,7 +7492,9 @@ async function openDocument(source,name,recovery=false){
  const doc=scene,rev=fileRev;
  const blob=source.getFile?await source.getFile():source;
  if(S||fileBusy||doc!==scene||fileRev!==rev){say(LANG==='en'?'Project changed. Try again.':'Progetto modificato. Riprova.');return false;}
- await loadProject(blob);clearHistory();
+ const opening=LANG==='en'?'Opening project and preparing brushes…':'Apertura del progetto e preparazione dei pennelli…';
+ say(opening,0);
+ try{await loadProject(blob);clearHistory();}finally{if(msgEl.textContent===opening)say('');}
  if(recovery){fileDirty=true;fileIndicator();}
  return true;
 }
@@ -7581,7 +7671,7 @@ async function newProject(){if(S)return;const st={files:null,sample:'sword',rows
  if(scene===prev||st.rows.length!==scene.materials.length)return;
  if(st.files?.length>1&&(st.plan.tiles||st.plan.sizes)&&!changeAtlas(st.plan))return;
  if(st.rows.some(r=>Object.keys(r).length)){try{await initialMaps(st.rows);}catch(e){say(e.message,6000);return;}}
- clearHistory();projHandle=null;fileAt='';docInfo();}
+ clearHistory();projHandle=null;fileAt='';docInfo();prepareProjectPaint();}
 async function saveDialog(){if(S)return;const base=(projHandle?projHandle.name:projName()).replace(/\.(zip|pan)$/i,'');let name=base;
  const r=await dlg('Salva il progetto',api=>{const b=api.body,row=(label,k)=>{const q=elx('div','frow');q.append(elx('span','flab',label),k);b.appendChild(q);};
   const inp=elx('input');inp.type='text';inp.value=base;inp.maxLength=80;inp.addEventListener('input',()=>{name=inp.value;});inp.addEventListener('keydown',e=>{if(e.key==='Enter')api.close('pick');});row('Nome del file',inp);
@@ -13347,7 +13437,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Pennellate più fluide sulle texture 4K. PAN riutilizza la proiezione dei materiali e prepara il pennello prima del primo tratto, anche quando si dipinge tra materiali diversi.','Smoother strokes on 4K textures. PAN reuses material projections and prepares the brush before the first stroke, including when painting across materials.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('PAN prepara pennelli, livelli e proiezioni 3D durante l’apertura. Su progetti con texture indipendenti riutilizza lo spazio di lavoro del secondo materiale anche dopo una pausa, per ridurre gli scatti con UberBrush e gli altri pennelli.','PAN prepares brushes, layers and 3D projections while opening a project. With independent textures, PAN keeps a second material workspace ready even after a pause to reduce stalls with UberBrush and other brushes.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -15278,12 +15368,25 @@ async function loadProject(blob){
    groups=p.groups||[];active=clamp(p.active|0,0,layers.length-1);
    p.docs.forEach((d,k)=>{if(d)scene.uvs[k].doc={layers:mkLayers(d.layers,prefix+'d'+k+'_'),groups:d.groups||[],active:d.active|0};});
    for(const g of groups.concat(...p.docs.map(d=>d?.groups||[])))groupSeq=Math.max(groupSeq,g.id);
-   refreshSnap();compose();
+   refreshSnap();
+   // Preparing the other page here also warms a large stack when
+   // the project was saved on the lighter of its two materials.
+   const warmPair=scene.sets.length===2&&R===meta.R&&$('#optAcross').checked&&
+    scene.materials[i].visible&&!scene.materials[i].locked&&!tilMode();
+   compose(warmPair);
+   if(warmPair)reserveStrokeWork(R);
+   // Prepare each range while its own geometry is still bound. For two
+   // equal maps both bakes remain available at the end of the load.
+   if((R!==meta.R||scene.sets.length>2)&&scene.sets.length<=8&&!tilMode()){
+    updateVP();
+    if(TD.on){const grid=tboxReady();if(grid)tdScreen(grid);}
+    if(OPT.b3)sharedUVTiles();
+   }
   });
   selectSet(meta.cur,true);
  }
  scene.uvs.forEach(u=>{if(u.doc)u.doc.groups.forEach(g=>{groupSeq=Math.max(groupSeq,g.id);});});refreshSnap();renderParts();
- syncSetTools();lapse.reset(meta.film||{},z);gc();depthDirty=true;compose();renderLayers();docInfo();}
+ syncSetTools();lapse.reset(meta.film||{},z);gc();depthDirty=true;compose(true);renderLayers();docInfo();prepareProjectPaint();}
 function psdChan(px,c,W=R,H=R){const buf=new Uint8Array(2+H*2+H*(W+(W>>6)+4)),dv=new DataView(buf.buffer),row=new Uint8Array(W);dv.setUint16(0,1);let o=2+H*2;
  for(let y=0;y<H;y++){const src=(H-1-y)*W*4+c,s0=o;for(let x=0;x<W;x++)row[x]=px[src+x*4];let i=0;
   while(i<W){const v=row[i];let j=i+1;while(j<W&&j-i<128&&row[j]===v)j++;
@@ -16320,20 +16423,30 @@ const radial=(()=>{
  return {settings};
 })();
 
-// Some drivers compile the final draw on first use. Submit the three
-// brush paths once during startup with zero dabs, before any user state
+// Some drivers compile the final draw on first use. Submit the brush
+// and projection paths during startup with zero dabs, before any user state
 // is bound. Match both framebuffer formats and never wait for the GPU.
 function primeBrushPrograms(){
  const floatTarget=()=>mkTex(1,1,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);
  const a=floatTarget(),b=floatTarget(),c=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
  const screen=mkFbo([a,b]),surface=mkFbo([a,c]);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(T2,whiteT);gl.viewport(0,0,1,1);
- for(const q of [P.dab3,P.round3,P.dab]){
-  gl.bindFramebuffer(F,q===P.dab?screen:surface);
-  gl.useProgram(q.p);full();
+ // Match both the full-screen and tiled input layouts. ANGLE may
+ // compile them separately on the first draw even for the same program.
+ const single=mkFbo([c]);
+ TR={n:3,v:new Float32Array([0,0,2,0,0,2])};
+ if(!P.cpyt)P.cpyt=prog(VS_FULL,FS_CPYT);
+ try{
+  for(const q of [P.dab3,P.round3,P.dab,P.proj3,P.proj,P.apply,P.cpyt]){
+   gl.bindFramebuffer(F,q===P.dab?screen:q===P.dab3||q===P.round3?surface:single);
+   gl.useProgram(q.p);full();
+   if(q!==P.dab)fullT(q);
+  }
+ }finally{
+  TR=TRup=null;
+  gl.bindFramebuffer(F,null);gl.useProgram(null);
+  gl.deleteFramebuffer(screen);gl.deleteFramebuffer(surface);gl.deleteFramebuffer(single);
  }
- gl.bindFramebuffer(F,null);gl.useProgram(null);
- gl.deleteFramebuffer(screen);gl.deleteFramebuffer(surface);
  for(const t of [a,b,c])gl.deleteTexture(t);
 }
 /* ---------- avvio ---------- */

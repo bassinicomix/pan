@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 149,
+ "version": 150,
  "file": "index.html",
- "sha256": "f8a727f2a083d441fcc0f099b165b4217df9dbeb1f9e0fa7cd193cce91415610",
- "note": "Pennellate più fluide sulle texture 4K. PAN riutilizza la proiezione dei materiali e prepara il pennello prima del primo tratto, anche quando si dipinge tra materiali diversi."
+ "sha256": "a9eece4f5692c88308cfa6c38ca88cd582b8e50daf1365e9db3df4c3daf7383b",
+ "note": "PAN prepara pennelli, livelli e proiezioni 3D durante l’apertura. Su progetti con texture indipendenti riutilizza lo spazio di lavoro del secondo materiale anche dopo una pausa, per ridurre gli scatti con UberBrush e gli altri pennelli."
 }
