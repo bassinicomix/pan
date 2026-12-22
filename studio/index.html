@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="134">
+<meta name="lab-version" content="135">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -520,6 +520,8 @@ legend{padding:0 0 8px}
         <div class="row"><label for="bkSource">Campiona</label><select id="bkSource"><option value="all">Colore visibile</option><option value="layer">Livello attivo</option></select></div>
         <div class="row"><label for="bkTol">Tolleranza</label><input id="bkTol" type="range" min="0" max="128" step="1" value="32"><output class="num" id="bkTolOut" for="bkTol">32</output></div>
         <label class="chk" for="bkContig"><input id="bkContig" type="checkbox" checked>Solo zone contigue</label>
+        <label class="chk" for="bkSeams"><input id="bkSeams" type="checkbox" checked>Attraversa i tagli UV</label>
+        <label class="chk" for="bkMat"><input id="bkMat" type="checkbox" checked>Solo questo materiale</label>
       </div>
     </div>
     <div class="box topt" id="optGrad" hidden>
@@ -2047,7 +2049,7 @@ dialog.brushProgress{width:auto;padding:20px 30px;color:var(--text);font-variant
 #optSel .row select{min-width:0;grid-column:2;font-size:12px}
 #wandColor .chk{margin:6px 0}
 #optWand #isolateObject{margin:4px 0}
-#optSel .chk:has(:disabled){opacity:.5}
+#bkColor .chk:has(:disabled),#optSel .chk:has(:disabled){opacity:.5}
 
 .dkh .dockClose{width:21px;height:23px;margin-left:2px;flex:none;color:var(--muted);opacity:.69}
 .dockClose .ic{width:13px;height:13px}
@@ -2629,17 +2631,20 @@ const FS_SELOP=HEAD+'uniform sampler2D uL,uStroke;uniform int uOp;out vec4 o;voi
 const FS_SELSTROKE=HEAD+'uniform sampler2D uL,uN2,uG,uState;uniform vec3 uCol;uniform int uHasSel;out vec4 o;void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 so=texelFetch(uState,ivec2(int(texelFetch(uN2,ip,0).a+.5),0),0),sm=texelFetch(uState,ivec2(int(texelFetch(uG,ip,0).a+.5),1),0);float k=(so.r<.5||sm.r<.5||so.g>.5||sm.g>.5)?0.:1.;o=vec4(uCol,k*(uHasSel==1?texelFetch(uL,ip,0).r:1.));}';
 // Confronto RGBA sulla GPU alla precisione della texture. La selezione resta
 // sulla scheda grafica, salvo la ricerca di connettività in modalità contigua.
-const VS_WAND=MESH_IN+`uniform vec2 uOff;flat out int face;out vec2 vId;
+const VS_REGION=MESH_IN+`uniform vec2 uOff;flat out int face;out vec2 vId;
 void main(){vId=aId;face=gl_VertexID/3+1;gl_Position=vec4((aUv-uOff)*2.-1.,0.,1.);}`;
-const FS_WAND=HEAD+GL_VIS+`
+const FS_REGION=HEAD+GL_VIS+`
 uniform highp sampler2D uColor;
 uniform ivec2 uSeed;
 uniform float uTolerance;
-uniform int uMetric,uMaterial,uContiguous;
+uniform int uMetric,uMaterial,uContiguous,uChannel,uPremultiply,uSelected;
+uniform highp sampler2D uSelection;
 flat in int face;
 out vec4 o;
-vec4 sampleWand(ivec2 p){
+vec4 regionSample(ivec2 p){
  vec4 c=texelFetch(uColor,p,0);
+ if(uChannel>0)return vec4(vec3(c[uChannel-1]),1.);
+ if(uPremultiply==1)return vec4(c.rgb*c.a,c.a);
  if(uMetric==1)return vec4(dot(c.rgb,vec3(.2126,.7152,.0722)));
  if(uMetric==2)return vec4(c.a);
  return c;
@@ -2648,8 +2653,10 @@ void main(){
  if(hid()||texelFetch(uState,ivec2(int(vId.x+.5),0),0).g>.5||
     texelFetch(uState,ivec2(int(vId.y+.5),1),0).g>.5||
     (uMaterial>=0&&int(vId.y+.5)!=uMaterial))discard;
- vec4 delta=abs(sampleWand(ivec2(gl_FragCoord.xy))-sampleWand(uSeed));
- float pass=all(lessThanEqual(delta,vec4(uTolerance)))?1.:0.;
+ ivec2 p=ivec2(gl_FragCoord.xy);
+ vec4 delta=abs(regionSample(p)-regionSample(uSeed));
+ bool allowed=uSelected==0||texelFetch(uSelection,p,0).r>0.;
+ float pass=allowed&&all(lessThanEqual(delta,vec4(uTolerance)))?1.:0.;
  o=uContiguous==1?vec4(vec3(face&255,(face>>8)&255,(face>>16)&255)/255.,pass):vec4(pass);
 }`;
 const FS_MASK=HEAD+GL_VIS+'in float vW;in vec3 vN;layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){if(hid())discard;o=vec4(vW,0.,0.,1.);o1=vec4(normalize(vN)*.5+.5,1.);}';
@@ -2978,7 +2985,7 @@ FS_PROJ3=rpl(FS_PROJ3,'face=smoothstep(.03,.42,dot(Ns,V));','face=smoothstep(-.0
 FS_PROJ3=rpl(FS_PROJ3,'uniform float uPx,uAmt,uSoftP;out vec4 o;','uniform float uPx,uAmt,uSoftP;uniform int uAll;out vec4 o;');FS_PROJ3=rpl(FS_PROJ3,'if(c.w<=0.)return vec4(0.);vec3 n=c.xyz/c.w;if(abs(n.x)>1.||abs(n.y)>1.)return vec4(0.);','vec3 n=c.xyz/max(c.w,1e-6);if(uAll==0&&(c.w<=0.||abs(n.x)>1.||abs(n.y)>1.))return vec4(0.);');
 const FS_PROJM=FS_PROJ.replace('void main(){','in vec3 vPos;in vec3 vFn;in vec2 vId;in vec3 vNrm;uniform sampler2D uTM;uniform int uTK;\nvoid main(){if(uTK>0&&texelFetch(uTM,ivec2(gl_FragCoord.xy)/uTK,0).r<.5)discard;').replaceAll('texelFetch(uN2,ip,0).xyz','vNrm').replace('vec4 P=texelFetch(uP,ip,0);','vec4 P=vec4(vPos,1.);').replace('vec4 g4=texelFetch(uG,ip,0);','vec4 g4=vec4(vFn,vId.y);').replace('texelFetch(uN2,ip,0).a','vId.x');
 try{P={projm:prog(VS_UV,FS_PROJM),gdn:prog(VS_UV,FS_GDN),gview:prog(VS_GVIEW,FS_GVIEW),gacc:prog(VS_FULL,FS_GACC),gfin:prog(VS_FULL,FS_GFIN),line:prog(VS_LINE,FS_LINE),uv:prog(VS_UV,FS_UV),dil:prog(VS_FULL,FS_DILATE),scene:prog(VS_SCENE,FS_SCENE),mask:prog(VS_SCENE,FS_MASK),base:prog(VS_FULL,FS_BASE),
- dab:prog(VS_FULL,FS_DAB),dd:prog(VS_FULL,FS_DD),proj:prog(VS_FULL,FS_PROJ),dab3:prog(VS_FULL,FS_DAB3),round3:prog(VS_FULL,FS_ROUND3),proj3:prog(VS_FULL,FS_PROJ3),comp:prog(VS_FULL,FS_COMP),apply:prog(VS_FULL,FS_APPLY),applym:prog(VS_FULL,FS_APPLYM),inv:prog(VS_FULL,FS_INV),invc:prog(VS_FULL,FS_INVC),pick:prog(VS_SCENE,FS_PICK),grad:prog(VS_FULL,FS_GRAD),selop:prog(VS_FULL,FS_SELOP),selstroke:prog(VS_FULL,FS_SELSTROKE),wand:prog(VS_WAND,FS_WAND),merge:prog(VS_FULL,FS_MERGE)};}
+ dab:prog(VS_FULL,FS_DAB),dd:prog(VS_FULL,FS_DD),proj:prog(VS_FULL,FS_PROJ),dab3:prog(VS_FULL,FS_DAB3),round3:prog(VS_FULL,FS_ROUND3),proj3:prog(VS_FULL,FS_PROJ3),comp:prog(VS_FULL,FS_COMP),apply:prog(VS_FULL,FS_APPLY),applym:prog(VS_FULL,FS_APPLYM),inv:prog(VS_FULL,FS_INV),invc:prog(VS_FULL,FS_INVC),pick:prog(VS_SCENE,FS_PICK),grad:prog(VS_FULL,FS_GRAD),selop:prog(VS_FULL,FS_SELOP),selstroke:prog(VS_FULL,FS_SELSTROKE),region:prog(VS_REGION,FS_REGION),merge:prog(VS_FULL,FS_MERGE)};}
 catch(e){say('Errore di avvio della grafica: '+e.message,0);console.error(e);return;}
 
 const F=gl.FRAMEBUFFER,T2=gl.TEXTURE_2D,RAWIMG={colorSpaceConversion:'none'};
@@ -5958,6 +5965,126 @@ const polygonLasso=(()=>{
  return {enabled,cancel,down,move,up,key,labels};
 })();
 
+// Cached with the mesh, just like triAdj. Each chart has continuous UVs.
+// Only two-sided edges are safe to cross. Never connect by proximity alone.
+function regionCharts(){
+ if(mesh.regionCharts)return mesh.regionCharts;
+ const s=mesh.src,next=triAdj(),count=mesh.n/3,chart=new Uint32Array(count+1),cuts=[];
+ const uv=atlasUvs(scene.uvs[scene.uvPaint].d,s);
+ for(let i=1;i<=count;i++)chart[i]=i;
+ const root=i=>{while(chart[i]!==i)i=chart[i]=chart[chart[i]];return i;};
+ const end=i=>i%3===2?i-2:i+1;
+ const same=(a,b)=>Math.abs(uv[a*2]-uv[b*2])<1e-6&&Math.abs(uv[a*2+1]-uv[b*2+1])<1e-6;
+ for(let a=0;a<next.length;a++){
+  const b=next[a];if(b<=a||next[b]!==a)continue;
+  const i=a*10,j=b*10;
+  const aligned=Math.round(s[i]*1e5)===Math.round(s[j]*1e5)&&Math.round(s[i+1]*1e5)===Math.round(s[j+1]*1e5)&&Math.round(s[i+2]*1e5)===Math.round(s[j+2]*1e5);
+  const c=end(a),d=end(b);
+  if(s[i+9]===s[j+9]&&same(a,aligned?b:d)&&same(c,aligned?d:b)){
+   chart[root(1+(a/3|0))]=root(1+(b/3|0));
+  }else cuts.push(a,b,aligned?b:d,aligned?d:b);
+ }
+ for(let i=1;i<=count;i++)chart[i]=root(i);
+ return mesh.regionCharts={chart,uv,cuts:new Uint32Array(cuts)};
+}
+
+// RGB contains the owner triangle plus one. Alpha is the colour test.
+// Keep UV neighbours in the same chart even when unrelated islands touch.
+function regionFlood(px,seed,cross){
+ const {chart,uv,cuts}=regionCharts(),n=R*R;
+ const face=p=>px[p*4]+256*px[p*4+1]+65536*px[p*4+2];
+ const owner=p=>chart[face(p)],match=p=>px[p*4+3]>1;
+ const links=new Map();
+ function connect(p,q){
+  const list=links.get(p);
+  if(list===undefined){links.set(p,q);px[4*p+3]=254;}
+  else if(typeof list==='number'){if(list!==q)links.set(p,[list,q]);}
+  else if(list.at(-1)!==q)list.push(q);
+ }
+ // Find the closest rasterized texel just inside each side, independently
+ // of the colour test. A non-matching border must not be skipped.
+ function side(edge,a,b){
+  const c=3*(edge-edge%3)+3-a-b;
+  const x=uv[a*2]*R,y=uv[a*2+1]*R,dx=uv[b*2]*R-x,dy=uv[b*2+1]*R-y;
+  const sign=Math.sign(dx*(uv[c*2+1]*R-y)-dy*(uv[c*2]*R-x));
+  return {x,y,dx,dy,sign,id:1+(edge/3|0)};
+ }
+ function sample(s,t){
+  const x=s.x+t*s.dx,y=s.y+t*s.dy;
+  let best=3,found=-1;
+  for(let j=Math.max(0,Math.floor(y)-1);j<=Math.min(R-1,Math.floor(y)+1);j++){
+   for(let i=Math.max(0,Math.floor(x)-1);i<=Math.min(R-1,Math.floor(x)+1);i++){
+    const u=i+.5-x,v=j+.5-y,d=u*u+v*v,p=i+j*R;
+    if(d>=best||(s.dx*v-s.dy*u)*s.sign<-.001||face(p)!==s.id)continue;
+    found=p;best=d;
+   }
+  }
+  return found;
+ }
+ if(cross&&!tilMode())for(let i=0;i<cuts.length;i+=4){
+  const e=cuts[i],f=cuts[i+1],a=side(e,e,e%3===2?e-2:e+1),b=side(f,cuts[i+2],cuts[i+3]);
+  if(!a.sign||!b.sign)continue;
+  const steps=Math.ceil(1.5*Math.max(Math.hypot(a.dx,a.dy),Math.hypot(b.dx,b.dy)));
+  for(let k=0;k<steps;k++){
+   const t=(k+.5)/steps,p=sample(a,t),q=sample(b,t);
+   if(p<0||q<0||!match(p)||!match(q))continue;
+   connect(p,q);connect(q,p);
+  }
+ }
+ const todo=[seed];
+ while(todo.length){
+  let p=todo.pop();if(!match(p))continue;
+  const id=owner(p),left=p-p%R,right=left+R;
+  while(p>left&&match(p-1)&&owner(p-1)===id)p--;
+  let up=false,down=false;
+  for(;p<right&&match(p)&&owner(p)===id;p++){
+   if(px[4*p+3]===254){
+    const peers=links.get(p);
+    if(typeof peers==='number'){if(match(peers))todo.push(peers);}
+    else for(const q of peers)if(match(q))todo.push(q);
+   }
+   px[4*p+3]=1;
+   const a=p>=R&&match(p-R)&&owner(p-R)===id,b=p+R<n&&match(p+R)&&owner(p+R)===id;
+   if(a&&!up)todo.push(p-R);if(b&&!down)todo.push(p+R);
+   up=a;down=b;
+  }
+ }
+ for(let i=0;i<px.length;i+=4)px[i]=px[i+3]===1?255:0;
+}
+
+// Wand and bucket share one seed-based test and the same UV connectivity.
+// The red channel of scratch holds the resulting region before gutter expansion.
+function colourRegion(source,x,y,{tolerance,contiguous,cross,material,metric=0,channel=0,premultiply=false,selected=false}){
+ const q=P.region,cull=gl.isEnabled(gl.CULL_FACE);
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);
+ gl.disable(gl.CULL_FACE);
+ gl.bindFramebuffer(F,ufbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);
+ gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ bind(0,source,q.u.uColor);bind(1,stateT,q.u.uState);
+ bind(2,sel.tex,q.u.uSelection);gl.uniform1i(q.u.uSelected,+selected);
+ gl.uniform1i(q.u.uPremultiply,+premultiply);gl.uniform1i(q.u.uChannel,channel);
+ gl.uniform2i(q.u.uSeed,x,y);gl.uniform1f(q.u.uTolerance,(tolerance+.01)/255);
+ gl.uniform1i(q.u.uMetric,metric);
+ gl.uniform1i(q.u.uMaterial,material);
+ gl.uniform1i(q.u.uContiguous,+contiguous);
+ gl.bindVertexArray(mesh.vao);
+ const n=tilMode()?tileN[0]*tileN[1]:1;
+ for(let k=0;k<n;k++){
+  gl.uniform2f(q.u.uOff,k%tileN[0],Math.floor(k/tileN[0]));
+  gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+ }
+ gl.bindVertexArray(null);if(cull)gl.enable(gl.CULL_FACE);
+ if(contiguous){
+  const px=readSurf({fbo:ufbo}),seed=x+y*R;
+  if(!px[seed*4+3]){
+   clearUV();return false;
+  }
+  regionFlood(px,seed,cross);
+  gl.bindTexture(T2,scratch.tex);gl.texSubImage2D(T2,0,0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);
+ }else put(scratch,strokeUV);
+ return true;
+}
+
 // La faccia sotto il puntatore viene letta con la stessa proiezione della vista.
 // Il numero del triangolo resta valido anche nella vista UV.
 function triHit(gx,gy){
@@ -6052,42 +6179,7 @@ function faceMask(tris){
  gl.bindVertexArray(null);if(cull)gl.enable(gl.CULL_FACE);
 }
 
-// Solo i pixel geometrici fanno da ponte. Il margine delle isole si aggiunge alla fine.
-const FS_BUCKET_COLOR=HEAD+`uniform sampler2D uSource,uSel,uState,uN,uG;
-uniform highp sampler2D uPos;uniform ivec2 uSeed;uniform float uTol;uniform int uTiles,uAlpha,uSelected,uChannel;
-out vec4 o;
-vec4 sampleColor(ivec2 p){
- vec4 c=texelFetch(uSource,p,0);
- if(uChannel>0)return vec4(vec3(c[uChannel-1]),1.);
- return uAlpha==1?vec4(c.rgb*c.a,c.a):c;
-}
-void main(){
- ivec2 p=ivec2(gl_FragCoord.xy);o=vec4(0.);
- if(uSelected==1&&texelFetch(uSel,p,0).r==0.)return;
- if(uTiles==0&&texelFetch(uPos,p,0).a<.75)return;
- vec2 a=texelFetch(uState,ivec2(int(texelFetch(uN,p,0).a+.5),0),0).rg;
- vec2 b=texelFetch(uState,ivec2(int(texelFetch(uG,p,0).a+.5),1),0).rg;
- if(a.r<.5||b.r<.5||a.g>.5||b.g>.5)return;
- if(all(lessThanEqual(abs(sampleColor(p)-sampleColor(uSeed)),vec4(uTol))))o=vec4(1.);
-}`;
-// Espansione per segmenti orizzontali, senza una pila grande quanto la texture.
-function contiguousMask(data,seed,width,channel=0){
- const todo=[seed],n=data.length/4;
- while(todo.length){
-  let p=todo.pop();if(data[4*p]!==255)continue;
-  const left=p-p%width,right=left+width;
-  while(p>left&&data[(p-1)*4]===255)p--;
-  let up=false,down=false;
-  for(;p<right&&data[4*p]===255;p++){
-   data[4*p]=1;
-   const a=p>=width&&data[4*(p-width)]===255,b=p+width<n&&data[4*(p+width)]===255;
-   if(a&&!up)todo.push(p-width);if(b&&!down)todo.push(p+width);
-   up=a;down=b;
-  }
- }
- for(let i=0;i<data.length;i+=4)data[i+channel]=data[i]===1?255:0;
-}
-function colorMask(m,surf,mask){
+function colorMask(m,surf,mask,tri){
  const uv=uvAt(m);if(!uv)return false;
  const x=clamp(uv[0]*R|0,0,R-1),y=clamp(uv[1]*R|0,0,R-1);
  const local=mask||$('#bkSource').value==='layer';
@@ -6098,19 +6190,11 @@ function colorMask(m,surf,mask){
  }else if(AXK.includes(key)){
   composeAx();channel=AXK.indexOf(key)+1;if(!ax.on[channel-1])return false;source=ax.tex;
  }
- const q=P.bucketColor||(P.bucketColor=prog(VS_FULL,FS_BUCKET_COLOR));
- gl.bindFramebuffer(F,scratch.fbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);
- bind(0,source,q.u.uSource);gl.uniform1i(q.u.uChannel,channel);bind(1,sel.tex,q.u.uSel);
- bind(2,posT[bIdx],q.u.uPos);bind(3,nrmT[bIdx],q.u.uN);bind(4,geoT[bIdx],q.u.uG);bind(5,stateT,q.u.uState);
- gl.uniform2i(q.u.uSeed,x,y);gl.uniform1i(q.u.uTiles,tilMode()?1:0);
- gl.uniform1i(q.u.uAlpha,local&&!mask?1:0);gl.uniform1i(q.u.uSelected,hasSel?1:0);
- gl.uniform1f(q.u.uTol,(+$('#bkTol').value+.01)/255);full();
- if($('#bkContig').checked){
-  const px=readSurf(scratch);if(!px[4*(x+y*R)])return false;
-  contiguousMask(px,x+y*R,R);
-  gl.bindTexture(T2,scratch.tex);gl.texSubImage2D(T2,0,0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);
- }
- return true;
+ const contiguous=$('#bkContig').checked,cross=contiguous&&$('#bkSeams').checked;
+ return colourRegion(source,x,y,{
+  tolerance:+$('#bkTol').value,contiguous,cross,channel,premultiply:local&&!mask,selected:hasSel,
+  material:cross&&$('#bkMat').checked?mesh.src[tri*30+9]:-1
+ });
 }
 const FS_BUCKET_FILL=HEAD+`uniform highp sampler2D uPos;uniform sampler2D uMask,uSel,uLayer;
 uniform vec3 uColor;uniform int uTiles,uSelected,uLock;out vec4 o;
@@ -6140,10 +6224,10 @@ function bucketAt(m){
  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
  const t=triHit(m.gx,m.gy);if(t<0)return;
  if(!bucketWritable(t))return bucketHint('Oggetto o materiale bloccato.','Object or material locked.');
+ if(tilMode()&&tileN[0]*tileN[1]>144)return bucketHint('Troppe ripetizioni UV.','Too many UV repeats.');
  if(area==='color'){
-  if(!colorMask(m,surf,mask))return bucketHint('Nessun pixel da riempire qui. Controlla la selezione.','Nothing to fill here. Check the selection.');
+  if(!colorMask(m,surf,mask,t))return bucketHint('Nessun pixel da riempire qui. Controlla la selezione.','Nothing to fill here. Check the selection.');
  }else{
-  if(tilMode()&&tileN[0]*tileN[1]>144)return bucketHint('Troppe ripetizioni UV.','Too many UV repeats.');
   faceMask(triRegion(t,area==='poly'));
  }
  bucketPreview(surf,mask,rgb,false);bucketCommit();
@@ -6250,6 +6334,8 @@ let chooseBucketObject=false;
 $('#bkTol').addEventListener('input',()=>{$('#bkTolOut').textContent=$('#bkTol').value;});
 function bucketOptions(){
  const area=$('#bkArea').value;
+ $('#bkSeams').disabled=!$('#bkContig').checked;
+ $('#bkMat').disabled=$('#bkSeams').disabled||!$('#bkSeams').checked;
  $('#bkArea').closest('.row').hidden=chooseBucketObject;
  $('#bkColor').hidden=chooseBucketObject||area!=='color';
  const labels=LANG==='it'?{
@@ -6263,6 +6349,15 @@ function bucketOptions(){
  };
  $('#bkHelp').textContent=chooseBucketObject?(LANG==='it'?'Clicca sul modello da riempire. Esc annulla.':'Click a model to fill it. Esc cancels.'):labels[area];
 }
+for(const id of ['bkSeams','bkMat']){
+ const input=$('#'+id),key='pan.bucket.'+id;
+ try{input.checked=localStorage.getItem(key)!=='false';}catch{}
+ input.addEventListener('change',()=>{
+  try{localStorage.setItem(key,String(input.checked));}catch{}
+  bucketOptions();
+ });
+}
+$('#bkContig').addEventListener('change',bucketOptions);
 $('#bkArea').addEventListener('change',()=>armBucketObject(false));
 bucketOptions();
 document.addEventListener('pan-language',bucketOptions);
@@ -6523,93 +6618,6 @@ for(const id of ['selLine','selDim','wandContig','wandSeams','wandMat']){
 }
 wandUI();
 
-// Cached with the mesh, just like triAdj. Each chart has continuous UVs.
-// Only two-sided edges are safe to cross. Never connect by proximity alone.
-function wandCharts(){
- if(mesh.wandCharts)return mesh.wandCharts;
- const s=mesh.src,next=triAdj(),count=mesh.n/3,chart=new Uint32Array(count+1),cuts=[];
- const uv=atlasUvs(scene.uvs[scene.uvPaint].d,s);
- for(let i=1;i<=count;i++)chart[i]=i;
- const root=i=>{while(chart[i]!==i)i=chart[i]=chart[chart[i]];return i;};
- const end=i=>i%3===2?i-2:i+1;
- const same=(a,b)=>Math.abs(uv[a*2]-uv[b*2])<1e-6&&Math.abs(uv[a*2+1]-uv[b*2+1])<1e-6;
- for(let a=0;a<next.length;a++){
-  const b=next[a];if(b<=a||next[b]!==a)continue;
-  const i=a*10,j=b*10;
-  const aligned=Math.round(s[i]*1e5)===Math.round(s[j]*1e5)&&Math.round(s[i+1]*1e5)===Math.round(s[j+1]*1e5)&&Math.round(s[i+2]*1e5)===Math.round(s[j+2]*1e5);
-  const c=end(a),d=end(b);
-  if(s[i+9]===s[j+9]&&same(a,aligned?b:d)&&same(c,aligned?d:b)){
-   chart[root(1+(a/3|0))]=root(1+(b/3|0));
-  }else cuts.push(a,b,aligned?b:d,aligned?d:b);
- }
- for(let i=1;i<=count;i++)chart[i]=root(i);
- return mesh.wandCharts={chart,uv,cuts:new Uint32Array(cuts)};
-}
-
-// RGB contains the owner triangle plus one. Alpha is the colour test.
-// Keep UV neighbours in the same chart even when unrelated islands touch.
-function wandFlood(px,seed,cross){
- const {chart,uv,cuts}=wandCharts(),n=R*R;
- const face=p=>px[p*4]+256*px[p*4+1]+65536*px[p*4+2];
- const owner=p=>chart[face(p)],match=p=>px[p*4+3]>1;
- const links=new Map();
- function connect(p,q){
-  const list=links.get(p);
-  if(list===undefined){links.set(p,q);px[4*p+3]=254;}
-  else if(typeof list==='number'){if(list!==q)links.set(p,[list,q]);}
-  else if(list.at(-1)!==q)list.push(q);
- }
- // Find the closest rasterized texel just inside each side, independently
- // of the colour test. A non-matching border must not be skipped.
- function side(edge,a,b){
-  const c=3*(edge-edge%3)+3-a-b;
-  const x=uv[a*2]*R,y=uv[a*2+1]*R,dx=uv[b*2]*R-x,dy=uv[b*2+1]*R-y;
-  const sign=Math.sign(dx*(uv[c*2+1]*R-y)-dy*(uv[c*2]*R-x));
-  return {x,y,dx,dy,sign,id:1+(edge/3|0)};
- }
- function sample(s,t){
-  const x=s.x+t*s.dx,y=s.y+t*s.dy;
-  let best=3,found=-1;
-  for(let j=Math.max(0,Math.floor(y)-1);j<=Math.min(R-1,Math.floor(y)+1);j++){
-   for(let i=Math.max(0,Math.floor(x)-1);i<=Math.min(R-1,Math.floor(x)+1);i++){
-    const u=i+.5-x,v=j+.5-y,d=u*u+v*v,p=i+j*R;
-    if(d>=best||(s.dx*v-s.dy*u)*s.sign<-.001||face(p)!==s.id)continue;
-    found=p;best=d;
-   }
-  }
-  return found;
- }
- if(cross&&!tilMode())for(let i=0;i<cuts.length;i+=4){
-  const e=cuts[i],f=cuts[i+1],a=side(e,e,e%3===2?e-2:e+1),b=side(f,cuts[i+2],cuts[i+3]);
-  if(!a.sign||!b.sign)continue;
-  const steps=Math.ceil(1.5*Math.max(Math.hypot(a.dx,a.dy),Math.hypot(b.dx,b.dy)));
-  for(let k=0;k<steps;k++){
-   const t=(k+.5)/steps,p=sample(a,t),q=sample(b,t);
-   if(p<0||q<0||!match(p)||!match(q))continue;
-   connect(p,q);connect(q,p);
-  }
- }
- const todo=[seed];
- while(todo.length){
-  let p=todo.pop();if(!match(p))continue;
-  const id=owner(p),left=p-p%R,right=left+R;
-  while(p>left&&match(p-1)&&owner(p-1)===id)p--;
-  let up=false,down=false;
-  for(;p<right&&match(p)&&owner(p)===id;p++){
-   if(px[4*p+3]===254){
-    const peers=links.get(p);
-    if(typeof peers==='number'){if(match(peers))todo.push(peers);}
-    else for(const q of peers)if(match(q))todo.push(q);
-   }
-   px[4*p+3]=1;
-   const a=p>=R&&match(p-R)&&owner(p-R)===id,b=p+R<n&&match(p+R)&&owner(p+R)===id;
-   if(a&&!up)todo.push(p-R);if(b&&!down)todo.push(p+R);
-   up=a;down=b;
-  }
- }
- for(let i=0;i<px.length;i+=4)px[i]=px[i+3]===1?255:0;
-}
-
 function wandSource(){
  if($('#wandSource').value==='layer'){
   const l=layers[active],s=target==='mask'?l.mask:l;
@@ -6640,30 +6648,13 @@ function wandAt(m,mode){
  if(!source){
   bucketHint('Scegli un livello con pixel o campiona la vista.','Choose a pixel layer or sample the view.');return false;
  }
- const q=P.wand,contiguous=$('#wandContig').checked,cull=gl.isEnabled(gl.CULL_FACE);
- gl.disable(gl.CULL_FACE);
- gl.bindFramebuffer(F,ufbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);
- gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
- bind(0,source,q.u.uColor);bind(1,stateT,q.u.uState);
- gl.uniform2i(q.u.uSeed,x,y);gl.uniform1f(q.u.uTolerance,(+$('#wandTol').value+.01)/255);
- gl.uniform1i(q.u.uMetric,+$('#wandMetric').value);
- gl.uniform1i(q.u.uMaterial,$('#wandMat').checked?mesh.src[tri*30+9]:-1);
- gl.uniform1i(q.u.uContiguous,+contiguous);
- gl.bindVertexArray(mesh.vao);
- const n=tilMode()?tileN[0]*tileN[1]:1;
- for(let k=0;k<n;k++){
-  gl.uniform2f(q.u.uOff,k%tileN[0],Math.floor(k/tileN[0]));
-  gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+ if(!colourRegion(source,x,y,{
+  tolerance:+$('#wandTol').value,metric:+$('#wandMetric').value,
+  material:$('#wandMat').checked?mesh.src[tri*30+9]:-1,
+  contiguous:$('#wandContig').checked,cross:$('#wandSeams').checked
+ })){
+  bucketHint('Clicca più all’interno della faccia.','Click farther inside the face.');return false;
  }
- gl.bindVertexArray(null);if(cull)gl.enable(gl.CULL_FACE);
- if(contiguous){
-  const px=readSurf({fbo:ufbo}),seed=x+y*R;
-  if(!px[seed*4+3]){
-   clearUV();bucketHint('Clicca più all’interno della faccia.','Click farther inside the face.');return false;
-  }
-  wandFlood(px,seed,$('#wandSeams').checked);
-  gl.bindTexture(T2,scratch.tex);gl.texSubImage2D(T2,0,0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);
- }else put(scratch,strokeUV);
  // Extend into the UV gutter only after flooding, never use it for connectivity.
  bucketPreview(sel,true,[1,1,1],false,true);
  selOp(selectionOp(mode));clearUV();selAfter(mode,true);syncSel();return true;
@@ -10346,8 +10337,8 @@ const GUIDE=[
  edit('bopt',4,'- **Grana** offre [[grain|tre modalità]] e una dimensione indipendente.','- **Grain** offers [[grain|three modes]] and independent size.');
  edit('bopt',7,'- **Mescolanza** regola [[feel|colore e trascinamento]] o lo [[heightPaint|spessore Normal]].','- **Mixing** adjusts [[feel|colour and drag]] or [[heightPaint|Normal thickness]].');
  edit('fill',0,'**Secchiello** ({k:tBucket}) scrive sul livello attivo. Scegli Area.','**Bucket** ({k:tBucket}) writes to the active layer. Choose Area.');
- page('fill').b.it.splice(1,0,'- **Poligono piano** evidenzia la faccia. Trascina su più facce tenendo premuto il tasto sinistro o la penna. Annulla rimuove tutto il gesto.','- **Parte collegata** segue spigoli condivisi anche attraverso le cuciture UV, entro lo stesso oggetto.','- **Colore simile** confronta il colore visibile o il livello attivo. Regola Tolleranza e Solo zone contigue.');
- page('fill').b.en.splice(1,0,'- **Flat polygon** highlights the face. Drag across faces with the left button or pen held down. Undo removes the entire gesture.','- **Connected part** follows shared edges across UV seams within one object.','- **Similar colour** samples visible colour or the active layer. Set tolerance and contiguous mode.');
+ page('fill').b.it.splice(1,0,'- **Poligono piano** evidenzia la faccia. Trascina su più facce tenendo premuto il tasto sinistro o la penna. Annulla rimuove tutto il gesto.','- **Parte collegata** segue spigoli condivisi anche attraverso le cuciture UV, entro lo stesso oggetto.','- **Colore simile** confronta il colore visibile o il livello attivo. Con Solo zone contigue e Attraversa i tagli UV, il riempimento segue le facce dello stesso oggetto entro la tolleranza del colore iniziale. Disattiva Solo questo materiale per passare tra materiali.');
+ page('fill').b.en.splice(1,0,'- **Flat polygon** highlights the face. Drag across faces with the left button or pen held down. Undo removes the entire gesture.','- **Connected part** follows shared edges across UV seams within one object.','- **Similar colour** samples visible colour or the active layer. With Contiguous only and Cross UV seams, the fill follows connected faces of the same object within the original colour tolerance. Turn off Same material only to cross material boundaries.');
  add('layers','**Importa texture** · Se hai più materiali, scegli quello da aggiornare. Sotto il nome del materiale trovi gli oggetti che lo condividono. La scelta vale anche per Normal, Offset e Specular. Con un solo materiale l’importazione è immediata.','**Import texture** · When several materials exist, choose the target. PAN lists the objects sharing that material. This also applies to Normal, Offset and Specular. Single materials are selected automatically.');
  add('fill','La striscia mostra colori e opacità. I quadretti indicano la trasparenza. **X** scambia i colori. Trascina per vedere la direzione fra i due punti. **Maiusc** vincola a passi di 45°. **Esc** annulla prima del rilascio.','The strip shows colors and opacity over a transparency grid. **X** swaps colors. Drag to preview the direction between the handles. **Shift** snaps in 45° steps. **Esc** cancels before release.');
  add('fill','**Sfumatura (G) · Attraversa il modello** estende la sfumatura lineare o radiale al retro e alle facce coperte, anche fuori inquadratura. Vale in 3D e rispetta selezione, visibilità e blocchi. Disattivala per tornare alla proiezione normale.','**Gradient (G) · Through model** extends linear or radial gradients to the back and occluded faces, even outside the frame. Works in 3D and respects selection, visibility and locks. Turn it off for normal projection.');
@@ -10656,7 +10647,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Bacchetta magica attraverso i tagli UV, nuove opzioni di campionamento e contorno personalizzabile anche per il lazo.','Magic Wand can cross UV seams. Choose how to sample colours and customise the outline for both Wand and Lasso.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Il secchiello attraversa i tagli UV rispettando la tolleranza del colore iniziale. Puoi limitare il riempimento al materiale cliccato.','The bucket fills across UV seams using the original colour tolerance. You can limit the fill to the clicked material.')));
   api.body.append(head,changes);
   if(window.labApp.auto){
    const label=elx('label','chk'),box=elx('input');box.type='checkbox';box.checked=info.auto;

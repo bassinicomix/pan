@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 134,
+ "version": 135,
  "file": "index.html",
- "sha256": "09e49a25e8866a68e51d32cc9933e9d0e6e5d6aa5a64edd0d9901300cb297d4d",
- "note": "Bacchetta magica attraverso i tagli UV, nuove opzioni di campionamento e contorno personalizzabile anche per il lazo."
+ "sha256": "1aa6049bf5fbff6ec6dec4b01d0c6ee0c6db723e76b3fab4e20cf201d3d9830f",
+ "note": "Il secchiello attraversa i tagli UV mantenendo la tolleranza del colore iniziale. Puoi limitare il riempimento al materiale cliccato."
 }
