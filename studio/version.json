@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 138,
+ "version": 139,
  "file": "index.html",
- "sha256": "3abf0258dfe20f7a9b26b80ecfe16f1ac09b227da5204cce8c9aff63767e57c4",
- "note": "Blend If risponde meglio durante i trascinamenti prolungati. Con l’app completa 1.0.10 il plugin Blender si aggiorna insieme a PAN Studio."
+ "sha256": "9967c17b002981a74314bee939246040bd2ee7604a7f8be548ad672876a3c37d",
+ "note": "Cursori più fluidi durante i trascinamenti prolungati, anche in Compose. Anteprime più leggere per livelli, pennelli e stencil. Le copie automatiche attendono una pausa."
 }
