@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="144">
+<meta name="lab-version" content="145">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2082,6 +2082,10 @@ dialog.brushProgress{width:auto;padding:20px 30px;color:var(--text);font-variant
 #optWand #isolateObject{margin:4px 0}
 #bkColor .chk:has(:disabled),#optSel .chk:has(:disabled){opacity:.5}
 
+.uvcap.setLabel{background:var(--panel,#333237);color:var(--text,#eee);border-left:2px solid var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px}
+.setChoice{display:flex;align-items:center;gap:7px;margin:6px 0;font-weight:600;cursor:pointer}
+.setChoice[hidden]{display:none}
+
 .dkh .dockClose{width:21px;height:23px;margin-left:2px;flex:none;color:var(--muted);opacity:.69}
 .dockClose .ic{width:13px;height:13px}
 .dkh:hover .dockClose,.dockClose:focus-visible{opacity:1}
@@ -3334,7 +3338,7 @@ let undoS=[],redoS=[],dirty=true,depthDirty=true,baseShade=1;
 let groups=[],groupSeq=0;const GCOL=['#8f8e89','#e5484d','#ff8a1a','#f2c230','#35c46a','#3b82f6','#a66bf0'];
 const grp=l=>l.gid?groups.find(g=>g.id===l.gid):null,effVis=l=>(!l.variant||l.variant===scene.variant)&&l.visible&&(!grp(l)||grp(l).visible),effLock=l=>l.locked||!!(grp(l)&&grp(l).locked);
 let picked=new Set();const pickedList=()=>layers.filter((l,i)=>i===active||picked.has(l));
-let layers=[],active=0,layerSeq=0,erase=false,target='content',tool='brush',paintB=null,smudgeB=null,sel=null,hasSel=false,lassoT=null;const reg=new Set(),regM=new Set();
+let layers=[],active=0,layerSeq=0,erase=false,target='content',tool='brush',paintB=null,smudgeB=null,sel=null,hasSel=false,lassoT=null;let reg=new Set(),regM=new Set();
 const BASE_COL=[.53,.515,.49];
 function mkL(){const tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),fbo=mkFbo([tex]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return{tex,fbo};}
 function newMask(v=1){const m=mkL();gl.clearColor(v,v,v,1);gl.clear(gl.COLOR_BUFFER_BIT);regM.add(m);return m;}
@@ -3352,7 +3356,7 @@ function newLayer(name,kind=0){const l={id:++layerSeq,name,kind,tex:null,fbo:nul
 function freeSurf(m){gl.deleteTexture(m.tex);gl.deleteFramebuffer(m.fbo);}
 function freeLayer(l){liveAdj?.forget(l);if(l.tex)freeSurf(l);if(l.lut)gl.deleteTexture(l.lut);}
 function dropLayers(){transparency.reset();if(scene.uvs)scene.uvs.forEach(u=>{u.doc=null;});if(scene.other&&scene.other.snap){gl.deleteTexture(scene.other.tex);scene.other=null;}groups=[];clearHistory();reg.forEach(freeLayer);regM.forEach(freeSurf);reg.clear();regM.clear();layers=[];target='content';}
-function allocTex(res){dropLayers();dropBakes();drop3();R=res;[...posT,...nrmT,...geoT,...comp,strokeUV,scratch&&scratch.tex].forEach(t=>t&&gl.deleteTexture(t));[...bfbo,...cfbo,ufbo,scratch&&scratch.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));
+function allocTex(res,workOnly=false){if(!workOnly){releaseOtherSets();dropLayers();dropBakes();}drop3();R=res;[...posT,...nrmT,...geoT,...comp,strokeUV,scratch&&scratch.tex].forEach(t=>t&&gl.deleteTexture(t));[...bfbo,...cfbo,ufbo,scratch&&scratch.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));
  posT=[];nrmT=[];geoT=[];bfbo=[];comp=[];cfbo=[];
  for(let i=0;i<2;i++){posT[i]=mkTex(R,R,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);nrmT[i]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);geoT[i]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);bfbo[i]=mkFbo([posT[i],nrmT[i],geoT[i]]);
   comp[i]=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(T2);cfbo[i]=mkFbo([comp[i]]);}
@@ -3376,7 +3380,7 @@ function uniformSize(count,requested){
  while(r*gridFor(count)>atlasLimit()&&r>256)r/=2;
  return r;
 }
-function tileOf(i){return scene.tiles?.[i]||gridTile(i,G,R);}
+function tileOf(i){if(scene.sets)return{x:0,y:0,r:scene.sets[i].r,mi:i};return scene.tiles?.[i]||gridTile(i,G,R);}
 function gridTile(i,g,side){const r=side/g;return{x:(i%g)*r,y:Math.floor(i/g)*r,r};}
 function materialSizes(){return scene.materials.map((_,i)=>tileOf(i).r);}
 function sizeRange(sizes=materialSizes()){
@@ -3428,8 +3432,8 @@ function materialState(data){
 function sourceSize(row){
  return Math.max(row.color?.size||0,row.normal?.size||0,row.rgb?.size||0,2*(row.o?.size||0));
 }
-function automaticSizes(rows,requested){
- const fallback=uniformSize(rows.length,requested);
+function automaticSizes(rows,requested,separate=false){
+ const fallback=separate?requested:uniformSize(rows.length,requested);
  return rows.map(row=>{
   const source=sourceSize(row);
   return source?([256,512,...RES_OPT].find(v=>v>=source)||4096):fallback;
@@ -3448,11 +3452,12 @@ function capacityMessage(){
 }
 function setResolutionField(){
  const r=$('#res');
- r.value=scene.tiles?'mixed':String(R/G);
+ r.value=scene.tiles||scene.sets?.some(p=>p.r!==R)?'mixed':String(R/G);
 }
 function changeAtlas(plan){
  if(!plan||S||fileBusy||!mesh||noModel)return false;
  setUvMode(false);
+ if(plan.sizes)return resizeTextureSets(plan.sizes);
  const prev=scene.tiles;
  scene.tiles=plan.tiles;
  relayout(G,plan.side,prev);
@@ -3462,19 +3467,24 @@ function changeAtlas(plan){
  return true;
 }
 async function askMaterialSizes(materials,before,incoming=false){
- const it=LANG==='it',sizes=before.slice();
+ const it=LANG==='it',sizes=before.slice(),split=independentControl(incoming||!!scene.sets);
  const ok=await dlg(it?'Risoluzione per materiale':'Resolution per material',api=>{
   const hint=elx('p','hint'),list=elx('div','materialSizes');
   const help=elx('p','hint',it?'Aumentare la risoluzione lascia più spazio per dipingere. Per recuperare i dettagli importa la texture originale.':'Larger sizes give you more room to paint. Import the original texture to recover detail.');
   if(incoming)help.textContent=it?'Le mappe di Blender più grandi delle dimensioni scelte verranno ridotte.':'Larger maps from Blender will be downsampled to the selected sizes.';
-  api.body.append(list,hint,help);
+  split.hidden=materials.length<2||!!scene.sets||incoming;
+  split.onchange=refresh;
+  api.body.append(split,list,hint,help);
   api.btn(it?'Annulla':'Cancel',null);
   const apply=api.btn(it?'Continua':'Continue',true,true);
   function refresh(){
-   const plan=planAtlas(sizes);
-   hint.textContent=plan?('Atlas · '+plan.side+' × '+plan.side+' px') : capacityMessage();
+   const plan=split.input.checked?setPlan(sizes):planAtlas(sizes);
+   if(!incoming&&materials.length>1)help.textContent=plan?.sizes?
+    (it?'Ogni materiale ha i propri livelli. Il tratto resta sul materiale di partenza. Per riaprire il progetto serve la v145 o successiva.':'Each material has its own layers. Strokes stay on the starting material. Reopening requires v145 or later.'):
+    (it?'Per superare lo spazio condiviso di 4096 × 4096 px, attiva le texture indipendenti.':'Enable independent textures to go beyond the shared 4096 × 4096 px atlas.');
+   hint.textContent=plan?.sizes?setSummary(sizes):plan?('Atlas · '+plan.side+' × '+plan.side+' px') : capacityMessage();
    hint.classList.toggle('atlasWarning',!plan);
-   apply.disabled=!plan||(!incoming&&sizes.every((v,i)=>v===before[i]));
+   apply.disabled=!plan||(!incoming&&split.input.checked===!!scene.sets&&sizes.every((v,i)=>v===before[i]));
   }
   materials.forEach((m,i)=>{
    const name=typeof m==='string'?m:m.name;
@@ -3482,17 +3492,296 @@ async function askMaterialSizes(materials,before,incoming=false){
   });
   refresh();
  },{id:'materialResolution',w:500});
- return ok?sizes:null;
+ return ok?(split.input.checked?setPlan(sizes):planAtlas(sizes)):null;
 }
 async function chooseMaterialSizes(){
  if(S||fileBusy||!mesh||noModel)return;
- const original=scene,rev=fileRev,sizes=await askMaterialSizes(scene.materials,materialSizes());
- if(!sizes||scene!==original||fileRev!==rev||S||fileBusy)return;
- if(await allowReplace(sizeRange(sizes)+' px',true))changeAtlas(planAtlas(sizes));
+ const original=scene,rev=fileRev,plan=await askMaterialSizes(scene.materials,materialSizes());
+ if(!plan||scene!==original||fileRev!==rev||S||fileBusy)return;
+ const values=plan.sizes||plan.tiles?.map(t=>t.r)||[plan.side/G];
+ if(await allowReplace(sizeRange(values)+' px',true))changeAtlas(plan);
 }
 $('#materialSizes').onclick=()=>{closeMenus();chooseMaterialSizes();};
 
-function atlasUvs(d,src){const nv=src.length/10,o=new Float32Array(nv*2);for(let t=0;t<nv;t+=3){const fu=Math.floor((d[t*2]+d[t*2+2]+d[t*2+4])/3+1e-6),fv=Math.floor((d[t*2+1]+d[t*2+3]+d[t*2+5])/3+1e-6),mt=src[t*10+9]|0,tile=tileOf(mt);
+// Each material owns its editable layers, UV documents, undo stack, and display
+// textures. The projection buffers and compositing scratch space are reused.
+// A material change is synchronous. Drawing a frame never swaps documents.
+function setPlan(sizes){
+ if(sizes.length<2)return planAtlas(sizes);
+ if(sizes.length>256||sizes.some(r=>![256,512,1024,2048,4096].includes(r)||r>atlasLimit()))return null;
+ return {side:sizes[0],sizes:sizes.slice()};
+}
+function newTextureSet(r){
+ return {r,layers:[],groups:[],active:0,target:'content',docs:[],reg:new Set(),regM:new Set(),undo:[],redo:[],bakes:{},sel:null};
+}
+function activeSetData(){
+ return {r:R,layers,groups,active,target,reg,regM,docs:scene.uvs.map(u=>u.doc||null),undo:undoS,redo:redoS,bakes:bakeMap};
+}
+function setData(i){return i===scene.cur?activeSetData():scene.sets[i];}
+function releaseSet(p){
+ for(const op of p.undo.concat(p.redo))op.free();
+ for(const l of p.reg)freeLayer(l);
+ for(const m of p.regM)freeSurf(m);
+ for(const b of Object.values(p.bakes))freeSurf(b);
+ for(const sf of [p.sel,p.colour,p.packed,p.blur,p.normal])if(sf)freeSurf(sf);
+ for(const t of [p.coverage,p.nmap,p.snapshot])if(t)gl.deleteTexture(t);
+}
+function releaseOtherSets(){
+ if(!scene.sets)return;
+ scene.sets.forEach((s,i)=>{if(i!==scene.cur)releaseSet(s)});
+ delete scene.sets;
+}
+function makeSetIndex(){
+ // Keep the triangle and vertex numbering stable for picking, seams and undo.
+ const ranges=scene.sets.map(()=>({first:0,n:0})),src=mesh.src;
+ for(let a=9;a<src.length;a+=30)ranges[src[a]].n+=3;
+ let pos=0;
+ for(const r of ranges){r.first=pos;pos+=r.n;r.n=0;}
+ const idx=new Uint32Array(mesh.n);
+ for(let i=0;i<mesh.n;i+=3){
+  const r=ranges[src[i*10+9]],k=r.first+r.n;
+  idx[k]=i;idx[k+1]=i+1;idx[k+2]=i+2;r.n+=3;
+ }
+ mesh.ranges=ranges;mesh.indices=gl.createBuffer();
+ gl.bindVertexArray(mesh.vao);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);
+ gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);gl.bindVertexArray(null);
+}
+function paintFaces(index=scene.cur){
+ if(!scene.sets){gl.drawArrays(gl.TRIANGLES,0,mesh.n);return;}
+ const range=mesh.ranges[index];
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);
+ if(range.n)gl.drawElements(gl.TRIANGLES,range.n,gl.UNSIGNED_INT,4*range.first);
+}
+// Unpainted materials share a constant display swatch until first use.
+// Their resolution is known, but they consume no full-size layer storage.
+let emptySetSwatch;
+function setSwatch(){
+ if(!emptySetSwatch){
+  gl.activeTexture(gl.TEXTURE13);
+  emptySetSwatch=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);
+  const c=new Uint8Array([...BASE_COL.map(v=>Math.round(255*v)),255]);
+  gl.texSubImage2D(T2,0,0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,c);
+ }
+ return emptySetSwatch;
+}
+function drawSetFaces(q){
+ // The active set is already bound by drawModel. Additional passes bind
+ // independent mip chains, including at the edges of the UV square.
+ paintFaces();
+ for(let i=0;i<scene.sets.length;i++){
+  if(i===scene.cur)continue;
+  const p=scene.sets[i];if((!p.colour&&!p.blank)||!scene.materials[i].visible)continue;
+  const u=q.u;
+  bind(13,p.blank?setSwatch():p.colour.tex,u.uLayer);
+  bind(12,p.coverage||whiteT,u.uCoverage);
+  const nm=NB.show?(CM.on&&CM.tx.n===false?null:p.normal?.tex||p.nmap):p.nmap;
+  bind(2,nm||whiteT,u.uNm);gl.uniform1i(u.uHasNm,nm?1:0);
+  bind(5,p.blur?.tex||p.coverage||whiteT,u.uBl);bind(6,p.packed?.tex||whiteT,u.uAx);
+  gl.uniform4fv(u.uAxOn,p.channels||[0,0,0,0]);
+  bind(3,p.bakes[MAP_KEYS[viewMode-5]]?.tex||whiteT,u.uMap);
+  if(scene.other?.snap)bind(4,p.snapshot||whiteT,u.uOther);
+  paintFaces(i);
+ }
+ const u=q.u,nm=q.setNormal;
+ bind(13,q.setColour,u.uLayer);bind(12,coverageTex||whiteT,u.uCoverage);
+ bind(2,nm||whiteT,u.uNm);gl.uniform1i(u.uHasNm,nm?1:0);
+ bind(5,CM.a||whiteT,u.uBl);bind(6,ax.tex||whiteT,u.uAx);gl.uniform4fv(u.uAxOn,ax.on);
+ bind(3,q.setMap||whiteT,u.uMap);if(scene.other?.snap)bind(4,scene.other.tex,u.uOther);
+}
+function parkSet(){
+ const p=scene.sets[scene.cur];
+ Object.assign(p,activeSetData());p.uv=scene.uvPaint;
+ p.transparent=transparency.needed();
+ // Retain display outputs, not the ping-pong buffers used to produce them.
+ if(CM.stale||!CM.a)cmBlur();
+ if(ax.stale)composeAx();
+ p.channels=ax.on.slice();
+ if(ax.tex&&p.channels.some(Boolean)){
+  p.packed={tex:ax.tex,fbo:ax.fbo};ax.tex=ax.fbo=null;
+  ax.sc.forEach(t=>gl.deleteTexture(t));ax.sf.forEach(f=>gl.deleteFramebuffer(f));ax.sc=[];ax.sf=[];ax.r=0;
+ }else p.packed=null;
+ p.blur=CM.a?{tex:CM.a,fbo:CM.fa}:null;
+ CM.a=CM.fa=null;
+ if(CM.b){gl.deleteTexture(CM.b);gl.deleteFramebuffer(CM.fb);CM.b=CM.fb=null;}
+ p.normal=null;
+ if(NB.show&&NB.tex&&!NB.stale){p.normal={tex:NB.tex,fbo:NB.fbo};NB.tex=NB.fbo=null;}
+ nbDrop();NB.dn=NB.stale=true;
+ p.colour={tex:comp[cIdx],fbo:cfbo[cIdx]};comp[cIdx]=cfbo[cIdx]=null;
+ p.coverage=coverageTex;coverageTex=null;p.nmap=nmapT;nmapT=null;
+ p.snapshot=scene.other?.snap?scene.other.tex:null;if(p.snapshot)scene.other=null;
+ p.sel=hasSel?sel:null;if(p.sel)sel=null;
+ bakeMap={};hasSel=false;
+}
+function useSet(i){
+ const p=scene.sets[i];
+ scene.cur=i;p.blank=false;
+ if(p.uv!=null&&p.uv!==scene.uvPaint&&scene.uvs[p.uv]){
+  scene.uvPaint=p.uv;
+  const d=scene.uvs[p.uv].d;
+  for(let k=0;k<d.length/2;k++){mesh.src[k*10+6]=d[k*2];mesh.src[k*10+7]=d[k*2+1];}
+  setMesh(mesh.src);
+ }
+ layers=p.layers;groups=p.groups;active=p.active;target=p.target;
+ reg=p.reg;regM=p.regM;undoS=p.undo;redoS=p.redo;
+ scene.uvs.forEach((u,k)=>{u.doc=p.docs[k]||null});
+ if(R!==p.r)allocTex(p.r,true);
+ for(let j=0;j<2;j++)if(!comp[j]){
+  if(p.colour){comp[j]=p.colour.tex;cfbo[j]=p.colour.fbo;p.colour=null;}
+  else{comp[j]=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(T2);cfbo[j]=mkFbo([comp[j]]);}
+ }
+ for(const key of ['colour','packed','blur','normal'])if(p[key]){freeSurf(p[key]);p[key]=null;}
+ if(p.snapshot){gl.deleteTexture(p.snapshot);p.snapshot=null;}
+ if(p.nmap){gl.deleteTexture(p.nmap);p.nmap=null;}
+ coverageTex=p.coverage||null;coverageSize=R;p.coverage=null;
+ if(p.sel){if(sel)freeSurf(sel);sel=p.sel;p.sel=null;hasSel=true;}
+ else{
+  if(!sel){sel=mkL();gl.bindTexture(T2,sel.tex);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.LINEAR);}
+  selClear();
+ }
+ if(uvMode)setMesh(mesh.src);
+ uploadNormals();bakeUV();bakeMap=p.bakes;
+ if(!layers.length)resetLayers();
+ else{refreshSnap();compose();}
+ syncState();syncSel();setResolutionField();depthDirty=dirty=true;
+}
+function syncSetTools(){
+ for(const id of ['bkMat','wandMat']){
+  const box=$('#'+id);
+  if(box)box.closest('label').hidden=!!scene.sets;
+ }
+}
+function showSet(){
+ syncSetTools();
+ picked.clear();renderParts();renderLayers();syncButtons();viewName();docInfo();
+}
+function selectSet(i,silent=false){
+ if(!scene.sets||i===scene.cur)return true;
+ if(S||!scene.sets[i])return false;
+ if(!silent){openBif(false);dropRetouch();}
+ parkSet();useSet(i);
+ if(!silent)showSet();
+ return true;
+}
+function atSet(i,fn){
+ if(!scene.sets||i===scene.cur)return fn();
+ const old=scene.cur;
+ if(!selectSet(i,true))throw Error('Material busy');
+ try{return fn();}finally{selectSet(old,true);}
+}
+function startSets(sizes,index=0){
+ scene.sets=sizes.map(newTextureSet);scene.tiles=null;G=1;scene.cur=index;
+}
+function prepareSets(lazy=false){
+ const first=scene.cur;
+ for(let i=0;i<scene.sets.length;i++){
+  const p=scene.sets[i];
+  if(i===first)continue;
+  if(lazy&&!p.layers.length)p.blank=true;
+  if(!p.blank)selectSet(i,true);
+ }
+ selectSet(first,true);showSet();
+}
+function pointSet(m){
+ if(!scene.sets||uvMode||S||fileBusy||noModel)return;
+ const face=triHit(m.gx,m.gy);
+ if(face>=0)selectSet(mesh.src[face*30+9]);
+}
+
+function independentControl(checked){
+ const label=elx('label','setChoice'),input=elx('input');
+ input.type='checkbox';input.checked=checked;input.className='independentTextures';
+ label.input=input;label.append(input,elx('span','',LANG==='it'?'Texture indipendenti per materiale':'Independent textures per material'));
+ return label;
+}
+function setSummary(sizes){
+ const mb=Math.ceil(sizes.reduce((a,r)=>a+4*r*r,0)/1048576);
+ return sizeRange(sizes)+' px · '+mb+(LANG==='it'?' MiB per una mappa RGBA per tutti i materiali':' MiB for one RGBA map across all materials');
+}
+function currentPlan(sizes){
+ return scene.sets?setPlan(sizes):planAtlas(sizes)||setPlan(sizes);
+}
+
+// Extract each layer, including hidden layers, masks and alternate UV sets.
+// Never resample a rectangle that is already at the requested resolution.
+function extractTextureSet(src,rect,r){
+ const page=newTextureSet(r);
+ const old=[R,reg,regM];
+ R=r;reg=page.reg;regM=page.regM;
+ const copy=(a,b)=>{
+  const {x,y,r:side}=rect;
+  gl.bindFramebuffer(F,b.fbo);
+  if(gl.checkFramebufferStatus(F)!==gl.FRAMEBUFFER_COMPLETE)throw Error('GPU memory');
+  if(side===r){
+   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,a.fbo);
+   gl.blitFramebuffer(x,y,x+r,y+r,0,0,r,r,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  }else{
+   const q=P.resize??=prog(VS_FULL,FS_RESIZE);
+   gl.useProgram(q.p);bind(0,a.tex,q.u.uImage);gl.viewport(0,0,r,r);
+   gl.uniform1i(q.u.uOld,side);gl.uniform1i(q.u.uNew,r);
+   gl.uniform2i(q.u.uFrom,x,y);gl.uniform2i(q.u.uTo,0,0);full();
+  }
+ };
+ function stack(d){
+  const metadata=structuredClone(serL(d.layers));
+  const result=d.layers.map((l,i)=>{
+   const m=metadata[i],out=newLayer(l.name,l.kind);
+   delete m.tex;delete m.mask;delete m.recipe;Object.assign(out,m);
+   if(l.tex)copy(l,out);
+   if(l.mask){out.mask??=newMask();copy(l.mask,out.mask);}
+   if(l.proc){out.proc=newMask();out.proc.recipe=structuredClone(l.proc.recipe);copy(l.proc,out.proc);}
+   if(l.pts)updateLut(out);
+   return out;
+  });
+  return {layers:result,active:d.active,groups:structuredClone(d.groups)};
+ }
+ try{
+  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);
+  Object.assign(page,stack(src));page.docs=src.docs.map(d=>d?stack(d):null);
+  return page;
+ }catch(e){releaseSet(page);throw e;}
+ finally{[R,reg,regM]=old;gl.bindFramebuffer(F,null);}
+}
+function resizeTextureSets(sizes){
+ if(!setPlan(sizes)||sizes.length!==scene.materials.length)return false;
+ const index=scene.cur||0,was=scene.sets;
+ const next=[];
+ try{
+  for(const [i,r] of sizes.entries()){
+   const rect=tileOf(i);
+   if(was&&r===rect.r)next.push(null);
+   else if(was&&i!==index&&was[i].blank)next.push({...newTextureSet(r),blank:true});
+   else next.push(extractTextureSet(was?setData(i):activeSetData(),rect,r));
+  }
+ }catch(e){
+  next.forEach(p=>{if(p)releaseSet(p)});
+  say(LANG==='it'?'Memoria insufficiente per queste texture.':'Insufficient memory for these textures.',7000);
+  return false;
+ }
+ if(was){
+  // History may contain a single Blender geometry change for several sets.
+  // Never replay it against a different pixel grid.
+  clearHistory();
+  was.forEach((p,i)=>{
+   if(i===index)return;
+   for(const op of p.undo.concat(p.redo))op.free();
+   p.undo=[];p.redo=[];
+  });
+  parkSet();
+  for(let i=0;i<next.length;i++){
+   if(!next[i])next[i]=was[i];
+   else releaseSet(was[i]);
+  }
+ }else{
+  dropLayers();dropBakes();
+  if(nmapT){gl.deleteTexture(nmapT);nmapT=null;}
+  if(coverageTex){gl.deleteTexture(coverageTex);coverageTex=null;}
+ }
+ G=1;scene.tiles=null;scene.sets=next;
+ setMesh(mesh.src);useSet(index);prepareSets();autosaveSoon();
+ return true;
+}
+
+function atlasUvs(d,src){const nv=src.length/10,o=new Float32Array(nv*2);for(let t=0;t<nv;t+=3){const fu=Math.floor((d[t*2]+d[t*2+2]+d[t*2+4])/3+1e-6),fv=Math.floor((d[t*2+1]+d[t*2+3]+d[t*2+5])/3+1e-6),mt=src[t*10+9]|0,tile=scene.sets?{x:0,y:0,r:R}:tileOf(mt);
   for(let k=0;k<3;k++){o[(t+k)*2]=(tile.x+clamp(d[(t+k)*2]-fu,0,1)*tile.r)/R;o[(t+k)*2+1]=(tile.y+clamp(d[(t+k)*2+1]-fv,0,1)*tile.r)/R;}}return o;}
 function otherUv(nv,src){const o=scene.other,u=o&&scene.uvs&&scene.uvs[o.set];if(!u||u.d.length!==nv*2)return new Float32Array(nv*2);return o.snap&&!(u.til&&G===1)?atlasUvs(u.d,src):u.d;}
 function snapDoc(){compose();const t=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR),f=mkFbo([t]);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,cfbo[cIdx]);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,f);gl.blitFramebuffer(0,0,R,R,0,0,R,R,gl.COLOR_BUFFER_BIT,gl.NEAREST);
@@ -3572,11 +3861,11 @@ function viewportJoins(){
 function setMesh(src){dropRetouch();
  if(bakeMap.uvDir){freeSurf(bakeMap.uvDir);delete bakeMap.uvDir;}
  for(const id of ['healSeams','smudgeSeams'])$('#'+id).disabled=uvMode||tilMode();
- polygonLasso.cancel();pivot=null;const rawT=tilMode();let ou=0,ov=0;if(rawT){ou=1e9;ov=1e9;for(let i=0;i<src.length;i+=10){ou=Math.min(ou,src[i+6]);ov=Math.min(ov,src[i+7]);}ou=Math.floor(ou+1e-4);ov=Math.floor(ov+1e-4);let mu=-1e9,mv=-1e9;for(let i=0;i<src.length;i+=10){mu=Math.max(mu,src[i+6]);mv=Math.max(mv,src[i+7]);}tileN=[Math.max(1,Math.ceil(mu-ou-1e-4)),Math.max(1,Math.ceil(mv-ov-1e-4))];}else tileN=[1,1];if(mesh){if(mesh.joinBuffer)gl.deleteBuffer(mesh.joinBuffer);gl.deleteBuffer(mesh.vbo);gl.deleteBuffer(mesh.ob);gl.deleteVertexArray(mesh.vao);}
+ polygonLasso.cancel();pivot=null;const rawT=tilMode();let ou=0,ov=0;if(rawT){ou=1e9;ov=1e9;for(let i=0;i<src.length;i+=10){ou=Math.min(ou,src[i+6]);ov=Math.min(ov,src[i+7]);}ou=Math.floor(ou+1e-4);ov=Math.floor(ov+1e-4);let mu=-1e9,mv=-1e9;for(let i=0;i<src.length;i+=10){mu=Math.max(mu,src[i+6]);mv=Math.max(mv,src[i+7]);}tileN=[Math.max(1,Math.ceil(mu-ou-1e-4)),Math.max(1,Math.ceil(mv-ov-1e-4))];}else tileN=[1,1];if(mesh){if(mesh.indices)gl.deleteBuffer(mesh.indices);if(mesh.joinBuffer)gl.deleteBuffer(mesh.joinBuffer);gl.deleteBuffer(mesh.vbo);gl.deleteBuffer(mesh.ob);gl.deleteVertexArray(mesh.vao);}
  const nv=src.length/10,data=new Float32Array((nv+(uvMode?4:0))*13);
  for(let t=0;t<nv;t+=3){const a=t*10,b=a+10,c=a+20,e=[src[b]-src[a],src[b+1]-src[a+1],src[b+2]-src[a+2]],g=[src[c]-src[a],src[c+1]-src[a+1],src[c+2]-src[a+2]];
   let n=[e[1]*g[2]-e[2]*g[1],e[2]*g[0]-e[0]*g[2],e[0]*g[1]-e[1]*g[0]];const l=Math.hypot(n[0],n[1],n[2]);
-  const fu=Math.floor((src[a+6]+src[b+6]+src[c+6])/3+1e-6),fv=Math.floor((src[a+7]+src[b+7]+src[c+7])/3+1e-6),mt=src[a+9]|0,tile=tileOf(mt);
+  const fu=Math.floor((src[a+6]+src[b+6]+src[c+6])/3+1e-6),fv=Math.floor((src[a+7]+src[b+7]+src[c+7])/3+1e-6),mt=src[a+9]|0,tile=scene.sets?{x:0,y:0,r:R}:tileOf(mt);
   for(let k=0;k<3;k++){const i=(t+k)*10,o=(t+k)*13;data.set(src.subarray(i,i+8),o);data[o+6]=(tile.x+clamp(src[i+6]-fu,0,1)*tile.r)/R;data[o+7]=(tile.y+clamp(src[i+7]-fv,0,1)*tile.r)/R;if(rawT){data[o+6]=src[i+6]-ou;data[o+7]=src[i+7]-ov;}if(l>1e-12){data[o+8]=n[0]/l;data[o+9]=n[1]/l;data[o+10]=n[2]/l;}else{data[o+8]=src[i+3];data[o+9]=src[i+4];data[o+10]=src[i+5];}data[o+11]=src[i+8];data[o+12]=src[i+9];
    if(uvMode){const fx=clamp(src[i+6]-fu,0,1)*2-1,fy=clamp(src[i+7]-fv,0,1)*2-1;data[o]=fx;data[o+1]=fy;data[o+2]=0;data[o+3]=0;data[o+4]=0;data[o+5]=1;data[o+8]=0;data[o+9]=0;data[o+10]=1;}}
   }
@@ -3597,7 +3886,7 @@ function setMesh(src){dropRetouch();
   indices[count++]=nv+k;indices[count++]=nv+(k+1)%4;
  }
  const vao=gl.createVertexArray(),vbo=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
- [[0,3,0],[1,3,12],[2,2,24],[3,3,32],[4,2,44]].forEach(([i,n,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,52,o);});const ob=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ob);gl.bufferData(gl.ARRAY_BUFFER,otherUv(nv,src),gl.STATIC_DRAW);gl.enableVertexAttribArray(5);gl.vertexAttribPointer(5,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);mesh={vao,vbo,ob,n:nv,src};
+ [[0,3,0],[1,3,12],[2,2,24],[3,3,32],[4,2,44]].forEach(([i,n,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,52,o);});const ob=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ob);gl.bufferData(gl.ARRAY_BUFFER,otherUv(nv,src),gl.STATIC_DRAW);gl.enableVertexAttribArray(5);gl.vertexAttribPointer(5,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);mesh={vao,vbo,ob,n:nv,src};if(scene.sets)makeSetIndex();
  const wv=gl.createVertexArray(),wb=gl.createBuffer();
  gl.bindVertexArray(wv);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,52,0);
@@ -3615,14 +3904,25 @@ const uvPos=i=>scene.uvOrder.indexOf(i);
 function detectTile(){if(scene.uvs.length!==2)return null;const out=scene.uvs.map(u=>{let n=0;for(let i=0;i<u.d.length;i++)if(u.d[i]<-.01||u.d[i]>1.01)n++;return n/Math.max(1,u.d.length);}),nm=scene.uvs.map(u=>/til|ripet|repeat/i.test(u.name)?1:/patch|paint|dipint/i.test(u.name)?-1:0);
  let tile=-1;if(out[0]>.02&&out[1]<=.02)tile=0;else if(out[1]>.02&&out[0]<=.02)tile=1;else if(nm[0]!==nm[1]&&(nm[0]===1||nm[1]===-1)&&nm[1]!==1)tile=0;else if(nm[0]!==nm[1]&&(nm[1]===1||nm[0]===-1))tile=1;return tile<0?null:{tile,patch:1-tile};}
 const isTil=d=>{let n=0;for(let i=0;i<d.length;i++)if(d[i]<-.01||d[i]>1.01)n++;return n/Math.max(1,d.length)>.02;};
-function tilMode(){const u=scene.uvs&&scene.uvs[scene.uvPaint];return !!(u&&u.til&&G===1&&!uvMode);}
+function tilMode(){if(scene.sets)return false;const u=scene.uvs&&scene.uvs[scene.uvPaint];return !!(u&&u.til&&G===1&&!uvMode);}
 function compWrap(){const w=tilMode()?gl.REPEAT:gl.CLAMP_TO_EDGE;comp.forEach(t=>{if(t){gl.bindTexture(T2,t);gl.texParameteri(T2,gl.TEXTURE_WRAP_S,w);gl.texParameteri(T2,gl.TEXTURE_WRAP_T,w);}});}
 function snapWrap(){const o=scene.other;if(!o||!o.snap||!o.tex)return;const w=scene.uvs[o.set].til&&G===1?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.bindTexture(T2,o.tex);gl.texParameteri(T2,gl.TEXTURE_WRAP_S,w);gl.texParameteri(T2,gl.TEXTURE_WRAP_T,w);}
 function mkUvs(data,uv){const nv=data.length/10,p=new Float32Array(nv*2);for(let i=0;i<nv;i++){p[i*2]=data[i*10+6];p[i*2+1]=data[i*10+7];}const out=[{name:(uv&&uv.names[0])||'UV 1',d:p}];(uv?uv.x:[]).forEach((d,i)=>{if(d.length===nv*2)out.push({name:uv.names[i+1]||'UV '+(i+2),d});});out.forEach((u,i)=>{u.til=isTil(u.d);u.col=[5,2,4,6,1,3][i%6];});return out;}
 function otherTex(){const o=scene.other;if(!o||!o.img)return;if(o.tex)gl.deleteTexture(o.tex);o.tex=gl.createTexture();gl.bindTexture(T2,o.tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(T2,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,o.img);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
  gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(T2,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(T2,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(T2);}
 function setOther(o){if(scene.other&&scene.other.tex)gl.deleteTexture(scene.other.tex);scene.other=o;if(o)otherTex();if(mesh){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.ob);gl.bufferData(gl.ARRAY_BUFFER,otherUv(mesh.n,mesh.src),gl.STATIC_DRAW);}compose();renderParts();}
-function setPaintUv(i){if(S||i===scene.uvPaint||!scene.uvs[i])return;const cur=scene.uvPaint,A=scene.uvs[cur],B=scene.uvs[i];
+function setPaintUv(i,one=false){if(S||i===scene.uvPaint||!scene.uvs[i])return;
+ if(scene.sets&&!one&&!(scene.other&&scene.other.set===i&&!scene.other.snap)){
+  const first=scene.cur,prior=scene.uvPaint;
+  for(const set of scene.sets)set.uv=prior;
+  try{
+   for(let j=0;j<scene.sets.length;j++){
+    selectSet(j,true);setPaintUv(i,true);
+   }
+  }finally{selectSet(first,true);showSet();}
+  return;
+ }
+ const cur=scene.uvPaint,A=scene.uvs[cur],B=scene.uvs[i];
  if(scene.other&&scene.other.set===i&&!scene.other.snap){say('Questa UV ha un’immagine fissa: toglila per dipingerci.',7000);return;}
  if(uvMode)setUvMode(false);clearHistory();const tex=snapDoc();A.doc={layers,groups,active};
  if(!scene.other||scene.other.snap){if(scene.other)gl.deleteTexture(scene.other.tex);scene.other={set:cur,snap:true,tex,rep:1};snapWrap();}else gl.deleteTexture(tex);
@@ -3631,6 +3931,7 @@ function setPaintUv(i){if(S||i===scene.uvPaint||!scene.uvs[i])return;const cur=s
  target='content';picked.clear();setMesh(src);bakeUV();selClear();dropBakes();if(fresh)fillBase(layers[0]);depthDirty=dirty=true;compose();renderLayers();renderParts();
  say('Ora dipingi su «'+B.name+'»; «'+A.name+'» resta visibile '+(uvPos(cur)<uvPos(i)?'sotto':'sopra')+'.'+(fresh&&!layers[0].visible?' Il livello Fondo qui nasce nascosto, per lasciar vedere quello che c’è sotto.':''),8000);autosaveSoon();}
 function setScene(objects,materials,grid,norm,tiles=null){
+ if(!keepPaint)releaseOtherSets();
  clearTimeout(autoT);savedAt='';fileAt='';fileDirty=false;projHandle=null;fileRev++;
  resetIsolation();lapse.reset();setEmpty(false);if(scene.other&&scene.other.tex)gl.deleteTexture(scene.other.tex);scene={tiles,uvs:[],uvPaint:0,uvCur:0,other:null,uvOrder:[],duo:null,objects:(objects||['Oggetto']).slice(0,256).map(o=>typeof o==='string'?mkPart(o):o),materials:(materials||['Materiale']).slice(0,256).map(o=>typeof o==='string'?mkPart(o):o),cur:0,norm:norm||{ce:[0,0,0],sc:1,mn:[-1,-1,-1],mx:[1,1,1]}};G=grid||gridFor(scene.materials.length);syncState();renderParts();}
 var geoStamp=0;
@@ -3654,7 +3955,7 @@ function bakeCoverage(){
 }
 function bakeUV(keepRelief=false){if(!keepRelief)resetParticleRelief();geoStamp=(geoStamp|0)+1;compWrap();if(!posT[1]){posT[1]=mkTex(R,R,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);nrmT[1]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);geoT[1]=mkTex(R,R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST);bfbo[1]=mkFbo([posT[1],nrmT[1],geoT[1]]);}
  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,R,R);gl.bindFramebuffer(F,bfbo[0]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
- gl.useProgram(P.uv.p);gl.uniform2f(P.uv.u.uOff,0,0);gl.bindVertexArray(mesh.vao);gl.drawArrays(gl.TRIANGLES,0,mesh.n);bIdx=0;
+ gl.useProgram(P.uv.p);gl.uniform2f(P.uv.u.uOff,0,0);gl.bindVertexArray(mesh.vao);paintFaces();bIdx=0;
  gl.useProgram(P.dil.p);if(!tilMode())for(let i=0;i<8;i++){gl.bindFramebuffer(F,bfbo[1-bIdx]);bind(0,posT[bIdx],P.dil.u.uP);bind(1,nrmT[bIdx],P.dil.u.uN);bind(2,geoT[bIdx],P.dil.u.uG);full();bIdx=1-bIdx;}
  const o=1-bIdx;gl.bindFramebuffer(F,null);gl.deleteFramebuffer(bfbo[o]);[posT,nrmT,geoT].forEach(a=>{gl.deleteTexture(a[o]);a[o]=null;});bfbo[o]=null;bakeCoverage();prepareTileBounds();}
 function fillBase(l){transparency.mark(l);if(mesh?.src.swordBase)return mesh.src.swordBase(l);gl.viewport(0,0,R,R);gl.bindFramebuffer(F,l.fbo);gl.useProgram(P.base.p);bind(0,posT[bIdx],P.base.u.uP);bind(1,nrmT[bIdx],P.base.u.uN);
@@ -3919,7 +4220,9 @@ function maskOp(l,next){const prev=l.mask;l.mask=next;return{refs:[l],srefs:[pre
 function structOp(fn){const sn=()=>({list:layers.slice(),a:active,g:layers.map(l=>l.gid)}),put=q=>{layers=q.list.slice();layers.forEach((l,i)=>{l.gid=q.g[i];});active=q.a;},b=sn();fn();nrmPart();const a=sn();
  return{refs:[...new Set(b.list.concat(a.list))],srefs:[],undo(){put(b);},redo(){put(a);},free(){}};}
 function groupOp(ops){return{bytes:ops.reduce((a,o)=>a+opBytes(o),0),refs:ops.flatMap(o=>o.refs),srefs:ops.flatMap(o=>o.srefs),undo(){for(let i=ops.length-1;i>=0;i--)ops[i].undo();},redo(){ops.forEach(o=>o.redo());},free(){ops.forEach(o=>o.free());}};}
-function gc(){const keep=new Set(layers),km=new Set();(scene.uvs||[]).forEach(u=>{if(u.doc)u.doc.layers.forEach(l=>{keep.add(l);if(l.mask)km.add(l.mask);if(l.proc)km.add(l.proc);});});for(const o of undoS.concat(redoS)){o.refs.forEach(l=>keep.add(l));o.srefs.forEach(m=>km.add(m));}
+function gc(){const keep=new Set(layers),km=new Set();(scene.uvs||[]).forEach(u=>{if(u.doc)u.doc.layers.forEach(l=>{keep.add(l);if(l.mask)km.add(l.mask);if(l.proc)km.add(l.proc);});});const all=undoS.concat(redoS);
+ if(scene.sets)scene.sets.forEach((p,i)=>{if(i!==scene.cur)all.push(...p.undo,...p.redo);});
+ for(const o of all){o.refs.forEach(l=>keep.add(l));o.srefs.forEach(m=>km.add(m));}
  for(const l of[...reg])if(!keep.has(l)){freeLayer(l);reg.delete(l);}else{if(l.mask)km.add(l.mask);if(l.proc)km.add(l.proc);}for(const m of[...regM])if(!km.has(m)){freeSurf(m);regM.delete(m);}}
 function pushOp(op){studio.record(op);lapse.queue(op);autosaveSoon();undoS.push(op);histTrim();redoS.forEach(o=>o.free());redoS=[];gc();syncButtons();}
 function clearHistory(){undoS.concat(redoS).forEach(o=>o.free());undoS=[];redoS=[];syncButtons();}
@@ -3996,16 +4299,19 @@ function parseOBJ(text,fileName){const Pv=[],Tv=[],Nv=[],tris=[],tid=[],objs=[],
  if(noUV)throw new Error('Il modello non ha coordinate UV: per dipingerlo servono le UV.');out.edges=new Uint8Array(egs);return{data:out,objects:objs,materials:mats,norm:{ce,sc,mn,mx}};}
 var keepPaint=false;
 function loadMesh(data,view,shade,objects,materials,norm,uv,layout=null){projHandle=null;fileAt='';leaveUv();
- const tiles=keepPaint?scene.tiles:layout?.tiles;
+ const previous=keepPaint&&scene.sets,cur=scene.cur,tiles=keepPaint?scene.tiles:layout?.tiles;
  setScene(objects||[modelName],materials,keepPaint?G:0,norm,tiles);scene.edges=data.edges&&data.edges.length===data.length/30?data.edges:null;scene.uvs=mkUvs(data,uv);scene.uvOrder=scene.uvs.map((u,i)=>i);
  {const dt=detectTile();if(dt){scene.duo=dt;scene.uvOrder=[dt.tile,dt.patch];scene.uvPaint=dt.patch;scene.uvCur=dt.tile;scene.uvs[dt.patch].col=4;scene.uvs[dt.tile].col=1;const u=scene.uvs[dt.patch].d;for(let k=0;k<u.length/2;k++){data[k*10+6]=u[k*2];data[k*10+7]=u[k*2+1];}}}
- const nr=keepPaint?R:layout?.side||fitR();if(nr!==R)allocTex(nr);setResolutionField();uploadNormals();setMesh(data);bakeUV();baseShade=shade;selClear();if(!keepPaint)resetLayers();
+ const nr=keepPaint?R:layout?.side||fitR();if(nr!==R)allocTex(nr);
+ if(previous){scene.sets=previous;scene.cur=cur;G=1;}
+ if(layout?.sizes)startSets(layout.sizes);
+ setResolutionField();uploadNormals();setMesh(data);bakeUV();baseShade=shade;selClear();if(!keepPaint)resetLayers();if(layout?.sizes)prepareSets(true);else syncSetTools();
  Object.assign(cam,{tx:0,ty:0,tz:0,dist:3.6},view);depthDirty=true;dirty=true;docInfo();}
 function leaveUv(){$('#gradThrough').disabled=false;if(!uvMode)return;uvMode=false;$('#optWire').checked=wire3d;if(cam3d){Object.assign(cam,cam3d);cam3d=null;}$('#optUv').checked=false;}
 function setUvMode(on){on=!!on;if(S||on===uvMode||!mesh||noModel)return;$('#gradThrough').disabled=on;if(on){cam3d={...cam};uvMode=true;Object.assign(cam,{yaw:0,pitch:0,tx:0,ty:0,tz:0,dist:1.12/Math.tan(FOV/2),ortho:true});}else leaveUv();
  $('#optUv').checked=uvMode;$('#optWire').checked=wireOn();$('#optProj').value=cam.ortho?'1':'0';setMesh(mesh.src);bakeUV(true);particleLabels();syncState();renderParts();viewName();depthDirty=dirty=true;}
-function uploadNormals(){resetParticleRelief();queueMicrotask(particleLabels);dropBakes();dirty=true;if(nmapT){gl.deleteTexture(nmapT);nmapT=null;}if(!scene.materials.some(m=>m.nimg))return;nmapT=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
- scene.materials.forEach((m,i)=>{if(!m.nimg)return;const c=document.createElement('canvas'),t=tileOf(i),r=t.r;c.width=c.height=r;c.getContext('2d').drawImage(m.nimg,0,0,r,r);gl.bindTexture(T2,nmapT);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texSubImage2D(T2,0,t.x,t.y,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);});}
+function uploadNormals(){resetParticleRelief();queueMicrotask(particleLabels);dropBakes();dirty=true;if(nmapT){gl.deleteTexture(nmapT);nmapT=null;}if(!scene.materials.some((m,i)=>m.nimg&&(!scene.sets||i===scene.cur)))return;nmapT=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
+ scene.materials.forEach((m,i)=>{if(!m.nimg||(scene.sets&&i!==scene.cur))return;const c=document.createElement('canvas'),t=tileOf(i),r=t.r;c.width=c.height=r;c.getContext('2d').drawImage(m.nimg,0,0,r,r);gl.bindTexture(T2,nmapT);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texSubImage2D(T2,0,t.x,t.y,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);});}
 let renderMix;
 const MAP_KEYS=['ao','curv','cavity','edge','mix'];
 const mapOptions={fine:.48,samples:320,reach:.55,strength:1.28,soft:1,normals:true,panNormal:false,normalStrength:1};
@@ -4038,7 +4344,7 @@ function uvDirection(){
  gl.bindBuffer(gl.ARRAY_BUFFER,src);gl.bufferData(gl.ARRAY_BUFFER,mesh.src,gl.STREAM_DRAW);
  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);
  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vbo);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,52,24);
- gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+ paintFaces();
  gl.bindVertexArray(null);gl.deleteVertexArray(vao);gl.deleteBuffer(src);gl.bindFramebuffer(F,null);
  bakeMap.uvDir={tex,fbo};
 }
@@ -4082,7 +4388,7 @@ function* mapJob(kind,asMask,K,into,mapOnly,progress=false){if(S||!mesh||!GEN[ki
  }
  const br=Math.min(R,mapOptions.samples>=512?4096:mapOptions.samples<200?1024:2048),mkA=()=>{const tex=mkTex(br,br,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.LINEAR),fbo=mkFbo([tex]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return{tex,fbo};};let A=mkA(),B2=null,dn=null;
  if(kind!=='grad'){B2=mkA();
-  if(detail){const tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);dn={tex,fbo:mkFbo([tex])};gl.viewport(0,0,R,R);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);const q=P.gdn;gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.useProgram(q.p);bind(0,detail,q.u.uNm);gl.uniform1f(q.u.uDetail,mapOptions.normalStrength);gl.bindVertexArray(mesh.vao);gl.drawArrays(gl.TRIANGLES,0,mesh.n);}
+  if(detail){const tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);dn={tex,fbo:mkFbo([tex])};gl.viewport(0,0,R,R);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);const q=P.gdn;gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.useProgram(q.p);bind(0,detail,q.u.uNm);gl.uniform1f(q.u.uDetail,mapOptions.normalStrength);gl.bindVertexArray(mesh.vao);paintFaces();}
   const V=mapOptions.samples>=512?3072:mapOptions.samples<200?1024:2048,vt=mkTex(V,V,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST),rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,V,V);
   const vf=mkFbo([vt]);gl.framebufferRenderbuffer(F,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);const sv=[VP,eye,fwd];K=K||mapOptions.samples;let stopped=false;
   for(let i=0;i<K;i++){const y=1-2*(i+.5)/K,rr=Math.sqrt(1-y*y),ph=i*2.399963,z=[rr*Math.cos(ph),y,rr*Math.sin(ph)],u=Math.abs(y)>.99?[1,0,0]:[0,1,0];
@@ -4164,7 +4470,12 @@ function addModel(m,building=false){if(S)return;
  const oldCount=scene.materials.length,oldTiles=scene.tiles;
  const count=new Set([...scene.materials.map(v=>v.name),...m.materials]).size;
  let plan;
- if(!keepPaint&&!building&&count>oldCount&&(oldTiles||uniformSize(count,R/G)<R/G)){
+ if(count>256)throw Error(capacityMessage());
+ if(!building&&!keepPaint&&count>1&&oldCount===1&&!scene.sets){scene.sets=[newTextureSet(R)];G=1;}
+ if(!keepPaint&&!building&&count>oldCount&&!scene.sets&&oldCount>1&&uniformSize(count,R/G)<R/G){
+  if(!resizeTextureSets(materialSizes()))throw Error(capacityMessage());
+ }
+ if(!keepPaint&&!building&&!scene.sets&&count>oldCount&&(oldTiles||uniformSize(count,R/G)<R/G)){
   const keep=materialSizes();
   for(let r=uniformSize(count,2048);r>=256&&!plan;r/=2)plan=planAtlas(keep.concat(Array(count-oldCount).fill(r)));
   if(!plan)throw Error(capacityMessage());
@@ -4174,13 +4485,14 @@ function addModel(m,building=false){if(S)return;
  const oOff=scene.objects.length,map=m.materials.map(nm=>{let i=scene.materials.findIndex(x=>x.name===nm);if(i<0&&scene.materials.length<256){scene.materials.push(mkPart(nm));i=scene.materials.length-1;}return Math.max(i,0);});
  m.objects.forEach(nm=>{if(scene.objects.length<256)scene.objects.push(mkPart(nm));});for(let i=0;i<b.length;i+=10){b[i+8]=Math.min(255,b[i+8]+oOff);b[i+9]=map[b[i+9]];}
  {const nu=mkUvs(b,m.uv),pu=nu[scene.uvPaint]||nu[0];for(let i=0;i<b.length/10;i++){b[i*10+6]=pu.d[i*2];b[i*10+7]=pu.d[i*2+1];}scene.uvs.forEach((u,si)=>{const x=(nu[si]||nu[0]).d,d=new Float32Array(u.d.length+x.length);d.set(u.d);d.set(x,u.d.length);u.d=d;});}
- const all=new Float32Array(a.length+b.length);all.set(a);all.set(b,a.length);{const ea=scene.edges&&scene.edges.length===a.length/30?scene.edges:null,eb=b.edges&&b.edges.length===b.length/30?b.edges:null;if(ea||eb){const e=new Uint8Array(all.length/30).fill(7);if(ea)e.set(ea);if(eb)e.set(eb,a.length/30);scene.edges=e;}else scene.edges=null;}scene.norm={ce,sc,mn,mx};const oldG=G;if(!keepPaint)G=gridFor(scene.materials.length);
+ const all=new Float32Array(a.length+b.length);all.set(a);all.set(b,a.length);{const ea=scene.edges&&scene.edges.length===a.length/30?scene.edges:null,eb=b.edges&&b.edges.length===b.length/30?b.edges:null;if(ea||eb){const e=new Uint8Array(all.length/30).fill(7);if(ea)e.set(ea);if(eb)e.set(eb,a.length/30);scene.edges=e;}else scene.edges=null;}scene.norm={ce,sc,mn,mx};const oldG=G;if(!keepPaint&&!scene.sets)G=gridFor(scene.materials.length);
+ if(scene.sets)while(scene.sets.length<scene.materials.length)scene.sets.push(newTextureSet(R));
  if(plan)scene.tiles=plan.tiles;
- const nR=keepPaint?R:plan?.side||(scene.tiles?R:fitR());
+ const nR=keepPaint||scene.sets?R:plan?.side||(scene.tiles?R:fitR());
  if(!keepPaint&&(plan||G!==oldG||nR!==R))relayout(oldG,nR,oldTiles,oldCount);else clearHistory();
  setResolutionField();setMesh(all);bakeUV();selClear();syncState();renderParts();
  const f0=layers[0];if(f0&&f0.kind===0&&f0.tex&&(f0.name==='Fondo'||f0.name==='Background')&&!effLock(f0)){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE);fillBase(f0);gl.disable(gl.BLEND);}
- uploadNormals();refreshSnap();depthDirty=true;compose();renderLayers();docInfo();autosaveSoon();}
+ uploadNormals();refreshSnap();depthDirty=true;compose();renderLayers();if(scene.sets&&!keepPaint)prepareSets(true);docInfo();autosaveSoon();}
 let modelName=T('Roccia');function docInfo(){if(noModel){$('#docInfo').textContent=T('Nessun modello');return;}const n=scene.materials.length;$('#docInfo').textContent=modelName+(n>1?', '+n+' materiali da '+sizeRange()+' px':', texture '+R+' px')+(savedAt?', copia automatica alle '+savedAt:'')+(projHandle?', file '+projHandle.name+(fileAt?' salvato alle '+fileAt:''):'');}
 // Spada di Bruma. Sezioni poligonali chiuse, con normali smussate e UV senza sovrapposizioni.
 function makeSword(){
@@ -4701,7 +5013,7 @@ function projPass(o,q){q=q||P.proj;const trial=o.trial,primitive=trial?.primitiv
   bind(13,trial.base||whiteT,q.u.uBaseTrial);gl.uniform1i(q.u.uFirstTrial,trial.base?0:1);gl.uniform1f(q.u.uRatio,(primitive?.size||R)/trial.size);
   full();return;
  }
- if(q===P.projm){if(TR){if(!TR.n){dirty=true;return;}const b=trBound();gl.activeTexture(gl.TEXTURE9);const tm=trMask();gl.bindTexture(T2,tm);gl.uniform1i(q.u.uTM,9);gl.uniform1i(q.u.uTK,R/TGN);gl.enable(gl.SCISSOR_TEST);gl.scissor(b[0],b[1],b[2],b[3]);}else{bind(9,whiteT,q.u.uTM);gl.uniform1i(q.u.uTK,0);}gl.bindVertexArray(mesh.vao);const n=tilMode()?Math.min(144,tileN[0]*tileN[1]):1;for(let k=0;k<n;k++){gl.uniform2f(q.u.uOff,k%tileN[0],(k/tileN[0])|0);gl.drawArrays(gl.TRIANGLES,0,mesh.n);}if(TR)gl.disable(gl.SCISSOR_TEST);}else fullT(q);dirty=true;}
+ if(q===P.projm){if(TR){if(!TR.n){dirty=true;return;}const b=trBound();gl.activeTexture(gl.TEXTURE9);const tm=trMask();gl.bindTexture(T2,tm);gl.uniform1i(q.u.uTM,9);gl.uniform1i(q.u.uTK,R/TGN);gl.enable(gl.SCISSOR_TEST);gl.scissor(b[0],b[1],b[2],b[3]);}else{bind(9,whiteT,q.u.uTM);gl.uniform1i(q.u.uTK,0);}gl.bindVertexArray(mesh.vao);const n=tilMode()?Math.min(144,tileN[0]*tileN[1]):1;for(let k=0;k<n;k++){gl.uniform2f(q.u.uOff,k%tileN[0],(k/tileN[0])|0);paintFaces();}if(TR)gl.disable(gl.SCISSOR_TEST);}else fullT(q);dirty=true;}
 function clearUV(){gl.bindFramebuffer(F,ufbo);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);uvClean=true;}
 function commitStroke(prepare=null){
  const k=isolatedMap();
@@ -4818,7 +5130,7 @@ function endStroke(){if(!S)return;finishSamples();
  flush();{const tr=tdTake();TR=tr;try{project();}finally{TR=null;}tdDone(tr);}commitStroke();}
 
 /* ---------- disegno ---------- */
-function drawMesh(q,vao=mesh.vao,state=stateT,count=mesh.n){gl.useProgram(q.p);if(q.u.uState)bind(7,state,q.u.uState);gl.uniformMatrix4fv(q.u.uVP,false,VP);if(q.u.uEye){gl.uniform3fv(q.u.uEye,eye);gl.uniform3fv(q.u.uFwd,fwd);}gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,0,count);}
+function drawMesh(q,vao=mesh.vao,state=stateT,count=mesh.n){gl.useProgram(q.p);if(q.u.uState)bind(7,state,q.u.uState);gl.uniformMatrix4fv(q.u.uVP,false,VP);if(q.u.uEye){gl.uniform3fv(q.u.uEye,eye);gl.uniform3fv(q.u.uFwd,fwd);}gl.bindVertexArray(vao);if(scene.sets&&q===P.scene)drawSetFaces(q);else gl.drawArrays(gl.TRIANGLES,0,count);}
 var viewDepthRevision=0;
 function renderDepth(){viewDepthRevision++;updateVP();gl.bindFramebuffer(F,dfbo);gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawMesh(P.mask);gl.disable(gl.DEPTH_TEST);depthDirty=false;}
 function drawScene(toTex){const blm=!toTex&&bloomWanted();if(blm)bloomBegin();drawScene0(toTex,blm);if(blm&&BLM)bloomEnd();}
@@ -4974,6 +5286,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  const colourUnit=13;
  environmentUniforms(q.u,envOn);bind(colourUnit,axV==='height'?NB.G.tex:comp[cIdx],q.u.uLayer);
  const vm0=toTex?2:cmOn?(flatUV?2:1):nbOn?(normalStyle==='map'||flatUV?3:1):displayMode===1&&flatUV?2:displayMode,vm=vm0===4||vm0===10?1:vm0,bm=mini?.sampleMap|| (vm>4?bakeMap[MAP_KEYS[vm-5]]:null),nmT=nbOn?(cmOn&&CM.tx&&!CM.tx.n?null:NB.tex):nmapT;bind(2,nmT||whiteT,q.u.uNm);bind(3,bm?bm.tex:whiteT,q.u.uMap);gl.uniform1i(q.u.uView,vm>4&&!bm?2:vm);gl.uniform1i(q.u.uHasNm,nmT?1:0);
+ if(scene.sets){q.setNormal=nmT;q.setMap=bm?.tex;q.setColour=axV==='height'?NB.G.tex:comp[cIdx];}
  {const cm=(cmOn||axV&&axV!=='height')&&CM.a?CM:null;gl.uniform1i(q.u.uCm,cm?(axV==='visible'?cmShowN():axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV&&axV!=='visible'?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
  {const o=scene.other,on=!!(o&&o.tex);bind(4,on?o.tex:whiteT,q.u.uOther);gl.uniform1i(q.u.uOtherOn,on?(uvPos(o.set)>uvPos(scene.uvPaint)?2:1):0);gl.uniform1i(q.u.uOtherPm,on&&o.snap?1:0);gl.uniform1f(q.u.uRep,on?o.rep:1);gl.uniform3fv(q.u.uBase,BASE_COL);}
@@ -4987,7 +5300,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  const filtered=protect&&!toTex&&surfaceFiltering;
  if(filtered)gl.bindSampler(colourUnit,surfaceFiltering);
  try{
-  if(!flatUV&&!axV&&(vm===1||vm===2)&&transparency.needed()){
+  if(!flatUV&&!axV&&(vm===1||vm===2)&&(transparency.needed()||scene.sets?.some((p,i)=>i!==scene.cur&&p.transparent))){
    transparency.draw(q,mini,toTex,target);return;
   }
   // Campionamento e contagocce leggono il colore puro. Solo la vista lo fonde con lo sfondo.
@@ -5210,6 +5523,7 @@ canvas.addEventListener('pointerdown',e=>{if(S?.kind==='polygon'||(PT.down&&PT.p
  cam.ry=cam.yaw;cam.rp=cam.pitch;
  if(padMode&&e.button===0){mode=padMode;if(mode==='orbit')pickOrbit(m);panD=0;if(mode==='pick'){pickP=0;pick(m);}}else if(e.pointerType==='touch')startFreeMotion(motion.touch,e,m);else if(e.button===2||(e.buttons&2)){rdrag={id:e.pointerId,b:2,bit:2};mode=null;rset(e,m);}else if([0,1,3,4].includes(e.button)&&navPick(e,e.button)){rdrag={id:e.pointerId,b:e.button,bit:[1,4,2,8,16][e.button]};mode=null;rset(e,m);}else if(e.button===1)mode=null;
  else if(e.button===0){
+  if(!qk(e,'pick')&&!vHeld)pointSet(m);
   if((tool==='lasso'||(tool==='gradient'&&(uvMode||!$('#gradThrough').checked)))&&!hit(m))startFreeMotion(motion.empty,e,m);
   else if(tool==='lasso'){mode='lasso';lasso={id:e.pointerId,pts:[[m.x,m.y]],mode:selModeOf(e)};}
   else if(tool==='bucket'){if(qk(e,'pick')){mode='pick';pick(m);}else if(chooseBucketObject){mode=null;fillObjects(m);}else if(hit(m)){mode=null;if($('#bkArea').value==='poly')polygonStart(e,m);else bucketAt(m);}else startFreeMotion(motion.empty,e,m);}
@@ -6078,6 +6392,8 @@ function partButton(list,item,lock){
     if(!material){
      resetIsolation();
      if(!state&&list.includes(prev?.iso)){isolated=prev.iso;isoLabel();}
+    }else if(scene.sets){
+     selectSet(state?list.indexOf(item):clamp(prev.cur||0,0,list.length-1));
     }else if(uvMode){
      scene.cur=state?list.indexOf(item):clamp(prev.cur||0,0,list.length-1);
      setMesh(mesh.src);bakeUV();viewName();
@@ -6090,7 +6406,7 @@ function partButton(list,item,lock){
  if(mem.get(list)?.item===item)b.classList.add('soloTarget');
  return b;
 }
-function renderLayers(){if(tool==='heal')healUI();const root=$('#layerList');root.textContent='';{const mu=scene.uvs&&scene.uvs.length>1,u=mu&&scene.uvs[scene.uvPaint];root.classList.toggle('uvtag',!!mu);if(u){root.style.setProperty('--uvc',GCOL[u.col||0]);const cap=document.createElement('div');cap.className='uvcap';cap.textContent='UV: '+u.name;root.appendChild(cap);}}let prev=0,n0=!relView();if(layers[active]&&axHid(layers[active])){let k=layers.length-1;while(k>=0&&axHid(layers[k]))k--;if(k<0){k=layers.length-1;while(k>0&&layers[k].nrm)k--;}active=k;target='content';}picked=new Set(layers.filter(l=>picked.has(l)&&!axHid(l)));picked.add(layers[active]);
+function renderLayers(){if(tool==='heal')healUI();const root=$('#layerList');root.textContent='';{const mu=scene.uvs&&scene.uvs.length>1,u=mu&&scene.uvs[scene.uvPaint];root.classList.toggle('uvtag',!!mu);if(u){root.style.setProperty('--uvc',GCOL[u.col||0]);const cap=document.createElement('div');cap.className='uvcap';cap.textContent='UV: '+u.name;root.appendChild(cap);}}if(scene.sets){const title=elx('div','uvcap setLabel',scene.materials[scene.cur].name+' · '+R+' px');title.title=title.textContent;root.appendChild(title);}let prev=0,n0=!relView();if(layers[active]&&axHid(layers[active])){let k=layers.length-1;while(k>=0&&axHid(layers[k]))k--;if(k<0){k=layers.length-1;while(k>0&&layers[k].nrm)k--;}active=k;target='content';}picked=new Set(layers.filter(l=>picked.has(l)&&!axHid(l)));picked.add(layers[active]);
  for(let i=layers.length-1;i>=0;i--){const l=layers[i],g=grp(l);if(!g)l.gid=0;if(axHid(l)){prev=0;continue;}if(!l.nrm&&!n0){n0=true;if(NB&&NB.row0)root.appendChild(NB.row0());}
   if(g&&g.id!==prev){const h=document.createElement('div');h.className='layer grp';h.style.setProperty('--gc',GCOL[g.color]);
    const car=tbtn('eyeb car'+(g.collapsed?' shut':''),'i-caret',!g.collapsed,g.collapsed?'Apri il gruppo':'Chiudi il gruppo',()=>{g.collapsed=!g.collapsed;renderLayers();});
@@ -6119,7 +6435,7 @@ function renderUvs(root){$('#uvBar').hidden=false;if(scene.uvOrder.length!==scen
   row.append(tbtn('eyeb','i-brush',paint,paint?'Stai dipingendo su questa UV':'Dipingi su questa UV',()=>setPaintUv(i)),(()=>{const c=document.createElement('button');c.type='button';c.className='gchip';c.style.setProperty('--gc',GCOL[u.col||0]);c.title='Colore di questa UV: clic per cambiarlo';c.setAttribute('aria-label',c.title);c.addEventListener('click',()=>{u.col=((u.col||0)+1)%GCOL.length;renderParts();renderLayers();autosaveSoon();});return c;})(),nm,...(fx&&!scene.other.snap?[Object.assign(document.createElement('span'),{className:'nbadge',textContent:'immagine',title:'Immagine fissa'})]:[]),...(u.doc?[Object.assign(document.createElement('span'),{className:'nbadge',textContent:'dipinta',title:'Ha i suoi livelli: clicca la matita per tornarci'})]:[]),sp,ab('▲','Porta sopra',()=>mv(i,1),uvPos(i)===scene.uvOrder.length-1),ab('▼','Porta sotto',()=>mv(i,-1),uvPos(i)===0));root.appendChild(row);});
  const o=scene.other;$('#uvRep').value=o?o.rep:1;$('#uvRep').disabled=!o||!!o.snap;$('#uvImgDel').disabled=!o||!!o.snap;}
 function renderParts(){const root=$('#partList');if(!root)return;root.textContent='';$('#tabUv').setAttribute('aria-selected',partTab==='uvs'?'true':'false');$('#uvBar').hidden=true;if(partTab==='uvs'){$('#tabMat').setAttribute('aria-selected','false');$('#tabObj').setAttribute('aria-selected','false');renderUvs(root);return;}const list=scene[partTab];$('#tabMat').setAttribute('aria-selected',partTab==='materials'?'true':'false');$('#tabObj').setAttribute('aria-selected',partTab==='objects'?'true':'false');
- list.forEach((it,pi)=>{const row=document.createElement('div');row.className='layer part'+(partTab==='materials'&&scene.materials.length>1&&pi===scene.cur?' cur':'');if(partTab==='materials')row.addEventListener('click',e=>{if(e.target.closest('button'))return;scene.cur=pi;renderParts();if(uvMode){setMesh(mesh.src);bakeUV();syncState();viewName();depthDirty=dirty=true;}});const nm=document.createElement('span');nm.className='pname';nm.textContent=it.name;const sp=document.createElement('span');sp.className='gap';
+ list.forEach((it,pi)=>{const row=document.createElement('div');row.className='layer part'+(partTab==='materials'&&scene.materials.length>1&&pi===scene.cur?' cur':'');if(partTab==='materials')row.addEventListener('click',e=>{if(e.target.closest('button'))return;if(scene.sets){if(!fileBusy)selectSet(pi);return;}scene.cur=pi;renderParts();if(uvMode){setMesh(mesh.src);bakeUV();syncState();viewName();depthDirty=dirty=true;}});const nm=document.createElement('span');nm.className='pname';nm.textContent=it.name+(partTab==='materials'&&scene.sets?' · '+scene.sets[pi].r+' px':'');nm.title=nm.textContent;const sp=document.createElement('span');sp.className='gap';
   row.append(partButton(list,it,false),nm,...(partTab==='materials'&&it.nimg?[Object.assign(document.createElement('span'),{className:'nbadge',textContent:'N',title:'Normal map caricata: la usano occlusione e curvatura'})]:[]),sp,
    partButton(list,it,true));root.appendChild(row);});}
 $('#tabUv').addEventListener('click',()=>{partTab='uvs';renderParts();});$('#uvImgBtn').addEventListener('click',()=>{if(scene.uvCur===scene.uvPaint){say(scene.uvs.length<2?'Questo modello ha una sola UV: l’immagine fissa va su una UV diversa da quella che dipingi.':'Su questa UV stai dipingendo: seleziona un’altra riga per l’immagine fissa.',7000);return;}if(scene.uvs[scene.uvCur].doc){say('Questa UV ha già dei livelli dipinti: l’immagine fissa va su una UV non dipinta.',7000);return;}$('#fileUvImg').click();});
@@ -6255,9 +6571,9 @@ $('#model').addEventListener('change',e=>setModel(e.target.value));
 $('#res').addEventListener('change',e=>{
  const requested=+e.target.value;
  if(!requested||!scene.materials.length||noModel)return;
- const plan=planAtlas(scene.materials.map(()=>requested));
+ const plan=currentPlan(scene.materials.map(()=>requested));
  if(!plan||S||fileBusy){setResolutionField();if(!plan)say(capacityMessage(),5000);return;}
- if(scene.tiles||plan.side!==R)changeAtlas(plan);
+ if(scene.tiles||plan.sizes||plan.side!==R)changeAtlas(plan);
 });
 $('#btnObj').addEventListener('click',()=>$('#fileObj').click());$('#btnTex').addEventListener('click',()=>$('#fileTex').click());
 /* ---------- FBX binario ---------- */
@@ -6316,8 +6632,9 @@ async function parseFBX(buf,fileName){const root=fbxNodes(buf),kid=(n,nm)=>n&&n.
  const out=new Float32Array(verts),mn=[1e30,1e30,1e30],mx=[-1e30,-1e30,-1e30];for(let i=0;i<verts.length;i+=10)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],verts[i+k]);mx[k]=Math.max(mx[k],verts[i+k]);}
  const ce=mn.map((v,i)=>(v+mx[i])/2);let rad=0;for(let i=0;i<verts.length;i+=10)rad=Math.max(rad,Math.hypot(verts[i]-ce[0],verts[i+1]-ce[1],verts[i+2]-ce[2]));const sc=1/(rad||1);
  for(let i=0;i<out.length;i+=10)for(let k=0;k<3;k++)out[i+k]=(verts[i+k]-ce[k])*sc;if(egs.length===out.length/30)out.edges=new Uint8Array(egs);return{data:out,objects:objs,materials:mats,norm:{ce,sc,mn,mx},raw:verts,uv:{names:uvNames,x:xs.map(a=>new Float32Array(a))}};}
-async function openModels(files,add,parsed,layout=null){const doc=scene,rev=fileRev;if(noModel)add=false;let n=0;for(const f of files){try{const m=parsed?parsed[n]:await readModel(f);
-   if(!add&&!n){if(S||fileBusy||scene!==doc||rev!==fileRev){say(LANG==='en'?'Project changed. Open the model again.':'Progetto modificato. Riapri il modello.');return;}lookSet(null);modelName=f.name||'Modello';loadMesh(m.data,{yaw:.6,pitch:.25},1,m.objects,m.materials,m.norm,m.uv,files.length===1?layout:null);if(scene.duo){layers[0].visible=false;partTab='uvs';compose();renderLayers();renderParts();}}else addModel(m,!add);n++;}catch(err){say((f.name?f.name+': ':'')+(err.message||'non riesco a leggere questo file.'),7000);return;}}
+async function openModels(files,add,parsed,layout=null){const doc=scene,rev=fileRev,requested=+$('#res').value||2048;if(noModel)add=false;let n=0;for(const f of files){try{const m=parsed?parsed[n]:await readModel(f);
+   if(!add&&!n){if(S||fileBusy||scene!==doc||rev!==fileRev){say(LANG==='en'?'Project changed. Open the model again.':'Progetto modificato. Riapri il modello.');return;}lookSet(null);modelName=f.name||'Modello';loadMesh(m.data,{yaw:.6,pitch:.25},1,m.objects,m.materials,m.norm,m.uv,files.length===1?(layout||setPlan(m.materials.map(()=>+$('#res').value||2048))):null);if(scene.duo){layers[0].visible=false;partTab='uvs';compose();renderLayers();renderParts();}}else addModel(m,!add);n++;}catch(err){say((f.name?f.name+': ':'')+(err.message||'non riesco a leggere questo file.'),7000);return;}}
+ if(n>1&&!add&&!layout&&scene.materials.length>1)resizeTextureSets(scene.materials.map(()=>requested));
  if(n)say((add?'Aggiunto alla scena: ':'Modello caricato: ')+(mesh.src.length/30|0).toLocaleString(LOC())+(mesh.src.length===30?' triangolo':' triangoli')+' in tutto, '+scene.objects.length+(scene.objects.length===1?' oggetto, ':' oggetti, ')+scene.materials.length+(scene.materials.length===1?' materiale':' materiali')+(scene.materials.length>1?' da '+sizeRange()+' px':'')+(scene.duo&&!add?'. Ho riconosciuto due UV: dipingi su «'+scene.uvs[scene.duo.patch].name+'», mentre «'+scene.uvs[scene.duo.tile].name+'» è la base che si ripete: caricane la texture con Immagine fissa nella scheda UV':''),scene.duo&&!add?14000:6000);}
 $('#fileObj').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length&&await allowReplace(fs[0].name))openModels(fs,false);});
 $('#fileObjAdd').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)openModels(fs,true);});
@@ -6416,7 +6733,7 @@ async function textureTarget(f,factor=1){
  if(source>targetSize){
   const sizes=materialSizes(),it=LANG==='it',px=[256,512,...RES_OPT].find(v=>v>=source);
   sizes[index]=px;
-  const layout=planAtlas(sizes);
+  const layout=currentPlan(sizes);
   const choice=await dlg(it?'Texture più grande del materiale':'Texture exceeds material resolution',api=>{
    api.body.append(elx('p','',target.name+' · '+targetSize+' px → '+source+' px'));
    api.body.append(elx('p','hint',layout?(it?'Puoi aumentare solo questo materiale e mantenere il dettaglio originale.':'Increase just this material to keep the original detail.'):capacityMessage()));
@@ -6428,6 +6745,7 @@ async function textureTarget(f,factor=1){
    if(!await allowReplace(target.name+' · '+px+' px',true)||!changeAtlas(layout)){bmp.close();return null;}
   }
  }
+ if(!selectSet(index)){bmp.close();return null;}
  return {bmp,index};
 }
 async function importTex(f){try{const dest=await textureTarget(f);if(!dest)return;const {bmp,index}=dest;const c=document.createElement('canvas'),tl=tileOf(index);c.width=c.height=R;c.getContext('2d').drawImage(bmp,tl.x,R-tl.y-tl.r,tl.r,tl.r);bmp.close();
@@ -6532,11 +6850,21 @@ async function welcome(){if(S||document.querySelector('.dlgw'))return;const L=ca
 const RES_OPT=[1024,2048,4096];
 async function readModel(f){return /\.fbx$/i.test(f.name||'')?parseFBX(await f.arrayBuffer(),f.name):parseOBJ(await f.text(),f.name);}
 // One atlas layer per channel, including when many materials use separate images.
-async function initialMaps(rows,overlay=false){
+async function initialMaps(rows,overlay=false,single=false){
+ if(scene.sets&&!single){
+  const doc=scene,old=scene.cur;
+  try{
+   for(let i=0;i<rows.length;i++)if(Object.keys(rows[i]).length){
+    if(doc!==scene||!selectSet(i,true))throw Error('Project changed');
+    await initialMaps(rows.map((r,j)=>i===j?r:{}),overlay,true);
+   }
+  }finally{if(doc===scene){selectSet(old,true);showSet();}}
+  return;
+ }
  const doc=scene,size=R,paint=layers[active],made=new Map(),normals=[];
  for(const [index,files] of rows.entries())for(const [kind,item] of Object.entries(files)){
   const bmp=await createImageBitmap(item.file,RAWIMG);
-  if(doc!==scene||R!==size){bmp.close();throw Error('Project changed');}
+  if(doc!==scene||R!==size||(scene.sets&&index!==scene.cur)){bmp.close();throw Error('Project changed');}
   const t=tileOf(index),c=document.createElement('canvas'),normal=kind==='normal';
   c.width=normal?bmp.width:t.r;c.height=normal?bmp.height:t.r;
   const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,c.width,c.height);bmp.close();
@@ -6641,15 +6969,18 @@ async function newProject(){if(S)return;const st={files:null,sample:'sword',rows
    finally{reading=false;sync();}
   };
   const seg=elx('div','dseg'),rn=elx('p','hint');rn.id='atlasSummary';
+  const independent=independentControl(true);independent.onchange=resolution;
   function paint(){
-   const base=st.auto?automaticSizes(st.rows,st.res):st.rows.map(()=>st.res);
+   independent.hidden=st.rows.length<2;
+   const separate=independent.input.checked;
+   const base=st.auto?automaticSizes(st.rows,st.res,separate):st.rows.map(()=>st.res);
    const sizes=base.map((r,i)=>st.custom[i]||r);
    // A texture supplied at project creation retains its own size, including
    // in projects where one uniform resolution would overflow the atlas.
-   st.plan=planAtlas(sizes);
+   st.plan=separate?setPlan(sizes):planAtlas(sizes);
    const warning=!st.plan||st.rows.some((row,i)=>sourceSize(row)>sizes[i]);
    rn.classList.toggle('atlasWarning',warning);
-   rn.textContent=!st.plan?capacityMessage():sizeRange(sizes)+' px '+tr('per materiale','per material')+
+   rn.textContent=!st.plan?capacityMessage():(st.plan.sizes?setSummary(sizes):sizeRange(sizes)+' px '+tr('per materiale','per material'))+
     (warning?tr(' · Alcune texture verranno ridotte.',' · Some textures will be downsampled.'):'');
    list.querySelectorAll('.matSize').forEach((el,i)=>{
     el.options[0].textContent=(st.auto?'Auto':tr('Comune','Shared'))+' · '+base[i]+' px';
@@ -6661,15 +6992,15 @@ async function newProject(){if(S)return;const st={files:null,sample:'sword',rows
    const x=elx('button','',v?v+' px':'Auto');x.type='button';x.dataset.v=v;
    x.onclick=()=>{st.auto=!v;if(v)st.res=v;st.custom=[];resolution()};seg.appendChild(x);
   });
-  row('Risoluzione',seg,rn);
+  row('Risoluzione',seg,independent,rn);
   api.btn('Annulla',null);const create=api.btn('Crea il progetto',true,true);
   show([tr('Texture di partenza','Starting texture')]);resolution();},{w:610,id:'newProject'});
  if(!ok||!st.plan||!await allowReplace(T('Nuovo progetto…')))return;
- $('#res').value=String(st.plan.tiles?uniformSize(st.rows.length,st.res):st.plan.side/gridFor(st.rows.length));
+ $('#res').value=String(st.plan.sizes?st.plan.side:st.plan.tiles?uniformSize(st.rows.length,st.res):st.plan.side/gridFor(st.rows.length));
  const prev=scene;
  if(st.files)await openModels(st.files,false,st.models,st.plan);else{$('#model').value=st.sample;setModel(st.sample);}
  if(scene===prev||st.rows.length!==scene.materials.length)return;
- if(st.files?.length>1&&st.plan.tiles)changeAtlas(st.plan);
+ if(st.files?.length>1&&(st.plan.tiles||st.plan.sizes)&&!changeAtlas(st.plan))return;
  if(st.rows.some(r=>Object.keys(r).length)){try{await initialMaps(st.rows);}catch(e){say(e.message,6000);return;}}
  clearHistory();projHandle=null;fileAt='';docInfo();}
 async function saveDialog(){if(S)return;const base=(projHandle?projHandle.name:projName()).replace(/\.(zip|pan)$/i,'');let name=base;
@@ -7146,7 +7477,7 @@ function colourRegion(source,x,y,{tolerance,contiguous,cross,material,metric=0,c
  const n=tilMode()?tileN[0]*tileN[1]:1;
  for(let k=0;k<n;k++){
   gl.uniform2f(q.u.uOff,k%tileN[0],Math.floor(k/tileN[0]));
-  gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+  paintFaces();
  }
  gl.bindVertexArray(null);if(cull)gl.enable(gl.CULL_FACE);
  if(contiguous){
@@ -7298,7 +7629,7 @@ function triAdj(){
 }
 function bucketWritable(t){
  const s=mesh.src,a=t*30,obj=scene.objects[s[a+8]],mat=scene.materials[s[a+9]];
- return (!isolated||isolated===obj)&&obj?.visible!==false&&!obj?.locked&&mat?.visible!==false&&!mat?.locked&&(!uvMode||s[a+9]===(scene.cur||0));
+ return (!isolated||isolated===obj)&&obj?.visible!==false&&!obj?.locked&&mat?.visible!==false&&!mat?.locked&&(!(uvMode||scene.sets)||s[a+9]===(scene.cur||0));
 }
 function triRegion(t0,planar,visited,limit=.9994,uvIsland=false){
  const s=mesh.src,next=triAdj(),out=[t0];
@@ -7565,7 +7896,7 @@ function fillObjects(m){
  gl.bindVertexArray(mesh.vao);
  for(let i=0;i<tiles;i++){
   gl.uniform2f(q.u.uOff,i%tileN[0],Math.floor(i/tileN[0]));
-  gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+  paintFaces();
  }
  gl.bindVertexArray(null);bucketPreview(surf,mask,rgb,false);bucketCommit();
 }
@@ -7741,7 +8072,7 @@ function surfacePreview(){
  gl.uniform1i(u.flatFace,poly?1:0);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uFwd,fwd);
  gl.bindVertexArray(mesh.vao);
  gl.uniform1i(u.partKind,object?1:material?2:0);gl.uniform1i(u.partId,part);gl.uniform1i(u.allowLocked,armIsolation?1:0);
- if(object||material)gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+ if(object||material)paintFaces();
  else if(poly){
   for(let i=0;i<ids.length;){
    let j=i+1;while(j<ids.length&&ids[j]===ids[j-1]+1)j++;
@@ -7753,7 +8084,7 @@ function surfacePreview(){
   gl.uniform3fv(u.tx,x,0,3);gl.uniform3fv(u.ty,y,0,3);gl.uniform2f(u.mouse,m.gx,m.gy);
   gl.uniform1f(u.diam,size);gl.uniform1i(u.tangent,local?1:0);gl.uniform1i(u.custom,tip?1:0);
   gl.uniform2fv(u.scale,tip?.sc||[1,1]);gl.uniform1f(u.angle,cursorAngle(0));
-  gl.uniform1f(u.roundness,tipRound(B,1,0,0));gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+  gl.uniform1f(u.roundness,tipRound(B,1,0,0));paintFaces();
   ring.hidden=true;
  }
  gl.disable(gl.BLEND);gl.bindVertexArray(null);previewDrawn=true;
@@ -8083,8 +8414,11 @@ function viewThumb(){try{if(uvMode||!mesh)return'';resize();if(depthDirty)render
 async function reimport(files){if(S||!files.length||!mesh)return;let ms=[];
  try{for(const f of files)ms.push(/\.fbx$/i.test(f.name||'')?await parseFBX(await f.arrayBuffer(),f.name):parseOBJ(await f.text(),f.name));}catch(err){say((err&&err.message)||'non riesco a leggere questo file.',7000);return;}
  const names=new Set();ms.forEach(m=>(m.materials||['Materiale']).forEach(n=>names.add(typeof n==='string'?n:n.name)));
- if(gridFor(names.size)!==G){say('Il modello nuovo ha '+names.size+' materiali invece di '+scene.materials.length+': la pittura non si può tenere. Aprilo con File → Apri un modello (OBJ o FBX)…',10000);return;}
- if(scene.tiles){
+ if(!scene.sets&&gridFor(names.size)!==G){say('Il modello nuovo ha '+names.size+' materiali invece di '+scene.materials.length+': la pittura non si può tenere. Aprilo con File → Apri un modello (OBJ o FBX)…',10000);return;}
+ if(scene.sets&&scene.uvs.length>1&&ms[0].uv?.names?.length!==scene.uvs.length){
+  say(LANG==='it'?'Ripristina gli stessi set UV prima di reimportare il modello.':'Use the same UV sets before reimporting the model.',6000);return;
+ }
+ if(scene.tiles||scene.sets){
   const old=scene.materials.map(m=>m.name);
   if(names.size!==old.length||old.some(name=>!names.has(name))){say(LANG==='it'?'Per mantenere le risoluzioni ripristina gli stessi materiali.':'Keep the same material names to preserve their sizes.',6000);return;}
   // Keep the material indices stable even if the importer enumerates faces differently.
@@ -8099,7 +8433,7 @@ async function reimport(files){if(S||!files.length||!mesh)return;let ms=[];
  scene.uvs.forEach((u,i)=>{if(K.uvs[i]){u.col=K.uvs[i].col;u.doc=i===p?null:docs[i]||null;}});
  scene.materials.forEach((m,i)=>{const k=K.mats[i];if(k){if(k.nimg)m.nimg=k.nimg;m.visible=k.visible;m.locked=k.locked;}});uploadNormals();
  if(K.other&&K.other.set<scene.uvs.length&&K.other.set!==scene.uvPaint)setOther(K.other);
- Object.assign(cam,K.cam);projHandle=K.ph;fileAt=K.fa;target='content';dropBakes();clearHistory();syncState();viewName();depthDirty=dirty=true;compose();renderLayers();renderParts();docInfo();autosaveSoon();
+ Object.assign(cam,K.cam);projHandle=K.ph;fileAt=K.fa;target='content';dropBakes();clearHistory();syncState();viewName();depthDirty=dirty=true;compose();if(scene.sets)prepareSets();renderLayers();renderParts();docInfo();autosaveSoon();
  say('Modello reimportato: la pittura è rimasta al suo posto. Dove le UV sono cambiate, il colore segue le UV nuove.',9000);}
 {const fi=elx('input');fi.type='file';fi.accept='.obj,.fbx';fi.multiple=true;fi.hidden=true;fi.id='fileObjRe';document.body.appendChild(fi);fi.addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)reimport(fs);});$('#miReimp').addEventListener('click',()=>fi.click());}
 /* immagine di riferimento: una scheda accanto alla ruota del colore; un clic sull'immagine prende il colore */
@@ -8136,10 +8470,10 @@ async function reimport(files){if(S||!files.length||!mesh)return;let ms=[];
 })();
 /* ===== v61: progetto in formato .pan (contenitore proprio, non uno ZIP) ===== */
 var shellOpen=false;
-const PAN_MAGIC=[0x50,0x41,0x4e,0x50,0x52,0x4a,0x1a,0x0a],PAN_FMT=2;
+const PAN_MAGIC=[0x50,0x41,0x4e,0x50,0x52,0x4a,0x1a,0x0a],PAN_FMT=3;
 function panKey(seed){const k=new Uint32Array(4096);let x=((seed^0x9e3779b9)>>>0)||1;for(let i=0;i<4096;i++){x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;k[i]=x;}return k;}
 function panMix(u8,off,seed){const k=panKey(seed),n=(u8.length-off)>>>2,w=new Uint32Array(u8.buffer,u8.byteOffset+off,n);for(let i=0;i<n;i++)w[i]^=k[i&4095];const kb=new Uint8Array(k.buffer);for(let i=off+n*4,j=(n&4095)*4;i<u8.length;i++,j++)u8[i]^=kb[j];}
-async function panWrap(blob){const z=new Uint8Array(await blob.arrayBuffer()),out=new Uint8Array(16+z.length),seed=(crypto.getRandomValues(new Uint32Array(1))[0]>>>0)||1;out.set(PAN_MAGIC,0);out[8]=blob.type==='application/x-pan-atlas'?PAN_FMT:1;new DataView(out.buffer).setUint32(12,seed,true);out.set(z,16);panMix(out,16,seed);return new Blob([out],{type:'application/x-pan-project'});}
+async function panWrap(blob){const z=new Uint8Array(await blob.arrayBuffer()),out=new Uint8Array(16+z.length),seed=(crypto.getRandomValues(new Uint32Array(1))[0]>>>0)||1;out.set(PAN_MAGIC,0);out[8]=blob.type==='application/x-pan-sets'?PAN_FMT:blob.type==='application/x-pan-atlas'?2:1;new DataView(out.buffer).setUint32(12,seed,true);out.set(z,16);panMix(out,16,seed);return new Blob([out],{type:'application/x-pan-project'});}
 function panUnwrap(ab){const u=new Uint8Array(ab);if(u.length<16)return ab;for(let i=0;i<8;i++)if(u[i]!==PAN_MAGIC[i])return ab;if(u[8]>PAN_FMT){const e=new Error('versione');e.newer=true;throw e;}const seed=new DataView(ab).getUint32(12,true),out=new Uint8Array(ab.slice(16));panMix(out,0,seed);return out.buffer;}
 const isPan=n=>/\.pan$/i.test(n||'');
 const OLDZIP=' È nel vecchio formato .zip: al prossimo salvataggio scegli dove creare il file .pan.';
@@ -9984,7 +10318,7 @@ function nbFlatSrc(){if(!NB.show||!mesh||noModel||S)return false;if(NB.stale||!N
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_3D,null);gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(F,null);return true;}
 function nbRgb(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return[1,1,1];const n=parseInt(m[1],16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];}
 function nbLight(){const l=NB.light;return nbFromBasis(nbBasis(),l.az,l.el);}
-function nbTilePNG(t,fmt=NB.par.fmt){if(NB.stale||NB.dn||!NB.tex)nbBake();const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,NB.fbo);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);const dx=fmt==='dx';
+function nbTilePNG(t,fmt=NB.par.fmt){if(scene.sets&&t.mi!==scene.cur)return atSet(t.mi,()=>nbTilePNG(t,fmt));if(NB.stale||NB.dn||!NB.tex)nbBake();const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,NB.fbo);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);const dx=fmt==='dx';
  const c=document.createElement('canvas');c.width=c.height=t.r;const g=c.getContext('2d'),im=g.createImageData(t.r,t.r),d=im.data;
  for(let y=0;y<t.r;y++){const so=(t.r-1-y)*t.r*4,o=y*t.r*4;for(let x=0;x<t.r*4;x+=4){if(px[so+x+3]<128){d[o+x]=128;d[o+x+1]=128;d[o+x+2]=255;}else{d[o+x]=px[so+x];d[o+x+1]=dx?255-px[so+x+1]:px[so+x+1];d[o+x+2]=px[so+x+2];}d[o+x+3]=255;}}
  g.putImageData(im,0,0);return new Promise(ok=>c.toBlob(ok,'image/png'));}
@@ -10247,6 +10581,7 @@ function readParticleRelief(){
   gl.disable(gl.SCISSOR_TEST);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,NB.fbo);
   scene.materials.forEach((_,i)=>{
+   if(scene.sets&&i!==scene.cur)return;
    const {x,y,r}=tileOf(i),u=(i%G)*side,v=Math.floor(i/G)*side;
    gl.blitFramebuffer(x,y,x+r,y+r,u,v,u+side,v+side,gl.COLOR_BUFFER_BIT,gl.LINEAR);
   });
@@ -10254,7 +10589,7 @@ function readParticleRelief(){
   const data=new Uint8Array(4*pitch*pitch);
   gl.readPixels(0,0,pitch,pitch,gl.RGBA,gl.UNSIGNED_BYTE,data);
   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL');
-  const maps=scene.materials.map((_,i)=>({data,side,pitch,bottomUp:true,offset:4*side*((i%G)+Math.floor(i/G)*pitch)}));
+  const maps=scene.materials.map((_,i)=>({data,side,pitch,bottomUp:true,offset:scene.sets?0:4*side*((i%G)+Math.floor(i/G)*pitch)}));
   return {maps};
  }finally{
   gl.bindFramebuffer(F,null);if(fb)gl.deleteFramebuffer(fb);gl.deleteTexture(tex);
@@ -10753,9 +11088,9 @@ function nbWith(fn){const was=NB.show;let r;try{if(!was){NB.show=true;compose();
 function expMapsGet(){const d={color:true,off:false,spec:false,nrm:false};try{const v=JSON.parse(localStorage.getItem('pan-esporta-mappe')||'null');if(v&&typeof v==='object')for(const k in d)if(typeof v[k]==='boolean')d[k]=v[k];}catch(err){}return d;}
 async function expGame(kind,list,mp){if(!downloads||!list.length||S)return;try{const files=[],used={},one=expChoices().length<2;
   for(const c of list){let nm=fileSafe(modelName)+(c.label&&!one?'-'+fileSafe(c.label.replace(' · ','-')):'');if(used[nm])nm+='-'+(files.length+1);used[nm]=1;const t=tileOf(c.mi),own=c.ui===scene.uvPaint,add=async(suf,ext,blob)=>{files.push([nm+suf+'.'+ext,new Uint8Array(await blob.arrayBuffer())]);};
-   if(mp.color)await add('_Color',kind,await docRun(c.ui,()=>kind==='png'?tilePNG(t):exportPSD(t).blob));
-   if(mp.off)await add('_Offset','png',await docRun(c.ui,()=>cmMapPNG('off',t,own)));
-   if(mp.spec)await add('_Specular','png',await docRun(c.ui,()=>cmMapPNG('spec',t,own)));
+   if(mp.color)await add('_Color',kind,await docRun(c.ui,c.mi,()=>kind==='png'?tilePNG(t):exportPSD(t).blob));
+   if(mp.off)await add('_Offset','png',await docRun(c.ui,c.mi,()=>cmMapPNG('off',t,own)));
+   if(mp.spec)await add('_Specular','png',await docRun(c.ui,c.mi,()=>cmMapPNG('spec',t,own)));
    if(mp.nrm&&own)await add('_Normal','png',await nbWith(()=>nbTilePNG(t)));}
   compose();dirty=true;CM.last=files.map(f=>({name:f[0],size:f[1].length}));if(!files.length){say('Non c’è niente da esportare con queste scelte.',5000);return;}
   if(files.length===1)await downloads.save({filename:files[0][0],data:new Blob([files[0][1]],{type:/\.psd$/.test(files[0][0])?'image/vnd.adobe.photoshop':'image/png'})});else await downloads.save({filename:'texture-'+fileSafe(modelName)+'.zip',data:await zipWrite(files)});
@@ -11379,10 +11714,10 @@ const GUIDE=[
    '! Every page of this guide ends with a **Show me where** button: it closes the guide for a moment and points at the command on screen.']}},
  {id:'open',t:{it:'Aprire un modello, creare un progetto',en:'Opening a model, creating a project'},k:'nuovo progetto obj fbx risoluzione texture finestra iniziale recenti reimporta new project resolution start window recent reimport',show:{menu:'#miNew'},
   b:{it:['All’avvio la **finestra iniziale** mostra i progetti recenti e il pulsante per crearne uno nuovo. La ritrovi in File → Finestra iniziale. **File → Apri un progetto** apre direttamente il selettore dei file.',
-   '- **Nuovo progetto** legge il modello (OBJ o FBX) e propone una risoluzione per ogni materiale in base alle mappe caricate. Puoi cambiarla anche da **File → Risoluzione per materiale → Personalizza per materiale…**. I materiali condividono uno spazio massimo di 4096 × 4096 px. Per recuperare i dettagli di una texture già ridotta, reimporta la sorgente originale.','- **Apri un modello** carica solo il modello, alla risoluzione scelta in File → Risoluzione per materiale (1024, 2048 o 4096 px). Il cambio di risoluzione conserva i livelli e le maschere, ma azzera selezione, mappe calcolate e cronologia. Salva prima di ridurre i dettagli.','- **Aggiungi un modello alla scena** affianca un altro file a quello aperto.','- **Reimporta il modello** sostituisce la geometria tenendo la pittura: utile se hai corretto il modello in Blender. Dove le UV sono cambiate, il colore segue le UV nuove.',
+   '- **Nuovo progetto** legge il modello (OBJ o FBX) e propone una risoluzione per ogni materiale in base alle mappe caricate. Puoi cambiarla anche da **File → Risoluzione per materiale → Personalizza per materiale…**. Con **Texture indipendenti per materiale**, ogni materiale può arrivare a 4096 × 4096 px e ha livelli, selezione e cronologia propri. Scegli un materiale nel pannello Materiali o inizia il tratto sulla sua superficie. Per dipingere su più materiali con un unico tratto, disattiva la casella alla creazione del progetto e usa un atlante condiviso. Dopo la conversione salva una copia per conservare la compatibilità della versione precedente. Per recuperare i dettagli di una texture già ridotta, reimporta la sorgente originale.','- **Apri un modello** carica solo il modello, alla risoluzione scelta in File → Risoluzione per materiale (1024, 2048 o 4096 px). Il cambio di risoluzione conserva i livelli e le maschere, ma azzera selezione, mappe calcolate e cronologia. Salva prima di ridurre i dettagli.','- **Aggiungi un modello alla scena** affianca un altro file a quello aperto.','- **Reimporta il modello** sostituisce la geometria tenendo la pittura: utile se hai corretto il modello in Blender. Dove le UV sono cambiate, il colore segue le UV nuove.',
    'Il modello deve avere le UV: senza, non c’è dove dipingere. Ogni materiale del file diventa una texture a sé.'],
   en:['On launch the **start window** shows recent projects and the button to create a new one. Find it in File → Start window. **File → Open a project** opens the file picker directly.',
-   '- **New project** reads the model (OBJ or FBX) and suggests a resolution for each material based on its maps. You can also change it in **File → Resolution per material → Customize per material…**. Materials share up to 4096 × 4096 px. Import the original texture to recover detail lost during an earlier resize.','- **Open a model** loads just the model, at the resolution chosen in File → Resolution per material (1024, 2048 or 4096 px). Resizing preserves layers and masks but clears the selection, baked maps and history. Save before reducing detail.','- **Add a model to the scene** places another file next to the open one.','- **Reimport the model** replaces the geometry and keeps the painting: handy after fixing the model in Blender. Where UVs changed, colour follows the new UVs.',
+   '- **New project** reads the model (OBJ or FBX) and suggests a resolution for each material based on its maps. You can also change it in **File → Resolution per material → Customize per material…**. With **Independent textures per material**, each material supports up to 4096 × 4096 px and has its own layers, selection and history. Pick a material in the Materials panel or start your stroke on its surface. To paint across materials in one stroke, clear this option when creating the project to use a shared atlas. Save a copy after conversion to retain a compatible original. Import the original texture to recover detail lost during an earlier resize.','- **Open a model** loads just the model, at the resolution chosen in File → Resolution per material (1024, 2048 or 4096 px). Resizing preserves layers and masks but clears the selection, baked maps and history. Save before reducing detail.','- **Add a model to the scene** places another file next to the open one.','- **Reimport the model** replaces the geometry and keeps the painting: handy after fixing the model in Blender. Where UVs changed, colour follows the new UVs.',
    'The model needs UVs: without them there is nowhere to paint. Each material in the file becomes its own texture.']}},
  {id:'save',t:{it:'Salvare il lavoro',en:'Saving your work'},k:'salva pan copia automatica autosave salvataggio automatico file save',show:{menu:'[data-click="#saveBtn"]'},
   b:{it:['Un progetto di PAN è un file **.pan**: contiene modello, livelli, maschere, pennelli usati e le impostazioni di luce e materiale di quel progetto.',
@@ -12067,7 +12402,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Ora puoi scegliere la risoluzione di ogni materiale in Nuovo progetto o dal menu File. I progetti a risoluzione mista richiedono la v144. In Vista → Filtro texture 3D trovi Adattivo per preservare i dettagli e attenuare le giunzioni UV. Morbido resta predefinito.','Choose each material’s resolution in New project or the File menu. Mixed-resolution projects require v144. View → 3D texture filter adds Adaptive to retain detail and soften UV seams. Soft remains the default.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Texture indipendenti fino a 4096 px per materiale, senza limite complessivo dell’atlante. Ogni materiale ha livelli, maschere e cronologia propri. Per convertire un progetto usa File → Risoluzione per materiale → Personalizza per materiale. I progetti indipendenti richiedono la v145.','Each material now has its own textures up to 4096 px, layers, masks and history. The shared atlas limit no longer applies. Convert existing projects in File → Resolution per material → Customize per material. Independent textures require v145.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -13783,14 +14118,14 @@ const lapse=(()=>{
 })();
 
 const fileSafe=t=>(t.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'modello');
-function tilePNG(t){const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,cfbo[cIdx]);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);
+function tilePNG(t){if(scene.sets?.[t.mi]?.blank)return atSet(t.mi,()=>tilePNG(t));const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,scene.sets&&t.mi!==scene.cur?scene.sets[t.mi].colour.fbo:cfbo[cIdx]);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);
  {for(let i=0;i<px.length;i+=4){const a=px[i+3]/255;if(a>=1)continue;if(a<=0){px[i]=px[i+1]=px[i+2]=0;continue;}for(let k=0;k<3;k++)px[i+k]=Math.max(0,Math.min(255,Math.round(px[i+k]/a)));}}
  const c=document.createElement('canvas');c.width=c.height=t.r;const g=c.getContext('2d'),im=g.createImageData(t.r,t.r);for(let y=0;y<t.r;y++)im.data.set(px.subarray((t.r-1-y)*t.r*4,(t.r-y)*t.r*4),y*t.r*4);g.putImageData(im,0,0);
  return new Promise(ok=>c.toBlob(ok,'image/png'));}
 async function perMaterial(make,ext){const files=[],used={};for(let i=0;i<scene.materials.length;i++){let nm=fileSafe(scene.materials[i].name);if(used[nm])nm+=' '+(i+1);used[nm]=1;files.push([nm+ext,new Uint8Array(await(await make(tileOf(i))).arrayBuffer())]);}return zipWrite(files);}
 function expChoices(){const out=[],many=scene.uvs.length>1;scene.uvs.forEach((u,ui)=>{if(ui!==scene.uvPaint&&!u.doc)return;scene.materials.forEach((m,mi)=>out.push({ui,mi,label:(many?u.name:'')+(many&&scene.materials.length>1?' · ':'')+(scene.materials.length>1?m.name:'')||modelName}));});return out;}
-function docRun(i,fn){const sv=[layers,groups,active],d=i===scene.uvPaint?null:scene.uvs[i].doc;if(d){layers=d.layers;groups=d.groups;active=d.active;}compose();let r;try{r=fn();}finally{layers=sv[0];groups=sv[1];active=sv[2];}return r;}
-async function expRun(kind,list){if(!downloads||!list.length)return;try{const files=[],used={};for(const c of list){const blob=await docRun(c.ui,()=>kind==='png'?tilePNG(tileOf(c.mi)):exportPSD(tileOf(c.mi)).blob);let nm=fileSafe(modelName)+(c.label?'-'+fileSafe(c.label.replace(' · ','-')):'');if(used[nm])nm+='-'+(files.length+1);used[nm]=1;files.push([nm+'.'+kind,new Uint8Array(await blob.arrayBuffer())]);}compose();
+function docRun(i,mi,fn){if(scene.sets&&mi!==scene.cur)return atSet(mi,()=>docRun(i,mi,fn));const sv=[layers,groups,active],d=i===scene.uvPaint?null:scene.uvs[i].doc;if(d){layers=d.layers;groups=d.groups;active=d.active;}compose();let r;try{r=fn();}finally{layers=sv[0];groups=sv[1];active=sv[2];if(d)compose();}return r;}
+async function expRun(kind,list){if(!downloads||!list.length)return;try{const files=[],used={};for(const c of list){const blob=await docRun(c.ui,c.mi,()=>kind==='png'?tilePNG(tileOf(c.mi)):exportPSD(tileOf(c.mi)).blob);let nm=fileSafe(modelName)+(c.label?'-'+fileSafe(c.label.replace(' · ','-')):'');if(used[nm])nm+='-'+(files.length+1);used[nm]=1;files.push([nm+'.'+kind,new Uint8Array(await blob.arrayBuffer())]);}compose();
   if(files.length===1)await downloads.save({filename:files[0][0],data:new Blob([files[0][1]],{type:kind==='png'?'image/png':'image/vnd.adobe.photoshop'})});else await downloads.save({filename:'texture-'+fileSafe(modelName)+'-'+kind+'.zip',data:await zipWrite(files)});
   say(files.length===1?'Salvato '+files[0][0]+'.':'Salvato uno zip con '+files.length+' file separati.',6000);}catch(err){compose();if(err&&err.code!=='declined')say('Non sono riuscito a salvare.',6000);}}
 let expDirect=false;
@@ -13854,7 +14189,7 @@ async function zipRead(buf){
  }
  return out;
 }
-function readSurf(sf){const px=new Uint8Array(R*R*4);gl.bindFramebuffer(F,sf.fbo);gl.readPixels(0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);return px;}
+function readSurf(sf,size=R){const R=size,px=new Uint8Array(R*R*4);gl.bindFramebuffer(F,sf.fbo);gl.readPixels(0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);return px;}
 const serL=L=>L.map(l=>({name:l.name,variant:l.variant,recipe:l.proc?.recipe,kind:l.kind,locked:l.locked,gid:l.gid,visible:l.visible,opacity:l.opacity,mode:l.mode,lock:l.lock,clip:l.clip,maskOn:l.maskOn,A:l.A,Bp:l.Bp,M:l.M,bt:l.bt,bu:l.bu,pts:l.pts,tone:l.tone,ch:l.ch,nrm:!!l.nrm,ax:l.ax||'',tex:!!l.tex,mask:!!l.mask}));
 /* ===== v85: salvataggio in sottofondo leggero =====
    Prima, tre secondi dopo ogni tratto, la copia di sicurezza rileggeva dalla scheda grafica TUTTI i livelli e le maschere per capire quali
@@ -13865,11 +14200,11 @@ const FS_FPR=HEAD+`uniform sampler2D uT;uniform int uK;layout(location=0)out vec
 float hw(ivec2 p){uint n=uint(p.x)*1973u+uint(p.y)*9277u+89173u;n=(n<<13u)^n;n=n*(n*n*15731u+789221u)+1376312589u;return .5+float(n&0xffffu)/65535.;}
 void main(){ivec2 b=ivec2(gl_FragCoord.xy)*uK;vec4 s0=vec4(0.),s1=vec4(0.);for(int y=0;y<uK;y++)for(int x=0;x<uK;x++){ivec2 p=b+ivec2(x,y);vec4 c=texelFetch(uT,p,0);float w=hw(p);s0+=c*w;s1+=c*(2.-w)*float(1+((x+y)&1));}o0=s0;o1=s1;}`;
 var FPF=null;const FPST={skip:0,read:0,strips:0};
-function surfFp(sf){if(R%TGN||R<TGN*4||!sf||!sf.tex)return null;try{if(!P.fpr)P.fpr=prog(VS_FULL,FS_FPR);if(!FPF){const a=mkTex(TGN,TGN,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST),b=mkTex(TGN,TGN,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);FPF={a,b,fbo:mkFbo([a,b])};}
+function surfFp(sf,size=R){const R=size;if(R%TGN||R<TGN*4||!sf||!sf.tex)return null;try{if(!P.fpr)P.fpr=prog(VS_FULL,FS_FPR);if(!FPF){const a=mkTex(TGN,TGN,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST),b=mkTex(TGN,TGN,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);FPF={a,b,fbo:mkFbo([a,b])};}
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);gl.viewport(0,0,TGN,TGN);gl.bindFramebuffer(F,FPF.fbo);gl.useProgram(P.fpr.p);bind(0,sf.tex,P.fpr.u.uT);gl.uniform1i(P.fpr.u.uK,R/TGN);full();
   const f=new Float32Array(TGA*8);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,TGN,TGN,gl.RGBA,gl.FLOAT,f,0);gl.readBuffer(gl.COLOR_ATTACHMENT1);gl.readPixels(0,0,TGN,TGN,gl.RGBA,gl.FLOAT,f,TGA*4);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(F,null);return f;}catch(err){console.error(err);return null;}}
 function fpSame(a,b){if(!a||!b||a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}
-async function encBg(sf,gone){const fp=surfFp(sf);let c=encCache.get(sf);if(c&&fp&&c.fp&&c.fpR===R&&fpSame(c.fp,fp)){FPST.skip++;return c.e;}
+async function encBg(sf,gone,size=R){const R=size,fp=surfFp(sf,R);let c=encCache.get(sf);if(c&&fp&&c.fp&&c.fpR===R&&fpSame(c.fp,fp)){FPST.skip++;return c.e;}
  const px=new Uint8Array(R*R*4),rows=Math.max(64,Math.min(R,Math.floor(2097152/R)));let a=0x811c9dc5|0,b=0x9e3779b9|0;FPST.read++;
  for(let y=0;y<R;y+=rows){const h=Math.min(rows,R-y);gl.bindFramebuffer(F,sf.fbo);gl.readPixels(0,y,R,h,gl.RGBA,gl.UNSIGNED_BYTE,px,y*R*4);FPST.strips++;const w=new Uint32Array(px.buffer,y*R*4,h*R);for(let i=0;i<w.length;i++){const v=w[i];a=Math.imul(a^v,16777619);b=(Math.imul(b,31)+v)|0;}
   if(y+rows<R){await new Promise(r=>setTimeout(r,0));if(gone())throw Object.assign(new Error('cambiato'),{changed:true});}}
@@ -13881,18 +14216,39 @@ async function saveProject(bg,pause){const sc0=scene,L0=layers,R0=R,mesh0=mesh,s
  checkSnapshot();
  const meta={film:{enabled:recording,count:film.length},app:scene.tiles?'laboratorio-pennello-atlas':'laboratorio-pennello',variants:scene.variants,variant:scene.variant,bridge:scene.bridge,blenderLink:scene.blenderLink,batch:scene.batchState,v:1,R,res:+$('#res').value,uv:{names:scene.uvs.map(u=>u.name),cols:scene.uvs.map(u=>u.col),order:scene.uvOrder,paint:scene.uvPaint,other:scene.other&&!scene.other.snap?{set:scene.other.set,rep:scene.other.rep}:null},model:{name:modelName,shade:baseShade,stride:10,G,tiles:scene.tiles||undefined,norm:scene.norm,objects:scene.objects,materials:scene.materials.map(m=>({name:m.name,visible:m.visible,locked:m.locked}))},groups:groups.filter(g=>layers.some(l=>l.gid===g.id)),cam:{...(cam3d||cam)},active,color:{...hsv},color2:{...hsv2},opt:{...OPT},look:lookGet(),
   layers:serL(layers),docs:scene.uvs.map(u=>u.doc?{layers:serL(u.doc.layers),groups:u.doc.groups,active:u.doc.active}:null),brushes:brushes.map(b=>({...b}))};
+ if(sc0.sets){
+  meta.app='laboratorio-pennello-sets';
+  meta.cur=sc0.cur;
+  meta.sets=sc0.sets.map((p,i)=>i===sc0.cur?null:p.blank?{r:p.r,blank:true}:{
+   r:p.r,active:p.active,layers:serL(p.layers),groups:p.groups,
+   docs:p.docs.map(d=>d?{active:d.active,groups:d.groups,layers:serL(d.layers)}:null)
+  });
+ }
  const files=[['progetto.json',new TextEncoder().encode(JSON.stringify(meta))],['modello.bin',null,await encCached(mesh.src,new Uint8Array(mesh.src.buffer,mesh.src.byteOffset,mesh.src.byteLength))]],surf=[];checkSnapshot();if(sc0.edges&&sc0.edges.length===mesh0.src.length/30)files.push(['bordi.bin',sc0.edges]);
- layers.forEach((l,i)=>{if(l.tex)surf.push(['livello'+i+'.rgba',l]);if(l.mask)surf.push(['maschera'+i+'.rgba',l.mask]);if(l.proc)surf.push(['proc'+i+'.rgba',l.proc]);});
- scene.uvs.forEach((u,di)=>{if(u.doc)u.doc.layers.forEach((l,i)=>{if(l.tex)surf.push(['d'+di+'_livello'+i+'.rgba',l]);if(l.mask)surf.push(['d'+di+'_maschera'+i+'.rgba',l.mask]);if(l.proc)surf.push(['d'+di+'_proc'+i+'.rgba',l.proc]);});});
+ function surfaces(ls,prefix,r){
+  ls.forEach((l,i)=>{
+   if(l.tex)surf.push([prefix+'livello'+i+'.rgba',l,r]);
+   if(l.mask)surf.push([prefix+'maschera'+i+'.rgba',l.mask,r]);
+   if(l.proc)surf.push([prefix+'proc'+i+'.rgba',l.proc,r]);
+  });
+ }
+ function stack(ls,docs,prefix,r){
+  surfaces(ls,prefix,r);
+  docs.forEach((d,i)=>{if(d)surfaces(d.layers,prefix+'d'+i+'_',r);});
+ }
+ stack(layers,scene.uvs.map(u=>u.doc),'',R);
+ sc0.sets?.forEach((p,i)=>{if(i!==sc0.cur)stack(p.layers,p.docs,'m'+i+'_',p.r);});
  if(bg){/* in sottofondo: un livello alla volta, lasciando respirare il programma; se nel frattempo cambia qualcosa si rinuncia */
-  const gone=()=>fileRev!==rev0||!!S||!!mode||!same()||pause?.();for(const[name,sf]of surf){await new Promise(r=>setTimeout(r,0));if(gone())throw Object.assign(new Error('cambiato'),{changed:true});files.push([name,null,await encBg(sf,gone)]);}
+  const gone=()=>fileRev!==rev0||!!S||!!mode||!same()||pause?.();for(const[name,sf,r]of surf){await new Promise(r=>setTimeout(r,0));if(gone())throw Object.assign(new Error('cambiato'),{changed:true});files.push([name,null,await encBg(sf,gone,r)]);}
   if(fileRev!==rev0||!same())throw Object.assign(new Error('cambiato'),{changed:true});}
- else{const px=surf.map(([name,sf])=>[name,sf,readSurf(sf)]);for(const[name,sf,d]of px)files.push([name,null,await encCached(sf,d)]);}
+ else for(const [name,sf,r] of surf){
+  checkSnapshot();files.push([name,null,await encCached(sf,readSurf(sf,r))]);
+ }
  checkSnapshot();
  sc0.uvs.forEach((u,i)=>files.push(['uv'+i+'.bin',new Uint8Array(u.d.buffer.slice(u.d.byteOffset,u.d.byteOffset+u.d.byteLength))]));if(sc0.other&&sc0.other.img)files.push(['uvimg.png',new Uint8Array(await(await new Promise(ok=>sc0.other.img.toBlob(ok,'image/png'))).arrayBuffer())]);
  for(let i=0;i<sc0.materials.length;i++){const c=sc0.materials[i].nimg;if(c)files.push(['normale'+i+'.png',new Uint8Array(await(await new Promise(ok=>c.toBlob(ok,'image/png'))).arrayBuffer())]);}await lapse.write(files,film);checkSnapshot();
  const zip=await zipWrite(files);
- return meta.model.tiles?zip.slice(0,zip.size,'application/x-pan-atlas'):zip;}
+ return meta.sets?zip.slice(0,zip.size,'application/x-pan-sets'):meta.model.tiles?zip.slice(0,zip.size,'application/x-pan-atlas'):zip;}
 // Controllo prima di liberare le texture del documento aperto.
 function checkProject(meta,z){
  const bad=()=>{throw Error('Progetto incompleto')};
@@ -13900,13 +14256,31 @@ function checkProject(meta,z){
  validateAtlas(meta);
  const stride=meta.model.stride===10?10:8,bytes=z['modello.bin'].length;
  if(!bytes||bytes%(stride*12))bad();
- const check=(layers,prefix)=>{
+ const check=(layers,prefix,r=meta.R)=>{
   if(!Array.isArray(layers))bad();
   layers.forEach((l,i)=>{
-   const valid=key=>z[prefix+key+i+'.rgba']?.length===meta.R*meta.R*4;
+   const valid=key=>z[prefix+key+i+'.rgba']?.length===r*r*4;
    if(!l||((l.tex||l.kind===0)&&!valid('livello'))||(l.mask&&!valid('maschera'))||(l.recipe&&!valid('proc')))bad();
   });
  };
+ if(meta.sets){
+  const n=meta.model.materials?.length;
+  if(!Array.isArray(meta.sets)||!Array.isArray(meta.model.materials)||meta.sets.length!==n||n<2||n>256||
+     meta.model.tiles||meta.model.G!==1||!Number.isInteger(meta.cur)||meta.cur<0||meta.cur>=n||meta.sets[meta.cur]!==null||stride!==10)bad();
+  if(!setPlan(meta.sets.map((p,i)=>i===meta.cur?meta.R:p?.r)))bad();
+  meta.sets.forEach((p,i)=>{
+   if(i===meta.cur)return;
+   if(p?.blank===true&&Object.keys(p).length===2)return;
+   if(p?.blank||!p?.layers?.length||!Array.isArray(p.docs)||p.docs.length>meta.uv.names.length)bad();
+   check(p.layers,'m'+i+'_',p.r);
+   p.docs.forEach((d,k)=>{if(d)check(d.layers,'m'+i+'_d'+k+'_',p.r);});
+  });
+  const a=z['modello.bin'],d=new DataView(a.buffer,a.byteOffset,a.byteLength);
+  for(let off=36;off<bytes;off+=120){
+   const i=d.getFloat32(off,true);
+   if(!Number.isInteger(i)||i<0||i>=n||i!==d.getFloat32(off+40,true)||i!==d.getFloat32(off+80,true))bad();
+  }
+ }
  check(meta.layers,'');
  (meta.docs||[]).forEach((doc,i)=>{if(doc)check(doc.layers,'d'+i+'_')});
  if(meta.uv){
@@ -13925,12 +14299,12 @@ async function loadProject(blob){
  const previous=scene,rev=fileRev;
  function checkOpen(){if(S||fileBusy||scene!==previous||fileRev!==rev)throw Object.assign(new Error(LANG==='en'?'Project changed. Try opening again.':'Il progetto è cambiato. Riprova ad aprire il file.'),{changed:true});}
  checkOpen();const z=await zipRead(panUnwrap(await blob.arrayBuffer()));if(!z['progetto.json']||!z['modello.bin'])throw new Error('formato');const meta=JSON.parse(new TextDecoder().decode(z['progetto.json']));
- if(meta.app!==(meta.model?.tiles?'laboratorio-pennello-atlas':'laboratorio-pennello'))throw new Error('formato');
+ if(meta.app!==(meta.sets?'laboratorio-pennello-sets':meta.model?.tiles?'laboratorio-pennello-atlas':'laboratorio-pennello'))throw new Error('formato');
  checkProject(meta,z);
  const images=new Map();
  for(const key of Object.keys(z))if(key==='uvimg.png'||/^normale[0-9]+[.]png$/.test(key))images.set(key,await projectImage(z[key]));
  const mb=z['modello.bin'];let src=new Float32Array(mb.buffer.slice(mb.byteOffset,mb.byteOffset+mb.byteLength));if(meta.model.stride!==10)src=ids(src);
- checkOpen();leaveUv();allocTex(meta.R);$('#res').value=meta.res||meta.R;modelName=meta.model.name;setScene(meta.model.objects||[modelName],meta.model.materials,meta.model.G||1,meta.model.norm,meta.model.tiles);setResolutionField();scene.variants=meta.variants||[];scene.variant=meta.variant||'';if(meta.bridge&&Array.isArray(meta.bridge.slots))scene.bridge=meta.bridge;if(typeof meta.blenderLink==="string"&&/^[a-f0-9]{32}$/.test(meta.blenderLink))scene.blenderLink=meta.blenderLink;if(meta.batch&&scene.blenderLink)scene.batchState=meta.batch;scene.uvs=mkUvs(src);
+ checkOpen();leaveUv();allocTex(meta.R);$('#res').value=meta.res||meta.R;modelName=meta.model.name;setScene(meta.model.objects||[modelName],meta.model.materials,meta.model.G||1,meta.model.norm,meta.model.tiles);if(meta.sets)startSets(meta.sets.map(p=>p?.r||meta.R),meta.cur);setResolutionField();scene.variants=meta.variants||[];scene.variant=meta.variant||'';if(meta.bridge&&Array.isArray(meta.bridge.slots))scene.bridge=meta.bridge;if(typeof meta.blenderLink==="string"&&/^[a-f0-9]{32}$/.test(meta.blenderLink))scene.blenderLink=meta.blenderLink;if(meta.batch&&scene.blenderLink)scene.batchState=meta.batch;scene.uvs=mkUvs(src);
  if(meta.uv){const us=[];meta.uv.names.forEach((nm,i)=>{const d=z['uv'+i+'.bin'];if(d&&d.byteLength===src.length/10*8)us.push({name:nm,d:new Float32Array(d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength))});});if(us.length===meta.uv.names.length){scene.uvs=us;scene.uvPaint=meta.uv.paint|0;}
   if(meta.uv.other&&z['uvimg.png']&&scene.uvs[meta.uv.other.set]){const c=images.get('uvimg.png');scene.other={set:meta.uv.other.set,rep:meta.uv.other.rep||1,img:c};otherTex();}}
  scene.uvs.forEach((u,i)=>{u.til=isTil(u.d);u.col=meta.uv&&meta.uv.cols&&meta.uv.cols[i]!=null?meta.uv.cols[i]:[5,2,4,6,1,3][i%6];});
@@ -13947,8 +14321,24 @@ async function loadProject(blob){
  layers=mkLayers(meta.layers,'');(meta.docs||[]).forEach((d,di)=>{if(d&&scene.uvs[di])scene.uvs[di].doc={layers:mkLayers(d.layers,'d'+di+'_'),groups:(d.groups||[]).map(g=>({...g})),active:d.active|0};});
  groups=(meta.groups||[]).map(g=>({...g}));groupSeq=groups.reduce((a,g)=>Math.max(a,g.id),0);if(!layers.length){resetLayers();}active=clamp(meta.active|0,0,layers.length-1);target='content';Object.assign(cam,meta.cam);Object.assign(OPT,meta.opt||{});lookSet(meta.look||null);$('#optCull').checked=OPT.cull;$('#optOcc').checked=OPT.occ;$('#optSym').value=OPT.sym;
  if(meta.color2)hsv2=meta.color2;if(meta.color){hsv=meta.color;syncColor();}$('#optProj').value=cam.ortho?'1':'0';viewName();(meta.brushes||[]).forEach(b=>{const t=brushes.find(x=>x.id===b.id);if(t)Object.assign(t,{influence:null,guard:false,tangent:false,worldGrain:false,spring:0,curve:null,pressHue:0,extraGrain:'',altTip:''},b);});refreshParams();
- for(let i=0;i<scene.materials.length;i++){const c=images.get('normale'+i+'.png');if(c)scene.materials[i].nimg=c;}uploadNormals();scene.uvs.forEach(u=>{if(u.doc)u.doc.groups.forEach(g=>{groupSeq=Math.max(groupSeq,g.id);});});refreshSnap();renderParts();
- lapse.reset(meta.film||{},z);gc();depthDirty=true;compose();renderLayers();docInfo();}
+ for(let i=0;i<scene.materials.length;i++){const c=images.get('normale'+i+'.png');if(c)scene.materials[i].nimg=c;}uploadNormals();
+ if(meta.sets){
+  compose();
+  meta.sets.forEach((p,i)=>{
+   if(!p)return;
+   if(p.blank){scene.sets[i].blank=true;return;}
+   selectSet(i,true);dropLayers();
+   const prefix='m'+i+'_';
+   layers=mkLayers(p.layers,prefix);
+   groups=p.groups||[];active=clamp(p.active|0,0,layers.length-1);
+   p.docs.forEach((d,k)=>{if(d)scene.uvs[k].doc={layers:mkLayers(d.layers,prefix+'d'+k+'_'),groups:d.groups||[],active:d.active|0};});
+   for(const g of groups.concat(...p.docs.map(d=>d?.groups||[])))groupSeq=Math.max(groupSeq,g.id);
+   refreshSnap();compose();
+  });
+  selectSet(meta.cur,true);
+ }
+ scene.uvs.forEach(u=>{if(u.doc)u.doc.groups.forEach(g=>{groupSeq=Math.max(groupSeq,g.id);});});refreshSnap();renderParts();
+ syncSetTools();lapse.reset(meta.film||{},z);gc();depthDirty=true;compose();renderLayers();docInfo();}
 function psdChan(px,c,W=R,H=R){const buf=new Uint8Array(2+H*2+H*(W+(W>>6)+4)),dv=new DataView(buf.buffer),row=new Uint8Array(W);dv.setUint16(0,1);let o=2+H*2;
  for(let y=0;y<H;y++){const src=(H-1-y)*W*4+c,s0=o;for(let x=0;x<W;x++)row[x]=px[src+x*4];let i=0;
   while(i<W){const v=row[i];let j=i+1;while(j<W&&j-i<128&&row[j]===v)j++;
@@ -13956,7 +14346,7 @@ function psdChan(px,c,W=R,H=R){const buf=new Uint8Array(2+H*2+H*(W+(W>>6)+4)),dv
   dv.setUint16(2+y*2,o-s0);}
  return buf.slice(0,o);}
 function BW(){const a=[];return{a,u8(v){a.push(v&255);},u16(v){a.push(v>>8&255,v&255);},u32(v){a.push(v>>>24&255,v>>>16&255,v>>>8&255,v&255);},str(t){for(const ch of t)a.push(ch.charCodeAt(0)&255);}};}
-function exportPSD(t){t=t||{x:0,y:0,r:R};const W=t.r,H=t.r,rd=fbo=>{const px=new Uint8Array(W*H*4);gl.bindFramebuffer(F,fbo);gl.readPixels(t.x,t.y,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);return px;},KEYS=['norm','mul ','scrn','over','sLit','div ','lddg','idiv','dark','lite','colr'],recs=[],data=[];let skipped=0;
+function exportPSD(t){if(scene.sets&&t?.mi!=null&&t.mi!==scene.cur)return atSet(t.mi,()=>exportPSD(t));t=t||{x:0,y:0,r:R};const W=t.r,H=t.r,rd=fbo=>{const px=new Uint8Array(W*H*4);gl.bindFramebuffer(F,fbo);gl.readPixels(t.x,t.y,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);return px;},KEYS=['norm','mul ','scrn','over','sLit','div ','lddg','idiv','dark','lite','colr'],recs=[],data=[];let skipped=0;
  const tail=(ex,name)=>{const nm=[...name].map(ch=>ch.charCodeAt(0)<128?ch:'?').join('').slice(0,31);ex.u8(nm.length);ex.str(nm);for(let i=(1+nm.length)%4;i%4;i++)ex.u8(0);
   ex.str('8BIM');ex.str('luni');ex.u32(4+name.length*2+(name.length%2?2:0));ex.u32(name.length);for(const ch of name)ex.u16(ch.charCodeAt(0));if(name.length%2)ex.u16(0);};
  const ranges=(ex,bt,bu)=>{const q=v=>Math.round(clamp(v,0,1)*255);ex.u32(40);bt.forEach(v=>ex.u8(q(v)));bu.forEach(v=>ex.u8(q(v)));for(let i=0;i<8;i++){ex.u8(0);ex.u8(0);ex.u8(255);ex.u8(255);}};
@@ -14080,7 +14470,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.mbtn');if(b){co
    if(id==='#condSel'){toggleCondition(+v);return;}
    if(id==='#res'||id==='#model'){
     if(id==='#res'&&t.value===v)return;
-    if(id==='#res'&&!planAtlas(scene.materials.map(()=>+v))){chooseMaterialSizes();say(capacityMessage(),5000);return;}
+    if(id==='#res'&&!currentPlan(scene.materials.map(()=>+v))){chooseMaterialSizes();say(capacityMessage(),5000);return;}
     allowReplace(it.textContent.trim(),id==='#res').then(ok=>{if(ok)apply()});
    }else apply();}else if(d.chk){const t=$(d.chk);t.checked=!t.checked;t.dispatchEvent(new Event('change'));}return;}
  if(!e.target.closest('.mlist'))closeMenus();});
@@ -15044,7 +15434,7 @@ function initBridge(){
      put(scratch,l.tex);gl.bindFramebuffer(F,scratch.fbo);bind(0,l.tex,q.u.uT);
      gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
      gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-     gl.drawArrays(gl.TRIANGLES,0,to.length/2);
+     paintFaces();
      gl.texParameteri(T2,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
      gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
      put(l,scratch.tex);
@@ -15074,7 +15464,11 @@ function initBridge(){
    const next=mkUvs(data)[0];
    const moved=next.d.length!==uv.d.length||next.d.some((v,i)=>Math.abs(v-uv.d[i])>1e-6);
    const canMove=same&&moved&&!uv.til&&!next.til;
-   if(canMove&&R*R*4*layers.reduce((n,l)=>n+Number(!!l.fbo)+Number(!!l.mask?.fbo),0)>512*1024**2)automatic=false;
+   if(canMove){
+    const stacks=scene.sets?scene.sets.map((_,i)=>setData(i)):[activeSetData()];
+    const bytes=stacks.reduce((sum,p)=>sum+p.r*p.r*4*p.layers.reduce((n,l)=>n+Number(!!l.fbo)+Number(!!l.mask?.fbo),0),0);
+    if(bytes>512*1024**2)automatic=false;
+   }
    const check=()=>{if(scene!==doc||rev!==fileRev||!ready())throw Error(text('Progetto occupato o modificato. Riprova da Bridge.','Project busy or changed. Retry from Bridge.'));};
    check();
    const choice=automatic?(canMove?'move':'keep'):await dlg(text('Aggiorna da Blender','Update from Blender'),d=>{
@@ -15098,15 +15492,26 @@ function initBridge(){
    function apply(q){
     leaveUv();dropBakes();resetIsolation();selClear();camSnap();
     scene.uvs[index]=q.uv;scene.norm=q.norm;scene.edges=q.edges;scene.objects=q.objects;scene.bridge=q.bridge;
-    setMesh(q.src);bakeUV();syncState();renderParts();depthDirty=dirty=true;
+    setMesh(q.src);bakeUV();syncState();
+    if(scene.sets)prepareSets();
+    renderParts();depthDirty=dirty=true;
    }
    if(choice==='move'){
-    for(const l of layers){
-     if(l.fbo&&l.tex)ops.push(swapOp(l));
-     if(l.mask?.fbo&&l.mask.tex)ops.push(swapOp(l.mask,l));
-    }
-    try{transferPaint(mesh.src,data,uv.d,next.d);}
-    catch(e){const rollback=groupOp(ops);rollback.undo();rollback.free();throw e;}
+    const transfer=i=>atSet(i,()=>{
+     const snapshots=[];
+     for(const l of layers){
+      if(l.fbo&&l.tex)snapshots.push(swapOp(l));
+      if(l.mask?.fbo&&l.mask.tex)snapshots.push(swapOp(l.mask,l));
+     }
+     const op=groupOp(snapshots);
+     const flip=fn=>atSet(i,()=>{fn();compose();});
+     ops.push({...op,undo:()=>flip(op.undo),redo:()=>flip(op.redo)});
+     transferPaint(mesh.src,data,uv.d,next.d);compose();
+    });
+    try{
+     if(!scene.sets)transfer(scene.cur);
+     else for(let i=0;i<scene.sets.length;i++)if(!scene.sets[i].blank)transfer(i);
+    }catch(e){const rollback=groupOp(ops);rollback.undo();rollback.free();throw e;}
    }
    apply(after);
    ops.push({refs:[],srefs:[],bytes:before.src.byteLength+uv.d.byteLength,undo:()=>apply(before),redo:()=>apply(after),free(){}});
@@ -15171,12 +15576,12 @@ function initBridge(){
    }
    if(!linked){
     if(!model||b.parts.some((v,i)=>v!==i)||b.parts.length!==b.objects.length)throw Error('Incomplete model');
-    const sizes=automaticSizes(rows,+$('#res').value||2048);
-    let layout=planAtlas(sizes);
+    const sizes=automaticSizes(rows,+$('#res').value||2048,true);
+    let layout=setPlan(sizes);
     if(!layout||rows.some((row,i)=>sourceSize(row)>sizes[i])){
      const chosen=await askMaterialSizes(b.materials,sizes,true);
      if(!chosen)return;
-     layout=planAtlas(chosen);
+     layout=chosen;
      if(!layout||!ready()||scene!==doc||rev!==fileRev)throw Error('Project changed');
     }
     lookSet(null);modelName=m.name;loadMesh(model.data,{yaw:.6,pitch:.25},1,b.objects,b.materials,model.norm,null,layout);
@@ -15256,8 +15661,11 @@ function initBridge(){
  }
  async function makeSet(i,guard){
      const t=tileOf(i),set=[];
-     for(const make of [()=>tilePNG(t),()=>nbWith(()=>nbTilePNG(t,'gl')),()=>cmMapPNG('spec',t,true),()=>cmMapPNG('off',t,true)]){
-      const blob=await make();set.push(new Uint8Array(await blob.arrayBuffer()));guard?.();
+     // Capture the four canvases together. Return to the previous material
+     // before yielding to the browser to encode the PNGs.
+     const maps=atSet(i,()=>[tilePNG(t),nbWith(()=>nbTilePNG(t,'gl')),cmMapPNG('spec',t,true),cmMapPNG('off',t,true)]);
+     for(const blob of await Promise.all(maps)){
+      set.push(new Uint8Array(await blob.arrayBuffer()));guard?.();
      }
      return set;
  }
@@ -15267,13 +15675,14 @@ function initBridge(){
  }
  // Compare source pixels, not quantized normals or UV padding in the generated PNGs.
  async function materialDigest(i){
+  if(scene.sets?.[i]?.blank)atSet(i,()=>{});
   const t=tileOf(i),px=new Uint8Array(t.r*t.r*4);
   const items=[t.r,NB.par,CM.par,CM.tx];
   const pixels=async l=>{
    gl.bindFramebuffer(F,l.fbo);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);
    return digest(px);
   };
-  for(const l of layers){
+  for(const l of scene.sets?setData(i).layers:layers){
    const image=l.fbo?await pixels(l):null;
    if(image){
     let j=3;while(j<px.length&&!px[j])j+=4;
@@ -15925,7 +16334,7 @@ renderMix=function(){
 })();
 
  studio.init();
- window.__lab={get dabs(){return S?S.count:0;},get wireN(){return wire?wire.n/2:0;},get edges(){return scene.edges||null;},panWrap,panUnwrap,saveProject,loadProject,get projName(){return projHandle?projHandle.name:'';},get fileDirty(){return fileDirty;},get sten(){return sten;},stClear,fit:fitView,get bg(){return BG;},bgSave,get wireOpt(){return WIRE;},bounds:meshBounds,empty:()=>noModel,setEmpty,get strokeOpen(){return !!S;},brushes,gl,view(o){Object.assign(cam,o);viewName();depthDirty=dirty=true;},get layers(){return layers;},get active(){return active;},get target(){return target;},get hasSel(){return hasSel;},get cam(){return cam;},newBrush:()=>newBrush(),dupBrush:()=>dupBrush(),get mine(){return mine;},directAdj:k=>directAdj(k),triHit:(x,y)=>triHit(x,y),selStat:()=>{const px=new Uint8Array(R*R*4);gl.bindFramebuffer(F,sel.fbo);gl.readPixels(0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);let on=0,mid=0;for(let i=0;i<px.length;i+=4){const v=px[i];if(v>250)on++;else if(v>5)mid++;}return{on,mid,has:hasSel};},thumb:()=>viewThumb(),reimport:f=>reimport(f),setLang:l=>setLang(l),get lang(){return LANG;},tr:t=>trText(t),welcome:()=>welcome(),newProject:()=>newProject(),askClose:()=>closeDialog(),recents:()=>recents(),set b3(v){OPT.b3=!!v;},get b3(){return OPT.b3;},set sym(v){OPT.sym=v;},pointAt:(x,y)=>pointAt({gx:x,gy:y}),set depth(v){OPT.depth=v;},set noBelow(v){noBelow=!!v;below.s=null;},get below(){return!!(S&&below.s);},get file(){return{name:projHandle&&projHandle.name,dirty:fileDirty,at:fileAt,busy:fileBusy,broken:pickBroken};},fileTick(ms){fileT-=ms;},get pivot(){return pivot;},save:()=>saveProject(),psd:i=>exportPSD(i===undefined?undefined:tileOf(i)),get R(){return R;},get tiles(){return tileN;},expChoices:()=>expChoices().map(c=>c.label),expBlob:(kind,i)=>{const c=expChoices()[i];const r=docRun(c.ui,()=>kind==='png'?tilePNG(tileOf(c.mi)):exportPSD(tileOf(c.mi)).blob);compose();return r;},get tips(){return tips;},paintUv:i=>setPaintUv(i),gen:(k,m,K)=>bakeGen(k,m,K),get viewMode(){return viewMode;},get wire(){return wireOn();},get nmapT(){return nmapT;},uv:v=>setUvMode(v),get uvMode(){return uvMode;},get G(){return G;},addObj:(t,n)=>addModel(parseOBJ(t,n)),fbx:async b=>{const m=await parseFBX(b,'x.fbx');return{objects:m.objects,materials:m.materials,raw:Array.from(m.raw),norm:m.norm};},get scene(){return scene;},png:i=>tilePNG(tileOf(i)),load:b=>loadProject(b),get tool(){return tool;},sample(u,v){const px=new Uint8Array(4);gl.bindFramebuffer(F,cfbo[cIdx]);gl.readPixels(u*R|0,v*R|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return[...px];}};requestAnimationFrame(frame);})();
+ window.__lab={get dabs(){return S?S.count:0;},get wireN(){return wire?wire.n/2:0;},get edges(){return scene.edges||null;},panWrap,panUnwrap,saveProject,loadProject,get projName(){return projHandle?projHandle.name:'';},get fileDirty(){return fileDirty;},get sten(){return sten;},stClear,fit:fitView,get bg(){return BG;},bgSave,get wireOpt(){return WIRE;},bounds:meshBounds,empty:()=>noModel,setEmpty,get strokeOpen(){return !!S;},brushes,gl,view(o){Object.assign(cam,o);viewName();depthDirty=dirty=true;},get layers(){return layers;},get active(){return active;},get target(){return target;},get hasSel(){return hasSel;},get cam(){return cam;},newBrush:()=>newBrush(),dupBrush:()=>dupBrush(),get mine(){return mine;},directAdj:k=>directAdj(k),triHit:(x,y)=>triHit(x,y),selStat:()=>{const px=new Uint8Array(R*R*4);gl.bindFramebuffer(F,sel.fbo);gl.readPixels(0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);let on=0,mid=0;for(let i=0;i<px.length;i+=4){const v=px[i];if(v>250)on++;else if(v>5)mid++;}return{on,mid,has:hasSel};},thumb:()=>viewThumb(),reimport:f=>reimport(f),setLang:l=>setLang(l),get lang(){return LANG;},tr:t=>trText(t),welcome:()=>welcome(),newProject:()=>newProject(),askClose:()=>closeDialog(),recents:()=>recents(),set b3(v){OPT.b3=!!v;},get b3(){return OPT.b3;},set sym(v){OPT.sym=v;},pointAt:(x,y)=>pointAt({gx:x,gy:y}),set depth(v){OPT.depth=v;},set noBelow(v){noBelow=!!v;below.s=null;},get below(){return!!(S&&below.s);},get file(){return{name:projHandle&&projHandle.name,dirty:fileDirty,at:fileAt,busy:fileBusy,broken:pickBroken};},fileTick(ms){fileT-=ms;},get pivot(){return pivot;},save:()=>saveProject(),psd:i=>exportPSD(i===undefined?undefined:tileOf(i)),get R(){return R;},get tiles(){return tileN;},expChoices:()=>expChoices().map(c=>c.label),expBlob:(kind,i)=>{const c=expChoices()[i];const r=docRun(c.ui,c.mi,()=>kind==='png'?tilePNG(tileOf(c.mi)):exportPSD(tileOf(c.mi)).blob);compose();return r;},get tips(){return tips;},paintUv:i=>setPaintUv(i),gen:(k,m,K)=>bakeGen(k,m,K),get viewMode(){return viewMode;},get wire(){return wireOn();},get nmapT(){return nmapT;},uv:v=>setUvMode(v),get uvMode(){return uvMode;},get G(){return G;},addObj:(t,n)=>addModel(parseOBJ(t,n)),fbx:async b=>{const m=await parseFBX(b,'x.fbx');return{objects:m.objects,materials:m.materials,raw:Array.from(m.raw),norm:m.norm};},get scene(){return scene;},png:i=>tilePNG(tileOf(i)),load:b=>loadProject(b),get tool(){return tool;},sample(u,v){const px=new Uint8Array(4);gl.bindFramebuffer(F,cfbo[cIdx]);gl.readPixels(u*R|0,v*R|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return[...px];}};requestAnimationFrame(frame);})();
 })();
 </script>
 </body>

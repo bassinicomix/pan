@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 144,
+ "version": 145,
  "file": "index.html",
- "sha256": "e3cce78ca787cb20603d54c710a4d791eb7ba12eedc37f91ca8446f242813795",
- "note": "Ora puoi scegliere la risoluzione di ogni materiale in Nuovo progetto o dal menu File. I progetti a risoluzione mista richiedono la v144. In Vista → Filtro texture 3D trovi Adattivo per preservare i dettagli e attenuare le giunzioni UV. Morbido resta predefinito."
+ "sha256": "0b5460c9c4b8e5004d8603157109beca999c1b293cb947671d4b7a657cf5b18d",
+ "note": "Texture indipendenti fino a 4096 px per materiale, senza limite complessivo dell’atlante. Ogni materiale ha livelli, maschere e cronologia propri. Per convertire un progetto usa File → Risoluzione per materiale → Personalizza per materiale. I progetti indipendenti richiedono la v145."
 }
