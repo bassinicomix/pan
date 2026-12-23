@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="152">
+<meta name="lab-version" content="153">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2317,6 +2317,31 @@ body.noui .previewDivider,.previewDivider[hidden],.previewMenu[hidden]{display:n
  .dk.horizontal[data-act=paintOnly] .paintOnlyStrip #condBox{grid-column:6;margin:0 0 0 7px}
 }
 
+#lampHUD{position:absolute;inset:0;z-index:4;width:100%;height:100%;overflow:hidden;pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round;touch-action:none;user-select:none}
+.noui #lampHUD,#lampHUD:empty,.lampTools[hidden]{display:none}
+#lampHUD text{font:650 12px system-ui;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#16161a;stroke-width:3px;pointer-events:none}
+#lampHUD .lampMarker{pointer-events:painted;cursor:grab}
+#lampHUD .lampMarker:active{cursor:grabbing}
+#lampHUD .lampHit{stroke:transparent;stroke-width:14px;cursor:move;pointer-events:stroke}
+#lampHUD [data-axis]:hover path:not(.lampHit){stroke-width:3.6px}
+.lampTools{display:flex;flex-direction:column;gap:6px;flex-shrink:0;background:color-mix(in srgb,var(--panel),#000 23%);padding:8px;border-radius:8px}
+.lampRow{display:flex;gap:4px;align-items:center}
+.lampRow .btn,.nbpop .lampOpen{flex:1 1 0;min-width:0;height:26px;padding:0 6px;font-size:12px;line-height:1;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:5px}
+.nbpop .lampOpen{flex:none;padding:0 8px}
+#nbPop header .lampOpen{margin-left:auto}
+.lampRow .btn[aria-pressed=true],.nbpop .lampOpen[aria-pressed=true]{color:#101014;background:var(--accent)}
+.lampRow .lampSelect::before{content:'';height:9px;width:9px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--beam);background:var(--beam)}
+.lampRow .lampSelect.lampOff::before{background:none}
+.lampRow .lampSelect[aria-pressed=true]{background:color-mix(in srgb,var(--beam) 16%,var(--panel));color:var(--beam);box-shadow:inset 0 0 0 1px var(--beam)}
+#lampPower{flex:0 0 26px;color:var(--muted)}
+#lampPower[aria-pressed=true]{color:var(--text);background:var(--button,#414148)}
+#lampFit{flex:0 0 auto;padding:0 8px}
+.lampRow label{min-width:0;flex:1;display:flex;gap:4px;align-items:center;font-size:12px;font-weight:650}
+.lampRow input[type=number]{min-width:0;width:100%;height:24px;padding:0 4px;line-height:22px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:5px}
+.lampLabel,.lampHint{font-size:11.5px;color:var(--muted);line-height:1.3}
+.lampLabel{margin-right:4px}
+.lampHint{text-align:center}
+
 </style>
 
 
@@ -2618,7 +2643,7 @@ const VS_SCENE=MESH_IN+'layout(location=6)in vec4 aJoin0;layout(location=7)in ve
 const GL_VIS='uniform sampler2D uState;in vec2 vId;bool hid(){return texelFetch(uState,ivec2(int(vId.x+.5),0),0).r<.5||texelFetch(uState,ivec2(int(vId.y+.5),1),0).r<.5;}\n';
 const FS_SCENE=HEAD+GL_VIS+`uniform int uPeel;
 uniform highp sampler2D uPriorZ,uPriorColor;
-uniform sampler2D uLayer,uNm,uMap,uOther;uniform int uView,uHasNm,uOtherOn,uOtherPm;uniform float uRep;uniform vec3 uL,uBase,uEyeF,uLc,uLc2;uniform vec4 uLk;uniform sampler2D uBl,uAx;uniform int uCm;uniform vec4 uCmA,uCmE,uAxOn,uCmT;uniform vec3 uCmR,uCmG,uCmB;uniform vec3 uL2,uP2,uRim;uniform vec2 uP2k;uniform highp sampler2DShadow uShd;uniform mat4 uLVP;uniform vec4 uShP;centroid in vec2 vSurface;in vec2 vUv;in vec2 vUv2;in vec3 vN;in vec3 vP;out vec4 o;
+uniform sampler2D uLayer,uNm,uMap,uOther;uniform int uView,uHasNm,uOtherOn,uOtherPm;uniform float uRep;uniform vec3 uL,uBase,uLc,uLc2;uniform vec4 uEyeF;uniform vec4 uLk;uniform sampler2D uBl,uAx;uniform int uCm;uniform vec4 uCmA,uCmE,uAxOn,uCmT;uniform vec3 uCmR,uCmG,uCmB;uniform vec3 uL2,uP2,uRim;uniform vec2 uP2k;uniform highp sampler2DShadow uShd;uniform mat4 uLVP;uniform vec4 uShP;centroid in vec2 vSurface;in vec2 vUv;in vec2 vUv2;in vec3 vN;in vec3 vP;out vec4 o;
 float shadowF(vec3 Ng,vec3 Ln,float shift){if(uShP.x<.5)return 1.;float nl=dot(Ng,Ln);if(nl<=0.)return 1.;vec4 q=uLVP*vec4(vP+Ng*uShP.z+cross(Ng,Ln)*shift*uShP.z*16.,1.);vec3 s=q.xyz*.5+.5;if(any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.))))return 1.;float a=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)a+=texture(uShd,vec3(s.xy+vec2(float(i),float(j))*uShP.y*1.5,s.z-.0008));return mix(1.,a/9.,smoothstep(0.,.15,nl));}
 float cmV(vec3 p,float L){return clamp(p.x+(p.y-p.x)*pow(max(L,0.),p.z),0.,1.);}
 // Evaluate direct and hemispherical light in linear space. Offset is signed.
@@ -2856,7 +2881,7 @@ void main(){surfaceFootprint();if(hid())discard;vec4 cc=viewportColour();if(uOth
   if(uCmT.x<.5)mm.x=.5;if(uCmT.y<.5)mm.y=0.;if(uCmT.z<.5)mm.z=1.;if(uCmT.w<.5)mm.w=0.;}
  if(uView==1){vec3 N=normalize(vN);if(t.a>.5){vec3 d1=dFdx(vP),d2=dFdy(vP);vec2 u1=dFdx(vUv),u2=dFdy(vUv);vec3 p2=cross(d2,N),p1=cross(N,d1),T=p2*u1.x+p1*u2.x,B=p2*u1.y+p1*u2.y;float m=max(dot(T,T),dot(B,B));
    if(m>1e-30){vec3 Tt=cross(B,N);if(dot(Tt,T)<0.)Tt=-Tt;float tl=dot(Tt,Tt);if(tl>1e-30){Tt*=inversesqrt(tl);vec3 Bt=cross(N,Tt);if(dot(Bt,B)<0.)Bt=-Bt;vec3 q=t.xyz*2.-1.;N=normalize(Tt*q.x+Bt*q.y+N*max(q.z,.05));}}}
-  vec3 Ln=normalize(uL),L2=normalize(uL2),Lc2=uLc2,Vv=normalize(uEyeF-vP);if(uP2k.y>.5){vec3 dv=uP2-vP;float d2=max(dot(dv,dv),1e-8);L2=dv*inversesqrt(d2);Lc2*=min(uP2k.x/d2,4.);if(uGrade.x==0.&&uRim.z>0.){float fr=1.-max(dot(N,Vv),0.);Lc2*=mix(1.,min(fr*fr*2.2,1.6),uRim.z);}}float sh=shadowF(normalize(vN),Ln,uGrade.x>0.?(mm.x-.5)*uCmE.y:0.);if(uCm==1&&uGrade.x>0.){
+  vec3 Ln=normalize(uL),L2=normalize(uL2),Lc2=uLc2,Vv=normalize(uEyeF.xyz-uEyeF.w*vP);if(uP2k.y>.5){vec3 dv=uP2-vP;float d2=max(dot(dv,dv),1e-8);L2=dv*inversesqrt(d2);Lc2*=min(uP2k.x/d2,4.);if(uGrade.x==0.&&uRim.z>0.){float fr=1.-max(dot(N,Vv),0.);Lc2*=mix(1.,min(fr*fr*2.2,1.6),uRim.z);}}float sh=shadowF(normalize(vN),Ln,uGrade.x>0.?(mm.x-.5)*uCmE.y:0.);if(uCm==1&&uGrade.x>0.){
    c=environmentColor(c,N,Vv,Ln,L2,Lc2,mm,sh);
   }else if(uCm>0){vec3 al=c;c=al*uLk.z+cmLit(al,N,Ln,Vv,uLc,mm,uLk.w-uLk.z)*sh;if(uLc2.x+uLc2.y+uLc2.z>0.)c+=cmLitW(al,N,L2,Vv,Lc2,mm,.95,uRim.xy);}else{
   float d=dot(N,Ln)*.5+.5,dd=d*d;dd=mix(min(dd,.25),dd,sh);if(uLk.y>.5)c=vec3(.62);vec3 alb=c;c*=uLk.z+(uLk.w-uLk.z)*dd*uLc;if(uLk.x>0.)c+=uLc*pow(max(dot(N,normalize(Ln+Vv)),0.),42.)*uLk.x*smoothstep(0.,.25,dot(N,Ln))*sh;
@@ -6297,7 +6322,11 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  {const cm=composeMaps;gl.uniform1i(q.u.uCm,cm?(axV==='visible'?cmShowN():axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV&&axV!=='visible'?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
  {const o=scene.other,on=!!(o&&o.tex);bind(4,on?o.tex:whiteT,q.u.uOther);gl.uniform1i(q.u.uOtherOn,on?(uvPos(o.set)>uvPos(scene.uvPaint)?2:1):0);gl.uniform1i(q.u.uOtherPm,on&&o.snap?1:0);gl.uniform1f(q.u.uRep,on?o.rep:1);gl.uniform3fv(q.u.uBase,BASE_COL);}
- {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const D=(NB.light.d2||1.6)*bb.r;gl.uniform3f(q.u.uP2,bb.c[0]+L2[0]*D,bb.c[1]+L2[1]*D,bb.c[2]+L2[2]*D);gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);gl.uniform3fv(q.u.uEyeF,eye);if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,envOn?l.k:1.2);{const k1=typeof l.k==='number'?l.k:1;if(envOn)gl.uniform3fv(q.u.uLc,linearLamp(c1,k1));
+ {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const distance=lampRadius(true),D=distance*bb.r;gl.uniform3fv(q.u.uP2,lampPosition(bb,L2,distance));gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);// Parallel camera rays have a constant view vector across the model.
+ const parallel=VP[3]===0&&VP[7]===0&&VP[11]===0;
+ if(parallel)gl.uniform4f(q.u.uEyeF,-fwd[0],-fwd[1],-fwd[2],0);
+ else gl.uniform4f(q.u.uEyeF,eye[0],eye[1],eye[2],1);
+ if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,envOn?l.k:1.2);{const k1=typeof l.k==='number'?l.k:1;if(envOn)gl.uniform3fv(q.u.uLc,linearLamp(c1,k1));
  else gl.uniform3f(q.u.uLc,c1[0]*k1,c1[1]*k1,c1[2]*k1);}if(envOn)gl.uniform3fv(q.u.uLc2,linearLamp(c2,k2));
  else gl.uniform3f(q.u.uLc2,c2[0]*k2,c2[1]*k2,c2[2]*k2);gl.uniform3f(q.u.uRim,clamp(+l.rw||0,-.5,.5),clamp(+l.rs||0,0,1),clamp(+l.re||0,0,1));}else{gl.uniform3f(q.u.uRim,0,0,0);gl.uniform4f(q.u.uLk,0,0,.38,1.12);gl.uniform3f(q.u.uLc,1,1,1);gl.uniform3f(q.u.uLc2,0,0,0);}}
  gl.uniform1i(q.u.uPeel,0);bind(9,whiteT,q.u.uPriorZ);bind(10,whiteT,q.u.uPriorColor);
@@ -6324,7 +6353,7 @@ function drawScene0(toTex,blm,sampleVisible=false){pickBlock.valid=false;if(NB&&
 let syncTools,syncMapsPanel;
 function frame(){const f0=performance.now();liveAdj?.tick(f0);const bifSubmitted=bifTick?.();liveMips.frame++;if(typeof navStep==='function'&&NAVS)navStep(f0);const busy=dirty||!!S;posR=null;
  if(queuedCursor){const {e,m,stroke}=queuedCursor;queuedCursor=null;if(S&&S===stroke){moveRing(m);hud(e,true);}}
- if(stageChanged||(rebuildSurface&&!S)||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S?.kind==='grad'&&S.pending){gradDraw(S.pending);S.pending=null;}else if(S&&!S.kind&&flush())paintStep();if(dirty){if(!S){syncTools?.();syncMapsPanel?.();}if(depthDirty)renderDepth();drawScene();dirty=false;lapse.capture();studio.capture();selectionOverlay();surfacePreview();overview.changed();}overview.tick(f0);}bifSubmitted?.();if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
+ if(stageChanged||(rebuildSurface&&!S)||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S?.kind==='grad'&&S.pending){gradDraw(S.pending);S.pending=null;}else if(S&&!S.kind&&flush())paintStep();if(dirty){if(!S){syncTools?.();syncMapsPanel?.();}if(depthDirty)renderDepth();drawScene();lampEditor.draw();dirty=false;lapse.capture();studio.capture();selectionOverlay();surfacePreview();overview.changed();}overview.tick(f0);}bifSubmitted?.();if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
 var PF={on:false,n:0,f:0,dab:0,proj:0,comp:0,draw:0,max:0};window.__pf=PF;function pfFrame(){const fin=()=>{if(!PF.fb){PF.tx=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);PF.fb=mkFbo([PF.tx]);PF.px=new Uint8Array(4);}gl.bindFramebuffer(F,PF.fb);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PF.px);return performance.now();};let t0=fin(),did=false;if(S&&!S.kind){did=flush();const t1=fin();PF.dab+=t1-t0;if(did){const tr=tdTake();TR=tr;let t2,t3;try{project();t2=fin();PF.proj+=t2-t1;compose();t3=fin();PF.comp+=t3-t2;}finally{TR=null;}tdDone(tr);PF.n++;PF.max=Math.max(PF.max,t3-t0);}}const t4=fin();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;PF.draw+=fin()-t4;PF.f++;}}
 function pointAt(m){if(uvMode)return null;if(depthDirty)renderDepth();
  if(S&&!S.kind&&is3()){const {b,i}=dabPixel(m.gx,m.gy);return unprojectDepth(m.gx,m.gy,b.z[i]);}
@@ -11715,8 +11744,8 @@ function mountPaintOnly(g,b){
    pixel sul modello: le pendenze sono misurate in distanza reale (stessa forza ovunque, qualunque sia la densità delle UV)
    e le sfocature non attraversano i bordi delle isole. Il risultato si somma alla normal map del modello, se c'è. */
 var NB={tex:null,fbo:null,T:null,vm:null,vl:null,pts:null,rs:0,dn:true,info:null,show:false,stale:true,view:'flat',P:null,res:0,last:0,
- par:{detail:.48,softLimit:.55,k:1,wl:1.5,wm:1,wf:.3,scale:1,seam:0,cross:true,inv:false,base:1,base0:true,fmt:'gl'},light:{az:135,el:38,spec:.3,spin:false,col:'#ffffff',k:1,rim:false,col2:'#8fb4ff',rimK:1,opp:true,az2:315,el2:-38,d2:1.6,sh:false,ax:'v',rz:90,ro:28,rb:50,rw:0,rs:0,re:0}};NB.par0=JSON.parse(JSON.stringify(NB.par));NB.light0=JSON.parse(JSON.stringify(NB.light));
-try{const v=JSON.parse(localStorage.getItem('pan-normali-luce')||'null');if(v&&typeof v==='object')for(const k of['az','el','spec','col','k','rim','col2','rimK','opp','az2','el2','d2','sh','ax','rz','ro','rb','rw','rs','re'])if(typeof v[k]===typeof NB.light[k])NB.light[k]=v[k];}catch(err){}
+ par:{detail:.48,softLimit:.55,k:1,wl:1.5,wm:1,wf:.3,scale:1,seam:0,cross:true,inv:false,base:1,base0:true,fmt:'gl'},light:{az:135,el:38,spec:.3,spin:false,col:'#ffffff',k:1,rim:false,col2:'#8fb4ff',rimK:1,opp:true,az2:315,el2:-38,d1:1.28,d2:1.6,rax:'v',sh:false,ax:'v',rz:90,ro:28,rb:50,rw:0,rs:0,re:0}};NB.par0=JSON.parse(JSON.stringify(NB.par));NB.light0=JSON.parse(JSON.stringify(NB.light));
+try{const v=JSON.parse(localStorage.getItem('pan-normali-luce')||'null');if(v&&typeof v==='object')for(const k of['az','el','spec','col','k','rim','col2','rimK','opp','az2','el2','d1','d2','rax','sh','ax','rz','ro','rb','rw','rs','re'])if(typeof v[k]===typeof NB.light[k])NB.light[k]=v[k];}catch(err){}
 try{const v=JSON.parse(localStorage.getItem('pan-normali')||'null');if(v&&typeof v==='object'){for(const k in NB.par)if(typeof v[k]===typeof NB.par[k])NB.par[k]=v[k];}}catch(err){}
 /* v72. Le forme grandi e medie non sono più sfocature della texture (che si fermano a ogni taglio delle UV e lasciano il segno):
    la pittura viene raccolta in una griglia 3D attorno al modello, ammorbidita lì, e ogni pixel della texture ci legge la pendenza
@@ -11984,13 +12013,13 @@ function nbInit(){const pop=elx('div','nbpop isl'),hd=elx('header'),h=elx('h2','
   b.onclick=()=>{Object.assign(NB.light,{az,el,spec});(NB.ui||[]).forEach(f=>f());keepL();dirty=true;};presets.append(b);
  }
  f2.append(presets);nbAxUi(f2,()=>keepL());sl(f2,'nbAz','Direzione',NB.light,'az',0,360,1,dg,()=>{dirty=true;});sl(f2,'nbEl','Altezza',NB.light,'el',5,90,1,dg,()=>{dirty=true;});sl(f2,'nbSpec','Riflesso',NB.light,'spec',0,1,.01,pc,()=>{dirty=true;});
- const keepL=()=>{try{const l=NB.light;localStorage.setItem('pan-normali-luce',JSON.stringify({az:l.az,el:l.el,spec:l.spec,col:l.col,k:l.k,rim:l.rim,col2:l.col2,rimK:l.rimK,opp:l.opp,az2:l.az2,el2:l.el2,d2:l.d2,sh:l.sh,ax:l.ax,rz:l.rz,ro:l.ro,rb:l.rb,rw:l.rw,rs:l.rs,re:l.re}));}catch(err){}};
+ const keepL=NB.keepLight=()=>{try{const l=NB.light;localStorage.setItem('pan-normali-luce',JSON.stringify({az:l.az,el:l.el,spec:l.spec,col:l.col,k:l.k,rim:l.rim,col2:l.col2,rimK:l.rimK,opp:l.opp,az2:l.az2,el2:l.el2,d1:l.d1,d2:l.d2,rax:l.rax,sh:l.sh,ax:l.ax,rz:l.rz,ro:l.ro,rb:l.rb,rw:l.rw,rs:l.rs,re:l.re}));}catch(err){}};
  {const r=elx('div','row nbcol'),lb=elx('label','','Colore'),ci=elx('input');ci.type='color';ci.id='nbCol';ci.value=NB.light.col;lb.htmlFor='nbCol';ci.addEventListener('input',()=>{NB.light.col=ci.value;dirty=true;saveControl(keepL);});r.append(lb,ci);f2.appendChild(r);
   sl(f2,'nbMainK','Forza',NB.light,'k',0,2.5,.01,pc,()=>{dirty=true;});
-  const ck=elx('label','chk'),cb=elx('input');cb.type='checkbox';cb.id='nbRim';cb.checked=NB.light.rim;ck.append(cb,'Controluce');ck.title=T('Seconda luce: sta sempre dietro al modello rispetto a chi guarda, anche quando lo giri, e lo illumina da dietro passando dal materiale come la principale. Non fa ombre.');f2.appendChild(ck);
+  const ck=elx('label','chk'),cb=elx('input');cb.type='checkbox';cb.id='nbRim';cb.checked=NB.light.rim;ck.append(cb,'Controluce');ck.title=LANG==='it'?'La seconda luce può seguire la camera o restare fissa sul modello. Non proietta ombre.':'The rim can follow the camera or stay fixed to the model. It casts no shadows.';f2.appendChild(ck);
   {const s1=elx('label','chk'),sc=elx('input');sc.type='checkbox';sc.id='nbShadow';sc.checked=!!NB.light.sh;s1.append(sc,'Ombre portate della luce principale');f2.insertBefore(s1,ck);sc.addEventListener('change',()=>{NB.light.sh=sc.checked;dirty=true;keepL();});}
   const rO=elx('label','chk'),oc=elx('input');oc.type='checkbox';oc.id='nbOpp';oc.checked=NB.light.opp!==false;rO.append(oc,'Opposta alla principale');f2.appendChild(rO);
-  const rA2=sl(f2,'nbAz2','Direzione',NB.light,'rz',0,360,1,dg,()=>{dirty=true;}),rE2=sl(f2,'nbEl2','Angolo',NB.light,'rb',0,90,1,dg,()=>{dirty=true;}),rW=sl(f2,'nbRw','Avvolge',NB.light,'rw',-.5,.5,.01,v=>(v>0?'+':'')+Math.round(v*100)+'%',()=>{dirty=true;}),rS=sl(f2,'nbRs','Nitidezza',NB.light,'rs',0,1,.01,pc,()=>{dirty=true;}),rEd=sl(f2,'nbRe','Solo sui bordi',NB.light,'re',0,1,.01,pc,()=>{dirty=true;}),rD2=sl(f2,'nbD2','Lontananza',NB.light,'d2',.7,4,.05,v=>'×'+v.toFixed(2),()=>{dirty=true;});rD2.title=T('Quanto è lontana dal modello: più è vicina, più illumina solo i bordi vicini.');rA2.classList.add('nbsub');rE2.classList.add('nbsub');rD2.classList.add('nbsub');rA2.title=T('Da che lato arriva il controluce, visto da te: 90° dall’alto, 0° da destra.');rE2.title=T('Quanto il controluce si scosta da dietro verso quel lato: a 0° è esattamente dietro al modello, a 90° è di fianco.');rW.title=T('Fin dove arriva la luce girando attorno alle forme: valori negativi la tengono solo sui lati rivolti a lei, positivi la portano più verso di te.');rS.title=T('Quanto è netto il confine della zona illuminata. A zero segue la morbidezza del materiale.');rEd.title=T('Tiene la luce solo dove la superficie è vista di taglio, cioè sui bordi delle forme.');[rW,rS,rEd].forEach(r=>{r.classList.add('nbsub');});
+  const rA2=sl(f2,'nbAz2','Direzione',NB.light,'rz',0,360,1,dg,()=>{dirty=true;}),rE2=sl(f2,'nbEl2','Angolo',NB.light,'rb',0,180,1,dg,()=>{dirty=true;}),rW=sl(f2,'nbRw','Avvolge',NB.light,'rw',-.5,.5,.01,v=>(v>0?'+':'')+Math.round(v*100)+'%',()=>{dirty=true;}),rS=sl(f2,'nbRs','Nitidezza',NB.light,'rs',0,1,.01,pc,()=>{dirty=true;}),rEd=sl(f2,'nbRe','Solo sui bordi',NB.light,'re',0,1,.01,pc,()=>{dirty=true;}),rD2=sl(f2,'nbD2','Lontananza',NB.light,'d2',.05,6,.01,v=>'×'+v.toFixed(2),()=>{dirty=true;});rD2.title=T('Quanto è lontana dal modello: più è vicina, più illumina solo i bordi vicini.');rA2.classList.add('nbsub');rE2.classList.add('nbsub');rD2.classList.add('nbsub');rA2.title=LANG==='it'?'Direzione rispetto alla camera o attorno all’asse Y del modello.':'Direction relative to the camera or around the model Y axis.';rE2.title=LANG==='it'?'Rispetto alla camera, 0° dietro, 90° di lato, 180° davanti. Sul modello si misura da −Y a +Y.':'In camera space, 0° behind, 90° to the side, 180° in front. In model space, measured from −Y to +Y.';rW.title=T('Fin dove arriva la luce girando attorno alle forme: valori negativi la tengono solo sui lati rivolti a lei, positivi la portano più verso di te.');rS.title=T('Quanto è netto il confine della zona illuminata. A zero segue la morbidezza del materiale.');rEd.title=T('Tiene la luce solo dove la superficie è vista di taglio, cioè sui bordi delle forme.');[rW,rS,rEd].forEach(r=>{r.classList.add('nbsub');});
   oc.addEventListener('change',()=>{NB.light.opp=oc.checked;dirty=true;keepL();});
   const r2=elx('div','row nbcol'),l2=elx('label','','Colore'),c2=elx('input');c2.type='color';c2.id='nbCol2';c2.value=NB.light.col2;l2.htmlFor='nbCol2';c2.addEventListener('input',()=>{NB.light.col2=c2.value;dirty=true;saveControl(keepL);});r2.append(l2,c2);f2.appendChild(r2);
   const r3=sl(f2,'nbRimK','Forza',NB.light,'rimK',0,5,.01,pc,()=>{dirty=true;});
@@ -13071,8 +13100,16 @@ window.__setPivot=v=>{pivotOn=!!v;};window.__pivotPt=()=>pivot?pivot.slice():nul
 window.__nav={get st(){return{soft:NAVS.soft,rot:NAVS.rot,easing:!!NAVS.cs};},set soft(v){NAVS.soft=!!v;if(!v)camSnap();},set rot(v){NAVS.rot=v;},shown:()=>({...camNow()})};
 
 /* ---------- v79. Seconda luce con direzione e altezza sue; ombre portate della luce principale ---------- */
-/* v86-87: il controluce sta sempre oltre il modello rispetto a chi guarda; Direzione dice da che lato arriva, Angolo quanto si scosta da «esattamente dietro» verso quel lato (90° = di fianco) */
-function nbLight2(){const l=NB.light,a=(typeof l.rz==='number'?l.rz:90)*Math.PI/180,o=clamp(typeof l.rb==='number'?l.rb:50,0,90)*Math.PI/180,sx=Math.cos(a)*Math.sin(o),sy=Math.sin(a)*Math.sin(o),co=Math.cos(o);return[fwd[0]*co+camX[0]*sx+camY[0]*sy,fwd[1]*co+camX[1]*sx+camY[1]*sy,fwd[2]*co+camX[2]*sx+camY[2]*sy];}
+// At zero tilt the rim points along the view ray (the original camera rig).
+function nbLight2(){
+ const l=NB.light;
+ return nbFromBasis(nbBasis(l.rax),l.rz,clamp(l.rb,0,180)-90);
+}
+function lampRadius(rim){
+ const d=rim?NB.light.d2:NB.light.d1;
+ return Number.isFinite(d)?clamp(d,.05,6):(rim?1.6:1.28);
+}
+function lampPosition(bb,dir,d){return bb.c.map((v,i)=>v+dir[i]*bb.r*d);}
 /* ombre: profondità del modello vista dalla luce principale (luce lontana, proiezione ortogonale attorno al modello) */
 const VS_SHD=MESH_IN+'uniform mat4 uLVP;out vec2 vId,vUv,vUv2;void main(){vId=aId;vUv=aUv;vUv2=aUv2;gl_Position=uLVP*vec4(aPos,1.);}';
 const FS_SHD=HEAD+GL_VIS+`in vec2 vUv,vUv2;uniform sampler2D uLayer,uOther;uniform float uRep;out vec4 o;
@@ -13140,7 +13177,7 @@ function setupStudioLooks(row){
   v.bl={...lookDefaults().bl};
   if(p){
    const [az,el,col,k]=p.key,[rz,rb,col2,rimK]=p.edge;
-   Object.assign(v.light,{az,el,col,k,rz,rb,col2,rimK,rim:rimK>0,ax:'v',sh:true,opp:false,d2:2,rw:0,rs:.25,re:.85});
+   Object.assign(v.light,{az,el,col,k,rz,rb,col2,rimK,rim:rimK>0,ax:'v',rax:'v',d1:1.28,sh:true,opp:false,d2:2,rw:0,rs:.25,re:.85});
    Object.assign(v.bl,{profile:id,on:p.glow[0]>0,k:p.glow[0],threshold:p.glow[1]});
   }else{
    if(v.classic&&v.light&&v.classic.light&&CM.bl.profile!=='classic'){
@@ -13314,13 +13351,13 @@ window.__adj={get hsrc(){return ADJ_HSRC;}};
 
 /* ---------- v82. Asse attorno a cui gira la luce: la vista (come prima) oppure X, Y o Z del modello ---------- */
 const NB_AXES={x:[[0,1,0],[0,0,1],[1,0,0]],y:[[0,0,1],[1,0,0],[0,1,0]],z:[[1,0,0],[0,1,0],[0,0,1]]};
-function nbBasis(){const k=NB.light.ax;if(NB_AXES[k])return NB_AXES[k];return[camX,camY,[-fwd[0],-fwd[1],-fwd[2]]];}
+function nbBasis(k=NB.light.ax){if(Object.hasOwn(NB_AXES,k))return NB_AXES[k];return[camX,camY,[-fwd[0],-fwd[1],-fwd[2]]];}
 function nbFromBasis(B,az,el){const a=az*Math.PI/180,e=el*Math.PI/180,ca=Math.cos(a)*Math.cos(e),sa=Math.sin(a)*Math.cos(e),se=Math.sin(e),[u,w,A]=B;return[u[0]*ca+w[0]*sa+A[0]*se,u[1]*ca+w[1]*sa+A[1]*se,u[2]*ca+w[2]*sa+A[2]*se];}
-function nbToBasis(B,v){const d=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],[u,w,A]=B,n=Math.hypot(v[0],v[1],v[2])||1;const e=Math.asin(clamp(d(v,A)/n,-1,1))*180/Math.PI;let a=Math.atan2(d(v,w),d(v,u))*180/Math.PI;if(Math.abs(e)>89.5)a=0;return[(a+360)%360,e];}
-/* l'altezza della principale scende sotto zero solo quando la luce è legata al modello */
-function nbElMin(){return NB_AXES[NB.light.ax]?-90:5;}
-function nbSetAxis(k,save){const l=NB.light;if(!NB_AXES[k])k='v';if(l.ax===k)return;try{updateVP();}catch(err){}const v1=nbLight();l.ax=k;const B=nbBasis();
- let [a,e]=nbToBasis(B,v1);e=Math.max(nbElMin(),e);l.az=Math.round(a);l.el=Math.round(e);
+function nbToBasis(B,v){const d=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],[u,w,A]=B,n=Math.hypot(v[0],v[1],v[2])||1;const e=Math.asin(clamp(d(v,A)/n,-1,1))*180/Math.PI;let a=Math.atan2(d(v,w),d(v,u))*180/Math.PI;if(Math.abs(e)>89.999999)a=0;return[(a+360)%360,e];}
+// Preserve the full sphere after moving the light behind the model.
+function nbElMin(){return NB_AXES[NB.light.ax]||NB.light.el<5?-90:5;}
+function nbSetAxis(k,save){const l=NB.light;if(!Object.hasOwn(NB_AXES,k))k='v';if(l.ax===k)return;try{updateVP();}catch(err){}const v1=nbLight();l.ax=k;const B=nbBasis();
+ const [a,e]=nbToBasis(B,v1);l.az=a;l.el=e;
  (NB.ui||[]).forEach(f=>f());dirty=true;if(save)save();}
 function nbAxUi(root,save){const row=elx('div','row nbax'),lb=elx('label','','Gira attorno a'),seg=elx('div','seg nbaxseg');seg.id='nbAx';seg.setAttribute('role','group');
  row.title=T('Vista: la luce segue la camera. X, Y o Z: la luce resta ferma rispetto al modello e Direzione la fa girare attorno a quell’asse; Altezza la porta verso l’asse.');
@@ -13469,6 +13506,383 @@ function cmShowUi(){if(cmShowBarEl)cmShowBarEl.sync();const m={off:'o',r:'r',g:'
  {const sp=$('#nbSpin'),ax=document.querySelector('.row.nbax');if(sp&&ax){const old=sp.parentNode;sp.textContent='';sp.className='ib nbspin';sp.title='Fai girare la luce';sp.setAttribute('aria-label','Fai girare la luce');sp.appendChild(icon('i-spin'));ax.appendChild(sp);if(old&&!old.children.length)old.hidden=true;}}
  /* entrando e uscendo da Compose l'elenco dei livelli cambia forma */
  Object.defineProperty(window.__perf||(window.__perf={}),'ly',{configurable:true,get:()=>({mode:lyMode(),shut:{...LY.shut},rows:[...document.querySelectorAll('#layerList>*')].map(e=>e.classList.contains('lyh')?'#'+e.dataset.t:e.classList.contains('ax0')?'0'+e.dataset.t:e.id==='nrmRow0'?'0n':e.dataset.i!==undefined?lyT(layers[+e.dataset.i])+':'+layers[+e.dataset.i].name:e.dataset.g?'g':'?')})});})();
+
+// The directional light uses a handle on its ray. Only the rim is a point
+// source. All edits are expressed relative to the model's bounding sphere.
+const lampEditor=(()=>{
+ const tr=(it,en)=>LANG==='it'?it:en;
+ // Scope ambiguous translations (e.g. Ruota / mouse wheel) to this editor.
+ const labels={'Luci':'Lighting'};
+ const ui=(it,en)=>{labels[it]=en;return it;};
+ I18N_CTX.unshift(['.lampTools,.lampOpen,.cmLighting',labels]);
+ document.addEventListener('pan-language',()=>{dirty=true;});
+ const names=['Light','Rim'],letters=['X','Y','Z'];
+ const colors=['#ff706c','#9ad969','#5baeff'],inks=['#ffd574','#91c9ff'];
+ const axes=[[1,0,0],[0,1,0],[0,0,1]];
+ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+ const plus=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k);
+ const unit=(a,k=1)=>a.map(v=>v*k/(Math.hypot(...a)||1));
+ const perp=a=>[-a[1],a[0]];
+ const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+ const l=NB.light;
+ const hud=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ hud.id='lampHUD';hud.setAttribute('aria-hidden','true');stage.append(hud);
+ let visible=false,selected=0,mode='move',drag=null,geometry=null,framed=null,lastKey='';
+ let lastStrength=1;
+ const tools=elx('div','lampTools'),switches=[],fields=[];
+ const row=()=>{const r=elx('div','lampRow');tools.append(r);return r;};
+ function button(parent,id,text,title,fn,cls=''){
+  const b=elx('button','btn '+cls,text);b.type='button';b.id=id;
+  b.title=title;b.setAttribute('aria-label',title);b.onclick=fn;
+  parent.append(b);return b;
+ }
+ function position(i){
+  const dir=i?nbLight2():nbLight();
+  return dir.map(v=>v*lampRadius(i));
+ }
+ function world(i){return i?l.rax==='y':Object.hasOwn(NB_AXES,l.ax);}
+ function active(i){return i?l.rim&&l.rimK>0:l.k>0;}
+ function axisChange(v,i,value){
+  const limit=Math.sqrt(Math.max(0,36-v.reduce((sum,c,j)=>sum+(j===i?0:c*c),0)));
+  v[i]=clamp(value,-limit,limit);
+ }
+ function write(i,v){
+  const len=Math.hypot(...v);
+  if(!Number.isFinite(len)||len<1e-6)return;
+  const [a,e]=nbToBasis(nbBasis(i?l.rax:l.ax),v);
+  if(i)Object.assign(l,{d2:clamp(len,.05,6),rz:a,rb:e+90});
+  else Object.assign(l,{d1:clamp(len,.05,6),az:a,el:e});
+  l.spin=false;
+  dirty=true;
+ }
+ function sync(){
+  syncLightingUi();dirty=true;
+ }
+ function commit(){
+  sync();NB.keepLight();autosaveSoon();
+ }
+ function choose(i){
+  selected=i;
+  if(CM.on)__cm.tab(i?'rim':'light');
+  else $('#nbTab_'+(i?'k':'l')).click();
+  dirty=true;
+ }
+ function anchor(fixed){
+  if(world(selected)===fixed)return;
+  updateVP();
+  const v=position(selected);
+  l[selected?'rax':'ax']=fixed?'y':'v';
+  write(selected,v);commit();
+ }
+ const lamps=row();
+ const select=names.map((name,i)=>{
+  const b=button(lamps,'lamp'+name,name,ui('Seleziona '+name,'Select '+name),()=>choose(i),'lampSelect');
+  b.style.setProperty('--beam',inks[i]);return b;
+ });
+ const power=button(lamps,'lampPower','',ui('Accendi o spegni','Turn on or off'),()=>{
+  if(selected){l.rim=!active(1);if(l.rim&&l.rimK===0)l.rimK=1;}
+  else if(l.k>0){lastStrength=l.k;l.k=0;}
+  else l.k=lastStrength;
+  commit();
+ });
+ power.innerHTML='<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2v7M5 5a7 7 0 1 0 10 0"/></svg>';
+ const fit=button(lamps,'lampFit',ui('Inquadra','Frame'),ui('Inquadra entrambe le luci o torna alla vista precedente','Frame both lights or restore the previous view'),()=>{
+  if(framed){Object.assign(cam,framed.view);framed=null;}
+  else{
+   const bb=meshBounds();if(!bb)return;
+   framed={view:{dist:cam.dist,tx:cam.tx,ty:cam.ty,tz:cam.tz},src:mesh.src};
+   const {area:a,rect:r}=geometry;
+   const focal=.5*r.height/Math.tan(FOV/2);
+   let dist=bb.r*(1+focal/Math.max(60,.43*Math.min(r.height,r.width)));
+   // Fit the two actual handle projections, leaving clearance for their axes.
+   for(const i of [0,1]){
+    const v=position(i),x=dot(v,camX),y=dot(v,camY);
+    const dx=Math.max(48,x<0?r.width/2-a.left:a.right-r.width/2);
+    const dy=Math.max(48,y>0?r.height/2-a.top:a.bottom-r.height/2);
+    const z=cam.ortho?0:dot(v,fwd);
+    dist=Math.max(dist,bb.r*(1.12*focal*Math.max(Math.abs(x)/dx,Math.abs(y)/dy)-z));
+   }
+   Object.assign(cam,{tx:bb.c[0],ty:bb.c[1],tz:bb.c[2],dist:clamp(dist,ZMIN,12)});
+  }
+  camSnap();viewName();dirty=depthDirty=true;
+ });
+ const ops=row();
+ const move=button(ops,'lampMove',ui('Sposta','Move'),ui('Trascina le frecce o il disco centrale','Drag the arrows or the centre disc'),()=>{mode='move';dirty=true;});
+ const rotate=button(ops,'lampRotate',ui('Ruota','Rotate'),ui('Ruota attorno al centro del modello','Orbit around the centre of the model'),()=>{mode='rotate';dirty=true;});
+ const anchorRow=row();
+ anchorRow.append(elx('span','lampLabel',ui('Riferimento','Relative to')));
+ const model=button(anchorRow,'lampModel',ui('Modello','Model'),ui('La luce resta fissa sul modello','Keep light fixed to the model'),()=>anchor(true));
+ const camera=button(anchorRow,'lampCamera','Camera',ui('La luce segue la camera','Light follows the camera'),()=>anchor(false));
+ const coords=row();
+ coords.title=ui('Coordinate rispetto al centro, in raggi del modello','Coordinates from the centre, in model radii');
+ letters.forEach((name,i)=>{
+  const lab=elx('label','',name),n=elx('input');
+  lab.style.color=colors[i];n.type='number';n.min=-6;n.max=6;n.step=.01;n.id='lamp'+name;
+  n.setAttribute('aria-label',ui(name+' · '+coords.title,name+' · '+labels[coords.title]));
+  let abandon=false;
+  n.onfocus=()=>{abandon=false;};
+  n.onkeydown=e=>{
+   e.stopPropagation();
+   if(e.key==='Escape'){abandon=true;n.value=position(selected)[i].toFixed(2);n.blur();}
+   if(e.key==='Enter')n.blur();
+  };
+  n.onchange=()=>{
+   const v=position(selected);
+   if(!abandon&&Number.isFinite(n.valueAsNumber)){
+    axisChange(v,i,n.valueAsNumber);write(selected,v);commit();
+   }
+   n.value=position(selected)[i].toFixed(2);
+  };
+  n.onblur=()=>{dirty=true;};
+  lab.append(n);coords.append(lab);fields.push(n);
+ });
+ const hint=elx('div','lampHint');tools.append(hint);
+ const hosts=[$('#nbPop .nbtabs'),$('#cmPop .cmLighting')];
+ for(const [index,host] of hosts.entries()){
+  const b=button(index?host:$('#nbPop header'),'lampOpen'+index,ui('Luci 3D','3D lights'),ui('Mostra o nascondi le luci nella vista 3D','Show or hide lights in the 3D view'),()=>{
+   if(uvMode){say(tr('Torna alla vista 3D per posizionare le luci.','Switch to 3D view to place lights.'));return;}
+   if(index&&CM.show!=='all')lyShow('all');
+   if(!index&&NB.view==='map')$('#nbPop button[data-v="paint"]')?.click();
+   visible=tools.hidden||!visible;
+   if(visible)choose(selected);
+   dirty=true;
+  },'lampOpen');
+  if(!index){b.previousElementSibling.before(b);b.onpointerdown=e=>e.stopPropagation();}
+  switches.push(b);
+  new MutationObserver(()=>{dirty=true;}).observe(host.closest('.nbpop'),{attributes:true,attributeFilter:['hidden']});
+ }
+ for(const [id,i] of [['cmTab_light',0],['cmTab_rim',1],['nbTab_l',0],['nbTab_k',1]]){
+  $('#'+id).addEventListener('click',()=>{selected=i;dirty=true;});
+ }
+ tools.hidden=true;
+ function pressed(el,on){
+  if(el.getAttribute('aria-pressed')!==String(on))el.setAttribute('aria-pressed',String(on));
+ }
+ function updateTools(){
+  const v=position(selected);
+  for(let i=0;i<2;i++){
+   pressed(select[i],i===selected);
+   select[i].classList.toggle('lampOff',!active(i));
+  }
+  pressed(power,active(selected));pressed(fit,!!framed);
+  const title=framed?tr('Torna','Back'):tr('Inquadra','Frame');
+  if(fit.textContent!==title)fit.textContent=title;
+  if(drag?.changed){
+   const controls=selected?[['nbAz2',l.rz],['nbEl2',l.rb],['nbD2',l.d2]]:[['nbAz',l.az],['nbEl',l.el]];
+   for(const [id,value] of controls){
+    const input=$('#'+id);
+    if(id==='nbEl')input.min=nbElMin();
+    input.value=value;
+    input.nextElementSibling.textContent=id==='nbD2'?'×'+value.toFixed(2):Math.round(value)+'°';
+   }
+  }
+  pressed(move,mode==='move');pressed(rotate,mode==='rotate');
+  pressed(model,world(selected));pressed(camera,!world(selected));
+  fields.forEach((f,i)=>{if(document.activeElement!==f&&f.value!==v[i].toFixed(2))f.value=v[i].toFixed(2);});
+  const label=!active(selected)?tr('Luce spenta. Premi il tasto di accensione.','Light off. Press the power button to enable it.'):
+   selected?tr('Puntiforme · distanza ','Point light · distance ')+Math.hypot(...v).toFixed(2)+' R':
+    tr('Direzionale · la distanza non cambia la forza','Directional · distance does not affect intensity');
+  if(hint.textContent!==label)hint.textContent=label;
+ }
+ // Coordinates are CSS pixels. Project through the very same VP as drawModel.
+ function projection(bb){
+  const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;
+  const area={left:14,right:w-14,top:14,bottom:h-14};
+  for(const node of document.querySelectorAll('.dk:not([hidden]),.nbpop:not([hidden]),.bar>.isl,.foot')){
+   const b=node.getBoundingClientRect();
+   if(!b.width||!b.height)continue;
+   const x=b.left-rect.left,y=b.top-rect.top,r=x+b.width,d=y+b.height;
+   if(d<0||y>=h||r<0||x>=w)continue;
+   if(d<h*.13)area.top=Math.max(area.top,d+10);
+   else if(y>h*.82)area.bottom=Math.min(area.bottom,y-10);
+   else if(r<w*.48)area.left=Math.max(area.left,r+10);
+   else if(x>w*.52)area.right=Math.min(area.right,x-10);
+  }
+  const pad=Math.min(92,Math.max(28,Math.min(area.right-area.left,area.bottom-area.top)*.2));
+  area.left+=pad;area.right-=pad;area.top+=pad;area.bottom-=pad;
+  if(area.right<=area.left){area.left=.18*w;area.right=.82*w;}
+  if(area.bottom<=area.top){area.top=.18*h;area.bottom=.82*h;}
+  function project(p){
+   const f=i=>VP[i]*p[0]+VP[i+4]*p[1]+VP[i+8]*p[2]+VP[i+12];
+   const z=f(3),k=.5/Math.max(.001,z);
+   return {xy:[w*(.5+k*f(0)),h*(.5-k*f(1))],z};
+  }
+  const origin=project(bb.c).xy;
+  const within=([x,y])=>[clamp(x,area.left,area.right),clamp(y,area.top,area.bottom)];
+  const pivot=within(origin);
+  const lamps=names.map((name,i)=>{
+   const v=position(i),pt=project(lampPosition(bb,v,1));
+   const delta=plus(pt.xy,pivot,-1);
+   const ratio=(n,a,b)=>Math.abs(n)<.001?1:(n>0?b:a)/n;
+   const scale=clamp(Math.min(ratio(delta[0],area.left-pivot[0],area.right-pivot[0]),
+    ratio(delta[1],area.top-pivot[1],area.bottom-pivot[1])),0,1);
+   return {pos:plus(pivot,delta,scale),v,clip:scale<.999||pt.z<0,z:pt.z,delta};
+  });
+  const a=lamps[selected],b=lamps[1-selected];
+  if(Math.hypot(...plus(a.pos,b.pos,-1))<52){
+   b.pos=within(plus(a.pos,[a.pos[0]>(area.left+area.right)/2?-100:100,0]));b.clip=true;
+  }
+  const pixels=bb.r*h/(2*Math.tan(FOV/2)*(camNow().ortho?camNow().dist:Math.max(.1,a.z)));
+  return {rect,lamps,pivot,origin,area,pixels,bb,axes:[]};
+ }
+ const pair=v=>v.map(x=>x.toFixed(2)).join(',');
+ const path=(p,q)=>'M'+pair(p)+' L'+pair(q);
+ const stroke=(d,c,w=2,extra='')=>'<path d="'+d+'" stroke="#101016" opacity=".65" stroke-width="'+(w+2)+'" '+extra+'/>'+
+  '<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" '+extra+'/>';
+ const txt=(p,t,c)=>'<text x="'+p[0]+'" y="'+p[1]+'" fill="'+c+'">'+t+'</text>';
+ function arrow(g,i){
+  const lamp=g.lamps[selected],origin=lamp.pos,axis=axes[i];
+  const distance=camNow().ortho||lamp.clip?0:dot(axis,fwd)*g.bb.r/Math.max(.1,lamp.z);
+  const d=[dot(axis,camX)*g.pixels-(origin[0]-g.rect.width/2)*distance,
+           -dot(axis,camY)*g.pixels-(origin[1]-g.rect.height/2)*distance];
+  // When looking straight along an axis, expose a diagonal depth handle.
+  const length=Math.hypot(...d),parallel=length<g.pixels*.16;
+  const u=parallel?unit([-.7,Math.sign(fwd[i])||1]):unit(d);
+  // On axis-aligned views two positive axes can project to the same ray.
+  // Show the negative arrow in that case, preserving the world-space drag.
+  const reverse=g.axes.some(a=>dot(a.draw,u)>.925);
+  const draw=reverse?unit(u,-1):u;
+  const n=perp(draw),at=s=>plus(origin,draw,s),tip=at(67),base=at(54);
+  g.axes[i]={u,draw,scale:parallel?g.pixels:Math.max(1,length),distance:parallel?0:distance};
+  const c=colors[i],line=path(at(13),tip),hot=path(at(16),at(82));
+  return '<g data-axis="'+i+'">'+stroke(line,c,2.6)+
+   '<path d="M'+pair(tip)+' L'+pair(plus(base,n,5.6))+' L'+pair(plus(base,n,-5.6))+' Z" fill="'+c+'"/>'+
+   txt(at(79),(reverse?'−':'')+letters[i],c)+'<path class="lampHit" d="'+hot+'"/></g>';
+ }
+ function orbit(g,i){
+  // Project a unit circle in the plane normal to each world axis. Retain
+  // a narrow pickable ellipse even when the plane is viewed edge-on.
+  const a=(i+1)%3,b=(i+2)%3;
+  let u=[camX[a],-camY[a]],v=[camX[b],-camY[b]];
+  if(Math.abs(cross(u,v))<.17){
+   const sign=cross(u,v)<0?-1:1;
+   if(dot(u,u)>dot(v,v))v=plus(v,perp(u),(sign*.17-cross(u,v))/dot(u,u));
+   else u=plus(u,perp(v),(cross(u,v)-sign*.17)/dot(v,v));
+  }
+  const at=t=>plus(plus(g.pivot,u,95*Math.cos(t)),v,95*Math.sin(t));
+  let d='';
+  for(let k=0;k<96;k++)d+=(k?' L':'M')+pair(at(k*Math.PI/48));
+  d+=' Z';
+  g.axes[i]={u,v};
+  return '<g data-axis="'+i+'">'+stroke(d,colors[i],2.4)+
+   txt(at([.5,2.6,4.2][i]),letters[i],colors[i])+'<path class="lampHit" d="'+d+'"/></g>';
+ }
+ function marker(g,i){
+  const {pos,clip}=g.lamps[i],c=inks[i],on=active(i),isSel=selected===i;
+  const origin=g.pivot;
+  const [dx,dy]=g.lamps[i].delta;
+  const bearing='→↘↓↙←↖↑↗'[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+  const tint=on?c:'#c3c4cb',name=names[i]+(on?'':' · OFF')+(clip?' '+bearing:'');
+  const labelWidth=name.length*7+14;
+  // Place the tag in a free quadrant so a label cannot steal an axis drag.
+  const dxLabel=pos[0]>origin[0]?34:-34,dyLabel=pos[1]>origin[1]?31:-31;
+  let labelX=dxLabel,labelPos=dyLabel,best=-1;
+  if(mode==='move'&&isSel){
+   const choices=[[dxLabel,dyLabel],[-dxLabel,dyLabel],[dxLabel,-dyLabel],[-dxLabel,-dyLabel],[0,46],[0,-46],[57,0],[-57,0]];
+   for(const [x,y] of choices){
+    let gap=100;
+    for(const axis of g.axes)for(let k=12;k<=82;k+=5){
+     const u=Math.max(0,Math.abs(axis.draw[0]*k-x)-labelWidth/2);
+     const v=Math.max(0,Math.abs(axis.draw[1]*k-y)-10);
+     gap=Math.min(gap,u*u+v*v);
+    }
+    if(gap>best){best=gap;labelX=x;labelPos=y;}
+    if(best>=100)break;
+   }
+  }
+  const icon=i?'<path d="M0 -7A7 7 0 1 0 0 7Q-8 0 0 -7M3 -6Q9 0 3 6" stroke="'+tint+'" stroke-width="1.6"/>':
+   '<circle r="4" fill="'+tint+'"/>'+Array.from({length:8},(_,k)=>'<path d="M0 -6V-8" transform="rotate('+45*k+')" stroke="'+tint+'" stroke-width="1.7"/>').join('');
+  return '<g class="lampMarker" data-lamp="'+i+'" transform="translate('+pair(pos)+')">'+
+   '<circle r="14" fill="#222329" stroke="'+tint+'" stroke-width="'+(isSel?2.5:1.4)+'"/>'+icon+
+   '<rect x="'+(labelX-labelWidth/2)+'" y="'+(labelPos-10)+'" rx="6" width="'+labelWidth+'" height="20" fill="#1b1b20" stroke="'+tint+'" stroke-opacity=".5"/>'+
+   txt([labelX,labelPos],name,tint)+'</g>';
+ }
+ function draw(){
+  if(framed&&mesh?.src!==framed.src)framed=null;
+  if(!visible&&!lastKey)return;
+  const host=hosts[CM.on?1:0];
+  const show=!!(visible&&NB.show&&!noModel&&!uvMode&&!host.closest('.nbpop').hidden&&
+   (CM.on?CM.show==='all':NB.view!=='map'));
+  if(tools.hidden===show)tools.hidden=!show;
+  for(const b of switches)pressed(b,show);
+  if(!show){
+   if(lastKey){end(false);hud.replaceChildren();geometry=null;lastKey='';}
+   return;
+  }
+  if(tools.previousElementSibling!==host)host.after(tools);
+  const bb=meshBounds();if(!bb)return;
+  updateTools();
+  const g=projection(bb),key=[...VP,...bb.c,bb.r,...g.lamps.flatMap(p=>p.v),selected,mode,active(0),active(1),
+   ...Object.values(g.area),g.rect.left,g.rect.top,g.rect.width,g.rect.height].join('|');
+  if(key===lastKey)return;
+  lastKey=key;geometry=g;
+  let out='';
+  for(let i=0;i<2;i++){
+   const lamp=g.lamps[i],c=active(i)?inks[i]:'#aaa';
+   out+=stroke(path(lamp.pos,g.pivot),c,1.3,'stroke-dasharray="5 6"');
+   const u=unit(plus(g.pivot,lamp.pos,-1)),n=perp(u);
+   if(Math.hypot(...plus(g.pivot,lamp.pos,-1))>65){
+    const p=plus(lamp.pos,plus(g.pivot,lamp.pos,-1),.6);
+    out+=stroke(path(plus(plus(p,u,-8),n,4),p)+' L'+pair(plus(plus(p,u,-8),n,-4)),c,2);
+   }
+  }
+  out+='<circle cx="'+g.pivot[0]+'" cy="'+g.pivot[1]+'" r="4" fill="#26262b" stroke="white" stroke-width="1.5"/>';
+  for(let i=0;i<3;i++)out+=mode==='move'?arrow(g,i):orbit(g,i);
+  hud.innerHTML=out+marker(g,1-selected)+marker(g,selected);
+ }
+ function angle(g,idx,x,y){
+  const {u,v}=g.axes[idx],p=plus([x-g.rect.left,y-g.rect.top],g.pivot,-1);
+  const det=cross(u,v);
+  return Math.atan2(cross(u,p)/det,cross(p,v)/det);
+ }
+ function apply(e){
+  if(!drag||drag.id!==e.pointerId)return;
+  const {g,i,k,initial,x,y}=drag,delta=[e.clientX-x,e.clientY-y];
+  if(!drag.changed&&Math.hypot(...delta)<1.5)return;
+  let v=initial.slice();
+  if(k<0){
+   v=plus(plus(v,camX,delta[0]/g.pixels),camY,-delta[1]/g.pixels);
+  }else if(drag.rotate){
+   const t=angle(g,k,e.clientX,e.clientY)-angle(g,k,x,y);
+   const a=(k+1)%3,b=(k+2)%3;
+   v[a]=initial[a]*Math.cos(t)-initial[b]*Math.sin(t);
+   v[b]=initial[b]*Math.cos(t)+initial[a]*Math.sin(t);
+  }else{
+   const a=g.axes[k],s=dot(delta,a.u)/a.scale;
+   axisChange(v,k,v[k]+s/Math.max(.15,1-s*a.distance));
+  }
+  write(i,v);drag.changed=true;
+ }
+ function end(cancel){
+  if(!drag)return;
+  const d=drag;drag=null;
+  if(hud.hasPointerCapture(d.id))hud.releasePointerCapture(d.id);
+  if(!d.changed)return;
+  if(cancel){write(d.i,d.initial);sync();}
+  else commit();
+ }
+ hud.addEventListener('pointerdown',e=>{
+  if(e.button||!geometry||drag||S)return;
+  const lamp=e.target.closest('[data-lamp]'),axis=e.target.closest('[data-axis]');
+  if(!lamp&&!axis)return;
+  e.preventDefault();e.stopPropagation();
+  if(lamp&&selected!==+lamp.dataset.lamp){choose(+lamp.dataset.lamp);draw();}
+  const k=axis?+axis.dataset.axis:-1;
+  l.spin=false;$('#nbSpin').setAttribute('aria-pressed','false');
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,k,i:selected,initial:position(selected),g:geometry,rotate:mode==='rotate'};
+  hud.setPointerCapture(e.pointerId);
+ });
+ hud.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){e.preventDefault();apply(e);}});
+ hud.addEventListener('pointerup',e=>{if(e.pointerId===drag?.id){apply(e);end(false);}});
+ for(const type of ['pointercancel','lostpointercapture'])hud.addEventListener(type,e=>{if(e.pointerId===drag?.id)end(true);});
+ window.addEventListener('blur',()=>end(true));
+ window.addEventListener('keydown',e=>{
+  if(!drag||e.key!=='Escape')return;
+  e.stopImmediatePropagation();e.preventDefault();end(true);
+ },true);
+ return {draw};
+})();
+
 
 /* ---------- v84 (g). Guida di PAN: Aiuto → Guida (F1).
    I testi stanno tutti in GUIDE, capitolo per capitolo, in italiano e in inglese: per aggiornare la guida si cambia solo questo elenco.
@@ -13661,10 +14075,12 @@ const GUIDE=[
    '**With All** Layers is split into sections: Colour, Normal, Offset, Specular, Roughness, Tint. Each section opens and closes, has its own **+**, an eye that turns that texture off in the view, and a button to view it alone.',
    'The picker and Shift to blur work on the grey of the map you are looking at.']}},
  {id:'light',t:{it:'Luce, controluce, ombre e bagliore',en:'Light, rim light, shadows and bloom'},k:'luce direzione altezza asse vista x y z controluce rim ombre portate bloom bagliore gira',show:{pre:'v4light',sel:'#nbAx'},
-  b:{it:['Nelle viste Normali e Compose la scheda **Luce** regola la luce di prova:','- **Gira attorno a**: Vista (la luce segue la camera) oppure X, Y, Z (la luce resta ferma rispetto al modello e gira attorno a quell’asse);','- **Direzione**, **Altezza**, Colore e Forza della luce principale;','- **Ombre portate** della luce principale;','- **Controluce**, nella scheda con lo stesso nome: una seconda luce che sta sempre dietro al modello rispetto a chi guarda, da qualunque lato lo giri, e lo illumina da dietro passando dal materiale come la principale: accende i lati rivolti a lei, non tutto il profilo. **Angolo** dice quanto si scosta da dietro verso il lato scelto (0° esattamente dietro, 90° di fianco), **Avvolge** fin dove la luce gira attorno alle forme, **Nitidezza** quanto è netto il suo confine, **Solo sui bordi** la tiene sui profili. **Direzione** dice da che lato arriva (90° dall’alto); poi Lontananza, Colore e Forza. Non fa ombre.',
+  b:{it:['Nelle viste Normali e Compose la scheda **Luce** regola la luce di prova:','- **Gira attorno a**: Vista (la luce segue la camera) oppure X, Y, Z (la luce resta ferma rispetto al modello e gira attorno a quell’asse);','- **Direzione**, **Altezza**, Colore e Forza della luce principale;','- **Ombre portate** della luce principale;','- **Controluce**, nella scheda con lo stesso nome: una luce posizionale che può seguire la camera o restare fissa sul modello. **Angolo** dice quanto si scosta da dietro verso il lato scelto (0° esattamente dietro, 90° di fianco), **Avvolge** fin dove la luce gira attorno alle forme, **Nitidezza** quanto è netto il suo confine, **Solo sui bordi** la tiene sui profili. **Direzione** dice da che lato arriva (90° dall’alto); poi Lontananza, Colore e Forza. Non fa ombre.',
+   'Con **Luci 3D** scegli Light o Rim. Trascina le frecce di **Sposta** o il disco centrale per spostare la luce. Gli anelli di **Ruota** la fanno orbitare attorno al centro del modello. Le coordinate X, Y, Z sono in raggi del modello. Light è direzionale e la distanza del suo indicatore non cambia l’intensità. Rim è posizionale. **Modello** fissa la luce alla scena, **Camera** la fa seguire alla vista. Esc annulla il gesto.',
    'Più in fretta: **Maiusc e trascina sul vuoto** gira la direzione della luce (sul modello, Maiusc sfuma). L’icona con la freccia circolare, accanto alla scelta dell’asse, fa girare la luce da sola.',
    'In Compose, scheda Materiale, c’è il **bagliore** (bloom): vale solo per la vista, non finisce nelle texture.'],
-  en:['In the Normals and Compose views the **Light** tab sets the test light:','- **Rotate around**: View (the light follows the camera) or X, Y, Z (the light stays fixed to the model and turns around that axis);','- **Direction**, **Height**, Colour and Strength of the main light;','- **Cast shadows** from the main light;','- **Rim light**, in the tab with the same name: a second light that always stays behind the model as you look at it, whichever way you turn it, and lights it from behind through the material like the main one: it lights the sides facing it, not the whole outline. **Angle** says how far it moves from behind toward the chosen side (0° exactly behind, 90° side-on), **Wrap** how far the light reaches around the forms, **Sharpness** how hard its border is, **Edges only** keeps it on the outlines. **Direction** says which side it comes from (90° from above); then Distance, Colour and Strength. It casts no shadows.',
+  en:['In the Normals and Compose views the **Light** tab sets the test light:','- **Rotate around**: View (the light follows the camera) or X, Y, Z (the light stays fixed to the model and turns around that axis);','- **Direction**, **Height**, Colour and Strength of the main light;','- **Cast shadows** from the main light;','- **Rim light**, in the tab with the same name: a positional light that can follow the camera or stay fixed to the model. **Angle** says how far it moves from behind toward the chosen side (0° exactly behind, 90° side-on), **Wrap** how far the light reaches around the forms, **Sharpness** how hard its border is, **Edges only** keeps it on the outlines. **Direction** says which side it comes from (90° from above); then Distance, Colour and Strength. It casts no shadows.',
+   'Use **3D lights** to select Light or Rim. Drag the **Move** arrows or the centre disc to position a light. The **Rotate** rings orbit it around the centre of the model. X, Y and Z are in model radii. Light is directional, so its handle distance has no effect on intensity. Rim has a physical position. **Model** anchors the light to the scene and **Camera** follows the view. Esc cancels a drag.',
    'Faster: **Shift and drag on the empty area** turns the light direction (on the model, Shift blurs). The circular-arrow icon, next to the axis choice, makes the light spin by itself.',
    'In Compose, Material tab, there is **bloom**: it only affects the view, it does not end up in the textures.']}}]},
 {id:'io',t:{it:'Riferimento ed esportazione',en:'Reference and export'},topics:[
@@ -14173,7 +14589,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Cursori più fluidi nelle regolazioni ripetute di livelli, pennelli e normali. In Compose il controluce tiene conto della profondità del modello e il bloom si somma in luce lineare.','Smoother repeated adjustments to layers, brushes and normals. In Compose, rim lighting now accounts for model depth and bloom is blended in linear light.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('In Compose e Normali, apri Luci 3D per spostare Light e Rim con le frecce o ruotarle con gli anelli. Ogni luce può seguire la camera o restare fissa sul modello. Corretti i riflessi in vista ortografica.','Open 3D lights in Compose or Normals. Drag arrows to move Light and Rim or use rings to rotate them. Each light can follow the camera or stay fixed to the model. Corrected reflections in orthographic view.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -17417,7 +17833,7 @@ let refreshUI=0,refreshLate=0;
 function refreshAfterInput(e){
  // La barra aggiorna il composito direttamente. La profondità è invariata
  // e i ridisegni ritardati cadrebbero nel mezzo della presa successiva.
- if(e.target===canvas||e.target?.closest?.('#brushPop,.bifbar'))return;
+ if(e.target===canvas||e.target?.closest?.('#brushPop,.bifbar,#lampHUD,.lampTools'))return;
  // I parametri non spostano la camera. Evita altri due aggiornamenti
  // tardivi per ogni presa. Le regolazioni gestiscono la propria coda GPU.
  if(e.target?.closest?.(rangeTrack)){

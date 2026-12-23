@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 152,
+ "version": 153,
  "file": "index.html",
- "sha256": "0f1efd25e1e15957cbb46abbf996d95f27d773e9f405ba47108b86d8f3a2f2cb",
- "note": "Cursori più fluidi nelle regolazioni ripetute di livelli, pennelli e normali. In Compose il controluce tiene conto della profondità del modello e il bloom si somma in luce lineare."
+ "sha256": "eb91979edcda918d65dcb425170c2e10749348810eecd06ae4b14e52cc4c2e92",
+ "note": "In Compose e Normali, apri Luci 3D per spostare Light e Rim con le frecce o ruotarle con gli anelli. Ogni luce può seguire la camera o restare fissa sul modello. Corretti i riflessi in vista ortografica."
 }
