@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 150,
+ "version": 151,
  "file": "index.html",
- "sha256": "a9eece4f5692c88308cfa6c38ca88cd582b8e50daf1365e9db3df4c3daf7383b",
- "note": "PAN prepara pennelli, livelli e proiezioni 3D durante l’apertura. Su progetti con texture indipendenti riutilizza lo spazio di lavoro del secondo materiale anche dopo una pausa, per ridurre gli scatti con UberBrush e gli altri pennelli."
+ "sha256": "7ac8419444784c05e7bd4be83c555eafa2729bc58d6f9714d1732379905a3617",
+ "note": "Fondi se resta più fluido tra un rilascio e la presa successiva. In Compose PAN calcola le normali in background. Migliorate la ripresa del pennello dopo una pausa e la pittura tra materiali."
 }
