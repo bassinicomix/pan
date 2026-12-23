@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="151">
+<meta name="lab-version" content="152">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2622,13 +2622,35 @@ uniform sampler2D uLayer,uNm,uMap,uOther;uniform int uView,uHasNm,uOtherOn,uOthe
 float shadowF(vec3 Ng,vec3 Ln,float shift){if(uShP.x<.5)return 1.;float nl=dot(Ng,Ln);if(nl<=0.)return 1.;vec4 q=uLVP*vec4(vP+Ng*uShP.z+cross(Ng,Ln)*shift*uShP.z*16.,1.);vec3 s=q.xyz*.5+.5;if(any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.))))return 1.;float a=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)a+=texture(uShd,vec3(s.xy+vec2(float(i),float(j))*uShP.y*1.5,s.z-.0008));return mix(1.,a/9.,smoothstep(0.,.15,nl));}
 float cmV(vec3 p,float L){return clamp(p.x+(p.y-p.x)*pow(max(L,0.),p.z),0.,1.);}
 // Evaluate direct and hemispherical light in linear space. Offset is signed.
-uniform vec3 uSky,uMid,uFloor,uUp,uGrade;
+uniform vec3 uSky,uMid,uFloor,uGrade;
+uniform mat4 uVP;
+uniform highp sampler2D uRimDepth;
+uniform float uProbeSize;
+// Probe slightly towards the back light in the existing visibility buffer.
+// Convert its projected depth difference back to distance along the view ray.
+// This also works for orthographic views, without a second depth pass.
+float rimVisibility(vec3 light,vec3 view,float relief){
+ if(uProbeSize<=0.)return 1.;
+ float reach=uProbeSize*(1.5-smoothstep(-.5,.5,relief));
+ vec4 probe=uVP*vec4(vP+light*reach,1.);
+ if(probe.w<=.0001)return 0.;
+ vec2 uv=probe.xy*(.5/probe.w)+.5;
+ if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 1.;
+ float z=textureLod(uRimDepth,uv,0.).r;
+ if(z>=1.)return 1.;
+ float ndc=z*2.-1.;
+ vec4 ray=uVP*vec4(-view,0.);
+ float gap=(ndc*probe.w-probe.z)/max(.00001,ray.z-ndc*ray.w);
+ // Ease the transition where the probe meets the same surface.
+ return smoothstep(0.,max(.001,reach*.18),gap)*pow(clamp(2.*gap,0.,1.),.2);
+}
 vec3 linearRGB(vec3 rgb){
  return mix(rgb/12.92,pow((rgb+.055)/1.055,vec3(2.4)),step(vec3(.04045),rgb));
 }
 vec3 environmentColor(vec3 paint,vec3 n,vec3 view,vec3 sun,vec3 back,vec3 kick,vec4 maps,float shadow){
  vec3 base=linearRGB(paint);
- float height=dot(n,uUp);
+ // The sky is above the model, even when orbiting underneath it.
+ float height=n.y;
  vec3 ambient=mix(uMid,height>0.?uSky:uFloor,abs(height));
  float relief=maps.x-.5;
  float hard=min(.988,uCmE.x);
@@ -2646,14 +2668,22 @@ vec3 environmentColor(vec3 paint,vec3 n,vec3 view,vec3 sun,vec3 back,vec3 kick,v
  float filtered=power/(1.+variance*power);
  float shine=pow(clamp(dot(glossy,halfway),0.,1.),filtered)*(filtered+2.)/(power+2.);
  float y=dot(base,vec3(.30,.60,.10));
- vec3 tint=mix(vec3(1.),base/max(.002,y),maps.w);
+ vec3 tint=mix(vec3(1.),y>0.?base/max(.000001,y):vec3(1.),maps.w);
  vec3 reflection=key*tint*(shine*(1.-.95*rough)*maps.y*uCmE.w*uGrade.z);
- float grazing=1.-clamp(dot(n,view),0.,1.);
- float edge=pow(grazing,1.+3.*uRim.z);
- float side=clamp(.5+.5*dot(n,back)+uRim.x,0.,1.);
- float rim=pow(side,1.+4.*uRim.y)*mix(.25,1.,shadow)*mix(.15,edge,uRim.z);
- vec3 accent=kick*rim*min(1.7,.58+.045/max(.025,y));
- vec3 hdr=(base*(ambient+key+accent)+reflection)*uGrade.x;
+ vec3 accent=vec3(0.);
+ if(any(greaterThan(kick,vec3(0.)))){
+  float grazing=1.-clamp(dot(n,view),0.,1.);
+  float edge=pow(grazing,.45+3.*uRim.z);
+  float side=clamp(.5+.5*dot(n,back)+uRim.x,0.,1.);
+  float direction=pow(side,exp2(4.*uRim.y-1.));
+  float visible=mix(1.,rimVisibility(back,view,relief),smoothstep(0.,.85,uRim.z));
+  float albedoLight=dot(base,vec3(.2126,.7152,.0722));
+  float lift=.2*(1.+.045/max(.001,albedoLight));
+  accent=base*kick*(direction*edge*visible*lift*mix(.32,1.,shadow));
+  // Limit outgoing luminance while keeping the rim hue on saturated paint.
+  accent/=max(1.,dot(accent,vec3(.2126,.7152,.0722)));
+ }
+ vec3 hdr=(base*(ambient+key)+accent+reflection)*uGrade.x;
  float lum=dot(hdr,vec3(.2126,.7152,.0722));
  vec3 graded=mix(vec3(lum),hdr,mix(1.,uGrade.y,smoothstep(.005,.11,lum)));
  // Soft shoulder leaves low and mid tones almost linear.
@@ -4975,7 +5005,7 @@ function composeH(preview=false){const stack=mapPreview&&!mapPreview.ax?layers.c
 // Anche il cambio di materiale o di variante deve invalidare il riuso.
 let bifBase=null;
 function compose(prime=false,slider=null){
- cancelBifRelief();
+ cancelControlRelief();
  const prior=bifBase;bifBase=null;
  const cacheable=slider&&slider.layer===layers[active]&&active>0&&
   !S&&!CMT&&!adjHook&&!compOnly&&!mapPreview&&!noBelow&&!slider.layer.nrm&&!slider.layer.ax&&
@@ -6244,7 +6274,11 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  const envOn=cmOn&&!flatUV&&!toTex&&Object.hasOwn(studioLooks,CM.bl?.profile);
  // The transparency resolve uses unit 0 for an unmipped framebuffer.
  const colourUnit=13;
- environmentUniforms(q.u,envOn);bind(colourUnit,axV==='height'?NB.G.tex:comp[cIdx],q.u.uLayer);
+ environmentUniforms(q.u,envOn);
+ const probe=envOn&&!mini&&!depthDirty&&depthT&&NB.light.rim&&cmShowN()===1;
+ bind(14,probe?depthT:whiteT,q.u.uRimDepth);
+ gl.uniform1f(q.u.uProbeSize,probe ? .10*cam.dist:0);
+ bind(colourUnit,axV==='height'?NB.G.tex:comp[cIdx],q.u.uLayer);
  const vm0=toTex?2:cmOn?(flatUV?2:1):nbOn?(normalStyle==='map'||flatUV?3:1):displayMode===1&&flatUV?2:displayMode;
  const vm=vm0===4||vm0===10?1:vm0,bm=mini?.sampleMap||(vm>4?bakeMap[MAP_KEYS[vm-5]]:null);
  // La vista Colore e le mappe di geometria non campionano la normal.
@@ -6263,8 +6297,9 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
  {const cm=composeMaps;gl.uniform1i(q.u.uCm,cm?(axV==='visible'?cmShowN():axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV&&axV!=='visible'?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
  {const o=scene.other,on=!!(o&&o.tex);bind(4,on?o.tex:whiteT,q.u.uOther);gl.uniform1i(q.u.uOtherOn,on?(uvPos(o.set)>uvPos(scene.uvPaint)?2:1):0);gl.uniform1i(q.u.uOtherPm,on&&o.snap?1:0);gl.uniform1f(q.u.uRep,on?o.rep:1);gl.uniform3fv(q.u.uBase,BASE_COL);}
- {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const D=(NB.light.d2||1.6)*bb.r;gl.uniform3f(q.u.uP2,bb.c[0]+L2[0]*D,bb.c[1]+L2[1]*D,bb.c[2]+L2[2]*D);gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);gl.uniform3fv(q.u.uEyeF,eye);if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,envOn?l.k:1.2);{const k1=typeof l.k==='number'?l.k:1;if(envOn)gl.uniform3fv(q.u.uLc,c1.map(c=>(c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4))*k1));
- else gl.uniform3f(q.u.uLc,c1[0]*k1,c1[1]*k1,c1[2]*k1);}gl.uniform3f(q.u.uLc2,c2[0]*k2,c2[1]*k2,c2[2]*k2);gl.uniform3f(q.u.uRim,clamp(+l.rw||0,-.5,.5),clamp(+l.rs||0,0,1),clamp(+l.re||0,0,1));}else{gl.uniform3f(q.u.uRim,0,0,0);gl.uniform4f(q.u.uLk,0,0,.38,1.12);gl.uniform3f(q.u.uLc,1,1,1);gl.uniform3f(q.u.uLc2,0,0,0);}}
+ {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const D=(NB.light.d2||1.6)*bb.r;gl.uniform3f(q.u.uP2,bb.c[0]+L2[0]*D,bb.c[1]+L2[1]*D,bb.c[2]+L2[2]*D);gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);gl.uniform3fv(q.u.uEyeF,eye);if(nbOn){const l=NB.light,c1=nbRgb(l.col),c2=nbRgb(l.col2),k2=l.rim?l.rimK:0;gl.uniform4f(q.u.uLk,cmOn?0:l.spec,normalStyle==='flat'&&!cmOn?1:0,.28,envOn?l.k:1.2);{const k1=typeof l.k==='number'?l.k:1;if(envOn)gl.uniform3fv(q.u.uLc,linearLamp(c1,k1));
+ else gl.uniform3f(q.u.uLc,c1[0]*k1,c1[1]*k1,c1[2]*k1);}if(envOn)gl.uniform3fv(q.u.uLc2,linearLamp(c2,k2));
+ else gl.uniform3f(q.u.uLc2,c2[0]*k2,c2[1]*k2,c2[2]*k2);gl.uniform3f(q.u.uRim,clamp(+l.rw||0,-.5,.5),clamp(+l.rs||0,0,1),clamp(+l.re||0,0,1));}else{gl.uniform3f(q.u.uRim,0,0,0);gl.uniform4f(q.u.uLk,0,0,.38,1.12);gl.uniform3f(q.u.uLc,1,1,1);gl.uniform3f(q.u.uLc2,0,0,0);}}
  gl.uniform1i(q.u.uPeel,0);bind(9,whiteT,q.u.uPriorZ);bind(10,whiteT,q.u.uPriorColor);
  const protect=!flatUV&&!tilMode()&&!!coverageTex;
  bind(12,protect?coverageTex:whiteT,q.u.uCoverage);gl.uniform1i(q.u.uGrid,protect?G:0);
@@ -6349,7 +6384,7 @@ function wtHook(e){if(!WT.on||e.pointerType!=='mouse')return;
  if(e.type==='pointerdown'){if(e.button!==0)return;
   // I cursori usano la posizione soltanto. Evita l'IPC sincrono di WinTab
   // ad ogni campione, anche quando il driver simula un mouse.
-  if(e.target?.closest?.('.bifbar,input[type=range]')){WT.kind=null;return;}
+  if(e.target?.closest?.('.bifbar,'+rangeTrack)){WT.kind=null;return;}
   const r=wtNow();WT.t0=performance.now();WT.kind=!r?'mouse':r.age<150?((r.tip||r.tipSeen)?'pen':'wait'):'mouse';}
  else if(e.type==='pointermove'){if(!(e.buttons&1)||!WT.kind||WT.kind==='mouse')return;const r=wtNow();if(!r){WT.kind='mouse';return;}if(WT.kind==='wait'){if(r.tip||r.tipSeen)WT.kind='pen';else if(performance.now()-WT.t0>60)WT.kind='mouse';}}
  else if(WT.kind==='pen'||WT.kind==='wait')wtNow();}
@@ -7165,6 +7200,49 @@ const ADJ_NAMES=['','Tonalità e saturazione','Livelli','Curve','Bilanciamento c
 // I cursori nativi emettono anche change ad ogni ripetizione della freccia.
 // Mantieni l'anteprima live, ma esegui il lavoro finale una volta sola.
 let heldRange=null;
+// Una sosta a punta premuta non conclude la regolazione. Anche Livelli e
+// Curve usano maniglie personalizzate e possono perdere il rilascio.
+const rangeTrack='input[type=range],#lvIn,#lvOut,#curve';
+let rangePointer=null,penRange=null;
+// Chromium può inviare alla maniglia soltanto il primo mousedown della
+// penna. Cattura il puntatore reale e lascia al range il calcolo dello step.
+function movePenRange(e){
+ const p=penRange;
+ if(!p||e.pointerId!==rangePointer||e.clientX===p.x)return;
+ p.x=e.clientX;
+ const el=p.el,before=el.value;
+ el.valueAsNumber=p.min+(p.max-p.min)*clamp((e.clientX-p.left)/p.width,0,1);
+ if(el.value!==before)el.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function releaseRange(e){
+ if(rangePointer===null||(e?.pointerId!=null&&e.pointerId!==rangePointer))return;
+ if(e?.type==='pointerup')movePenRange(e);
+ const p=penRange;penRange=null;rangePointer=null;
+ if(p&&p.el.value!==p.start)p.el.dispatchEvent(new Event('change',{bubbles:true}));
+ if(controlRelief?.ready)dirty=true;
+}
+window.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return;
+ if(e.isPrimary)releaseRange();
+ const el=e.target;
+ if(!el?.closest?.(rangeTrack)||penRange)return;
+ rangePointer=e.pointerId;
+ if(e.pointerType!=='pen'||!e.isPrimary||!el.matches('input[type=range]:enabled'))return;
+ // In assenza di una cattura valida resta attivo il comportamento nativo.
+ try{el.setPointerCapture(e.pointerId);}catch{return;}
+ const r=el.getBoundingClientRect(),thumb=el.closest('#brushPop,.dk')?10:13;
+ const min=Number(el.min||0),max=Number(el.max||100),width=r.width-thumb;
+ if(width<=0||max<=min)return;
+ e.preventDefault();el.focus({preventScroll:true});
+ const left=r.left+thumb/2,offset=e.clientX-left-width*(el.valueAsNumber-min)/(max-min);
+ const grip=Math.abs(offset)<=thumb/2;
+ penRange={el,min,max,width,left:left+(grip?offset:0),start:el.value,x:grip?e.clientX:null};
+ movePenRange(e);
+},true);
+window.addEventListener('pointermove',movePenRange,true);
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,releaseRange,true);
+// Il cambio di focus tra due input non è un'uscita dalla finestra.
+for(const ev of ['blur','pagehide'])window.addEventListener(ev,releaseRange);
 const rangeCommits=new Set();
 function commitRange(el,fn){
  el.addEventListener('change',()=>{
@@ -7174,6 +7252,7 @@ function commitRange(el,fn){
 function endRangeKey(){
  if(!heldRange)return;
  heldRange=null;
+ if(controlRelief?.ready)dirty=true;
  const pending=[...rangeCommits];rangeCommits.clear();
  for(const fn of pending)fn();
 }
@@ -7229,7 +7308,7 @@ var liveAdj=(()=>{
  }
  function tick(t){
   if(!pending){
-   if(t>=until){if(preview)finish();if(fence)retire();}
+   if(t>=until){if(preview&&rangePointer===null)finish();if(fence)retire();}
    return;
   }
   if(curve&&curve.canvas?.isConnected){drawCurve(curve.layer,curve.canvas);curve.canvas=null;}
@@ -7241,7 +7320,7 @@ var liveAdj=(()=>{
   if(!pending&&!preview)return;
   preview=false;
   if(pending)compose();
-  if(NB?.show&&NB.stale)dirty=true;
+  if(NB?.show&&NB.stale){deferControlRelief();dirty=true;}
  }
  function bind(el){
   commitRange(el,finish);
@@ -7379,11 +7458,11 @@ function bindBif(id,key){
   const completed=drag;drag=null;bifDrags--;PERF.slider=2;
   bifStop=bifTick=null;releaseFence();
   // Una presa senza spostamento può aver intercettato il timer di assestamento.
-  if(bifRelief?.ready)dirty=true;
+  if(controlRelief?.ready)dirty=true;
   const flush=pending;pending=false;
   if(completed.changed&&layers.includes(completed.layer)){
    if(flush)compose(false,completed);
-   if(NB?.show&&NB.stale){deferBifRelief();dirty=true;}
+   if(NB?.show&&NB.stale){deferControlRelief();dirty=true;}
    // Non ricostruire il pannello e le miniature per ogni piccolo rilascio.
    if(completed.wasOn!==bifOn(completed.layer))renderLayers(true);
    else if(completed.layer===layers[active])drawBifBar(bar,completed.layer[key]);
@@ -8259,15 +8338,22 @@ function buildBrushes2(){window.__bs?.resetList();const root=$('#brushList');roo
 const popTop=elx('div','ptop'),nameIn=elx('input'),grpSel=elx('select'),tipBox=elx('div','tipgrid'),acts=elx('div','pacts');
 function drawPop(){if(!$('#brushPop').hidden){window.__bs?.redraw();overview.sample.invalidateTrial();}}
 function refreshRow(b=B){for(const el of brushRows(b)){const c=el.querySelector('canvas');if(c)bprev(c,b);}}
-let popT=0;
+let popT=0,brushRowTimer=0;
 const changedBrushes=new Set();
+function flushBrushRows(){
+ brushRowTimer=0;
+ for(const brush of changedBrushes)refreshRow(brush);
+ changedBrushes.clear();
+}
 function popSoon(){
  changedBrushes.add(B);
+ if(B.custom)saveMine();
+ // Il foglio di prova resta live. Le miniature della lista e dei preferiti
+ // richiedono una lettura GPU, quindi accorpa anche le riprese ravvicinate.
+ clearTimeout(brushRowTimer);brushRowTimer=setTimeout(flushBrushRows,180);
  if(popT)return;
  popT=requestAnimationFrame(()=>{
   popT=0;drawPop();
-  for(const brush of changedBrushes){refreshRow(brush);if(brush.custom)saveMine();}
-  changedBrushes.clear();
  });
 }
 function tipGrid(){tipBox.textContent='';const mk=(key,label)=>{const b=elx('button','tipb'),c=elx('canvas');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',(B.tip||'')===key?'true':'false');c.width=c.height=88;thumb(c,{tip:key||null,hard:.8});b.appendChild(c);
@@ -11707,7 +11793,7 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(uP,ip,0);if(p.a<.2
  v=clamp(v+(fract(sin(dot(vec2(ip),vec2(12.9898,78.233)))*43758.5453)-.5)/255.,0.,1.);o=vec4(v,v,v,1.);}`;
 const FS_NBD=HEAD+`uniform sampler2D uT;out vec4 o;void main(){ivec2 ip=ivec2(gl_FragCoord.xy),sz=textureSize(uT,0);vec4 c=texelFetch(uT,ip,0);if(c.a>.5){o=c;return;}vec3 a=vec3(0.);float n=0.;
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 q=ip+ivec2(i,j);if(q.x<0||q.y<0||q.x>=sz.x||q.y>=sz.y)continue;vec4 t=texelFetch(uT,q,0);if(t.a>.5){a+=t.rgb;n+=1.;}}o=n>0.?vec4(a/n,1.):vec4(.5,.5,1.,0.);}`;
-function nbDrop(){cancelBifRelief();const T=NB.T||{};[NB.tex,NB.G&&NB.G.tex,T.hb&&T.hb.tex,T.d&&T.d.tex,T.h&&T.h.tex,T.h2&&T.h2.tex,T.f&&T.f.tex,T.s&&T.s.tex,T.e&&T.e.tex,T.p&&T.p.tex,NB.vm,NB.vl].forEach(t=>t&&gl.deleteTexture(t));[NB.fbo,NB.G&&NB.G.fbo,T.hb&&T.hb.fbo,T.d&&T.d.fbo,T.h&&T.h.fbo,T.h2&&T.h2.fbo,T.f&&T.f.fbo,T.s&&T.s.fbo,T.e&&T.e.fbo,T.p&&T.p.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));NB.tex=NB.fbo=NB.vm=NB.vl=null;NB.G=null;NB.T=null;NB.res=0;NB.pts=null;}
+function nbDrop(){cancelControlRelief();const T=NB.T||{};[NB.tex,NB.G&&NB.G.tex,T.hb&&T.hb.tex,T.d&&T.d.tex,T.h&&T.h.tex,T.h2&&T.h2.tex,T.f&&T.f.tex,T.s&&T.s.tex,T.e&&T.e.tex,T.p&&T.p.tex,NB.vm,NB.vl].forEach(t=>t&&gl.deleteTexture(t));[NB.fbo,NB.G&&NB.G.fbo,T.hb&&T.hb.fbo,T.d&&T.d.fbo,T.h&&T.h.fbo,T.h2&&T.h2.fbo,T.f&&T.f.fbo,T.s&&T.s.fbo,T.e&&T.e.fbo,T.p&&T.p.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));NB.tex=NB.fbo=NB.vm=NB.vl=null;NB.G=null;NB.T=null;NB.res=0;NB.pts=null;}
 function nbAlloc(){if(NB.res===R&&NB.tex)return;nbDrop();const mk=(r,ifmt,fmt,type,fl)=>{const tex=mkTex(r,r,ifmt,fmt,type,fl),fbo=mkFbo([tex]);return{tex,fbo};};
  const out=mk(R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);NB.tex=out.tex;NB.fbo=out.fbo;NB.rs=Math.min(R,1024);
  NB.T={h:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.NEAREST),hb:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.NEAREST),d:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.LINEAR_MIPMAP_LINEAR),h2:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.NEAREST),f:mk(R,gl.RG16F,gl.RG,gl.HALF_FLOAT,gl.NEAREST),s:mk(R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST),e:mk(R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),p:mk(NB.rs,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST)};
@@ -11774,27 +11860,27 @@ function nbVolumes(pts,scale){
 // le normali è molto più costoso: un solo lavoro, solo dopo una pausa.
 // Una nuova composizione annulla anche la consegna di un risultato vecchio.
 // Esportazione e bake esplicito mantengono il percorso sincrono completo.
-var bifRelief=null;
-function cancelBifRelief(){
- const q=bifRelief;if(!q)return;
- bifRelief=null;clearTimeout(q.timer);q.worker?.terminate();
+var controlRelief=null;
+function cancelControlRelief(){
+ const q=controlRelief;if(!q)return;
+ controlRelief=null;clearTimeout(q.timer);q.worker?.terminate();
 }
-function deferBifRelief(){
- cancelBifRelief();
+function deferControlRelief(){
+ cancelControlRelief();
  if(!NB.vm||!NB.T||NB.res!==R||NB.seamKey!==nbSeamStamp())return;
- const q=bifRelief={stamp:NB.seamKey,tex:NB.tex,scale:NB.par.scale};
- q.timer=setTimeout(()=>{if(q===bifRelief){q.ready=true;dirty=true;}},400);
+ const q=controlRelief={stamp:NB.seamKey,tex:NB.tex,scale:NB.par.scale};
+ q.timer=setTimeout(()=>{if(q===controlRelief){q.ready=true;dirty=true;}},400);
 }
-function tickBifRelief(){
- const q=bifRelief;
+function tickControlRelief(){
+ const q=controlRelief;
  if(!q)return false;
  if(!NB.stale||q.stamp!==nbSeamStamp()||q.tex!==NB.tex||q.scale!==NB.par.scale){
-  cancelBifRelief();return false;
+  cancelControlRelief();return false;
  }
  if(q.result){nbBake(q.result);return true;}
  if(NB.liveD){NB.liveD=false;nbLive();}
- if(!q.ready||q.worker)return true;
- const fail=()=>{if(q===bifRelief){cancelBifRelief();dirty=true;}};
+ if(!q.ready||q.worker||rangePointer!==null||heldRange)return true;
+ const fail=()=>{if(q===controlRelief){cancelControlRelief();dirty=true;}};
  try{
   // L'anteprima continua a usare le superfici della base precedente.
   // Non toccarle fino alla consegna del volume completo.
@@ -11805,7 +11891,7 @@ function tickBifRelief(){
   try{q.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
   q.worker.onerror=e=>{e.preventDefault();fail();};
   q.worker.onmessageerror=fail;
-  q.worker.onmessage=({data})=>{if(q===bifRelief){q.result=data;dirty=true;}};
+  q.worker.onmessage=({data})=>{if(q===controlRelief){q.result=data;dirty=true;}};
   q.worker.postMessage({pts:NB.pts,scale:q.scale});
   q.timer=setTimeout(fail,6000);
  }catch{fail();}
@@ -11831,7 +11917,7 @@ function nbForms(result){const p=NB.par,T=NB.T,Pg=NB.P,t0=performance.now();gl.d
  NB.vmI={org:vm.org,vox:vm.vox};NB.vlI={org:vl.org,vox:vl.vox};NB.liveD=false;
  NB.info={points:n,gridM:vm.dim.join('×'),gridL:vl.dim.join('×'),ms:Math.round(performance.now()-t0)};NB.stale=false;NB.dn=true;}
 /* 2. la normal map: si rifà a ogni cursore, è un passaggio solo */
-function nbBake(result){if(!mesh||noModel||S)return false;cancelBifRelief();if(!NB.P)NB.P={l:prog(VS_FULL,FS_NBL),g:prog(VS_FULL,FS_NBG),j:prog(VS_NBJ,FS_NBJ),h:prog(VS_FULL,FS_NBH),s:prog(VS_FULL,FS_NBS),x:prog(VS_FULL,FS_NBX),f:prog(VS_FULL,FS_NBF),v:prog(VS_FULL,FS_NBV),n:prog(VS_FULL,FS_NBN),d:prog(VS_FULL,FS_NBD)};nbAlloc();if(NB.stale||!NB.vm)nbForms(result);
+function nbBake(result){if(!mesh||noModel||S)return false;cancelControlRelief();if(!NB.P)NB.P={l:prog(VS_FULL,FS_NBL),g:prog(VS_FULL,FS_NBG),j:prog(VS_NBJ,FS_NBJ),h:prog(VS_FULL,FS_NBH),s:prog(VS_FULL,FS_NBS),x:prog(VS_FULL,FS_NBX),f:prog(VS_FULL,FS_NBF),v:prog(VS_FULL,FS_NBV),n:prog(VS_FULL,FS_NBN),d:prog(VS_FULL,FS_NBD)};nbAlloc();if(NB.stale||!NB.vm)nbForms(result);
  nbFinal(false);NB.dn=false;NB.last=performance.now();return true;}
 function nbFinal(live){const p=NB.par,T=NB.T,Pg=NB.P;gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,R,R);const bb=meshBounds(),diag=bb?bb.r*2:2;
  gl.bindFramebuffer(F,T.e.fbo);gl.useProgram(Pg.n.p);bind(0,T.f.tex,Pg.n.u.uF);bind(1,T.s.tex,Pg.n.u.uS);bind(2,posT[bIdx],Pg.n.u.uP);bind(3,nmapT||whiteT,Pg.n.u.uNm);bind(4,T.d.tex,Pg.n.u.uD);gl.uniform1i(Pg.n.u.uHasNm,nmapT?1:0);gl.uniform1f(Pg.n.u.uBaseK,p.base);
@@ -11847,7 +11933,7 @@ function nbTick(){const now=performance.now();if(S){NB.tS=now;NB.wasS=true;}else
  // Come per la pittura, evita la lettura sincrona del volume a ogni passo
  // dell'anteprima. Usa la base esistente solo se appartiene alla stessa mesh.
  const adjusting=(liveAdj?.preview||bifDrags)&&NB.stale&&NB.seamKey===nbSeamStamp();
- if(NB.vm&&NB.T&&NB.res===R&&NB.seamKey&&(S||adjusting||NB.hold||now-(NB.tS||-1e9)<300)){if(NB.liveD){NB.liveD=false;nbLive();}}else if(!tickBifRelief()&&(NB.stale||NB.dn))nbBake();}
+ if(NB.vm&&NB.T&&NB.res===R&&NB.seamKey&&(S||adjusting||NB.hold||now-(NB.tS||-1e9)<300)){if(NB.liveD){NB.liveD=false;nbLive();}}else if(!tickControlRelief()&&(NB.stale||NB.dn))nbBake();}
 /* il rilievo ammorbidito come immagine, per il tratto che spiana */
 // Convert the height stack to one opaque grayscale source, separate from albedo.
 function heightSource(){
@@ -11876,10 +11962,14 @@ async function nbExport(){if(!downloads||S||!mesh||noModel)return;try{const many
   await downloads.save(many?{filename:nm+'.zip',data:await perMaterial(nbTilePNG,'-normal.png')}:{filename:nm+'.png',data:await nbTilePNG(tileOf(0))});say('Normal map esportata ('+(NB.par.fmt==='dx'?'DirectX':'OpenGL')+').',4000);}catch(err){say('Non sono riuscito a esportare la normal map.',6000);}}
 function nbInit(){const pop=elx('div','nbpop isl'),hd=elx('header'),h=elx('h2','','Normal map dalla pittura'),x=elx('button','ib'),body=elx('div','nbbody');pop.id='nbPop';pop.hidden=true;pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Normal map dalla pittura');
  x.type='button';x.id='nbClose';x.title='Chiudi';x.setAttribute('aria-label','Chiudi');x.appendChild(icon('i-close'));hd.append(h,x);pop.append(hd,body);document.body.appendChild(pop);
- const keep=()=>{try{localStorage.setItem('pan-normali',JSON.stringify(NB.par));}catch(err){}},redo=()=>{NB.dn=true;dirty=true;};let scT=0;const redoForms=()=>{clearTimeout(scT);scT=setTimeout(()=>{NB.stale=true;dirty=true;},140);};
+ const keep=()=>{try{localStorage.setItem('pan-normali',JSON.stringify(NB.par));}catch(err){}},redo=()=>{NB.dn=true;dirty=true;};
+ const redoForms=()=>{
+  NB.stale=true;
+  if(NB.show){deferControlRelief();dirty=true;}
+ };
  const sl=(root,id,label,obj,key,min,max,step,fmt,after)=>{const r=elx('div','row'),lb=elx('label','',label),rg=elx('input'),out=elx('output','num');rg.type='range';rg.id=id;rg.min=min;rg.max=max;rg.step=step;rg.value=obj[key];lb.htmlFor=id;out.htmlFor=id;out.textContent=fmt(obj[key]);
   rg.addEventListener('input',()=>{obj[key]=+rg.value;out.textContent=fmt(obj[key]);(after||redo)();if(obj===NB.par)saveControl(keep);});commitRange(rg,()=>{
-   if(after===redoForms){clearTimeout(scT);NB.stale=true;dirty=true;}
+   if(after===redoForms)redoForms();
    if(obj===NB.light)keepL();
    autosaveSoon();
   });(NB.ui=NB.ui||[]).push(()=>{rg.value=obj[key];out.textContent=fmt(obj[key]);});r.append(lb,rg,out);root.appendChild(r);return r;};
@@ -13014,12 +13104,13 @@ const studioLooks={
  warm:{labels:['Interno caldo','Warm interior'],sky:[.31,.2,.13],mid:[.105,.075,.066],floor:[.045,.026,.016],
   key:[151,27,'#ffbd77',2.16],edge:[12,68,'#ff9b50',2.2],glow:[.32,.56],grade:[1.24,1.08,3.2]}
 };
+function toLinearChannel(c){return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);}
+function linearLamp(rgb,k){return rgb.map(c=>toLinearChannel(c)*k);}
 function environmentUniforms(u,enabled){
  const p=enabled&&Object.hasOwn(studioLooks,CM.bl?.profile)?studioLooks[CM.bl.profile]:null;
  gl.uniform3fv(u.uGrade,p?p.grade:[0,0,0]);
  if(!p)return;
  gl.uniform3fv(u.uSky,p.sky);gl.uniform3fv(u.uMid,p.mid);gl.uniform3fv(u.uFloor,p.floor);
- gl.uniform3fv(u.uUp,camY);
 }
 function setupStudioLooks(row){
  const box=elx('div','row cmLighting'),label=elx('label'),pick=elx('select'),reset=elx('button','btn','↺');
@@ -13089,7 +13180,28 @@ function syncLightingUi(){
   const sb=$('#nbSpin');if(sb)sb.setAttribute('aria-pressed','false');}
 /* ---------- v81. Bloom leggero in Compose: le parti più luminose si allargano un poco, come nel gioco ---------- */
 var BLM=null;
-const FS_BLB=HEAD+'uniform sampler2D uT;uniform float uThr;out vec4 o;void main(){ivec2 b=ivec2(gl_FragCoord.xy)*4,sz=textureSize(uT,0);vec3 a=vec3(0.);for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec3 c=texelFetch(uT,min(b+ivec2(i,j),sz-1),0).rgb;if(uThr<0.){a+=c;continue;}vec3 energy=pow(c,vec3(2.2));energy*=inversesqrt(max(vec3(.06),1.-energy*energy));float peak=max(energy.r,max(energy.g,energy.b));float cutoff=uThr;float knee=max(.001,cutoff*.5);float soft=clamp(peak-cutoff+knee,0.,2.*knee);a+=energy*max(peak-cutoff,soft*soft/(4.*knee))/max(peak,.00001);}a/=16.;if(uThr<0.)a*=clamp((max(a.r,max(a.g,a.b))-.72)/.28,0.,1.);o=vec4(a,1.);}';
+const BLOOM_LINEAR=`
+vec3 radiance(vec3 encoded){
+ vec3 x=mix(encoded/12.92,pow((encoded+.055)/1.055,vec3(2.4)),step(vec3(.04045),encoded));
+ return x*inversesqrt(max(vec3(.00390625),1.-x*x));
+}`;
+const FS_BLB=HEAD+BLOOM_LINEAR+`
+uniform sampler2D uT;uniform float uThr;out vec4 o;
+void main(){
+ ivec2 b=ivec2(gl_FragCoord.xy)*4,sz=textureSize(uT,0);
+ vec3 a=vec3(0.);
+ for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+  vec3 c=texelFetch(uT,min(b+ivec2(i,j),sz-1),0).rgb;
+  if(uThr<0.){a+=c;continue;}
+  vec3 energy=radiance(c);
+  float peak=max(energy.r,max(energy.g,energy.b));
+  float knee=max(.001,uThr*.5),soft=clamp(peak-uThr+knee,0.,2.*knee);
+  a+=energy*max(peak-uThr,soft*soft/(4.*knee))/max(peak,.00001);
+ }
+ a/=16.;
+ if(uThr<0.)a*=clamp((max(a.r,max(a.g,a.b))-.72)/.28,0.,1.);
+ o=vec4(a,1.);
+}`;
 // Pair adjacent taps using hardware linear filtering. Kernel changes only on resize.
 function bloomKernel(sigma){
  const radius=Math.min(63,Math.ceil(sigma*2.5)),pairs=[];
@@ -13109,23 +13221,42 @@ void main(){
  for(int i=0;i<uCount;i++)sum+=texture(uT,uv+uD*inv*uPairs[i].x).rgb*uPairs[i].y;
  o=vec4(sum,1.);
 }`;
-const FS_BLC=HEAD+'uniform sampler2D uS,uB;uniform float uK;out vec4 o;void main(){vec2 sz=vec2(textureSize(uS,0));vec3 c=texelFetch(uS,ivec2(gl_FragCoord.xy),0).rgb;vec2 uv=gl_FragCoord.xy/sz,d=vec2(clamp(min(sz.x,sz.y)*.012,4.,32.))/sz;if(uK<0.){o=vec4(c-texture(uB,uv).rgb*uK,1.);return;}vec3 halo=texture(uB,uv).rgb*.6+.1*(texture(uB,uv+d).rgb+texture(uB,uv-d).rgb+texture(uB,uv+vec2(d.x,-d.y)).rgb+texture(uB,uv+vec2(-d.x,d.y)).rgb);o=vec4(sqrt(c*c+halo*uK*(1.-c*c)),1.);}';
+const FS_BLC=HEAD+BLOOM_LINEAR+`
+uniform sampler2D uS,uB;uniform float uK;out vec4 o;
+void main(){
+ vec2 uv=gl_FragCoord.xy/vec2(textureSize(uS,0));
+ vec3 c=texelFetch(uS,ivec2(gl_FragCoord.xy),0).rgb;
+ if(uK<0.){o=vec4(c-texture(uB,uv).rgb*uK,1.);return;}
+ vec3 halo=.55*textureLod(uB,uv,0.).rgb+.30*textureLod(uB,uv,1.5).rgb+.15*textureLod(uB,uv,3.).rgb;
+ vec3 light=radiance(c)+halo*uK;
+ vec3 exposed=light*inversesqrt(1.+light*light);
+ o=vec4(mix(exposed*12.92,1.055*pow(exposed,vec3(1./2.4))-.055,step(vec3(.0031308),exposed)),1.);
+}`;
 function bloomWanted(){return!!(CM&&CM.on&&CM.bl&&CM.bl.on&&CM.bl.k>0&&CM.show==='all'&&NB&&NB.show&&NB.tex&&!noModel&&!uvMode);}
 function bloomFree(){if(!BLM)return;[BLM.t,BLM.a,BLM.b].forEach(t=>t&&gl.deleteTexture(t));[BLM.ms,BLM.tf,BLM.af,BLM.bf].forEach(f=>f&&gl.deleteFramebuffer(f));[BLM.rc,BLM.rd].forEach(r=>r&&gl.deleteRenderbuffer(r));BLM=null;}
-function bloomBegin(){if(BLM&&BLM.w===W&&BLM.h===H)return;bloomFree();const w=W,h=H,smp=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)||0);BLM={w,h,n:0};
+function bloomBegin(){
+ const linear=CM.bl.profile!=='classic';
+ if(BLM&&BLM.w===W&&BLM.h===H&&BLM.linear===linear)return;bloomFree();const w=W,h=H,smp=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)||0);BLM={w,h,linear,n:0};
  BLM.rc=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,BLM.rc);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,smp,gl.RGBA8,w,h);BLM.rd=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,BLM.rd);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,smp,gl.DEPTH_COMPONENT24,w,h);
  BLM.ms=gl.createFramebuffer();gl.bindFramebuffer(F,BLM.ms);gl.framebufferRenderbuffer(F,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,BLM.rc);gl.framebufferRenderbuffer(F,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,BLM.rd);
- BLM.t=mkTex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);BLM.tf=mkFbo([BLM.t]);BLM.qw=Math.max(1,Math.ceil(w/4));BLM.qh=Math.max(1,Math.ceil(h/4));BLM.a=mkTex(BLM.qw,BLM.qh,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);BLM.af=mkFbo([BLM.a]);BLM.b=mkTex(BLM.qw,BLM.qh,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);BLM.bf=mkFbo([BLM.b]);
+ BLM.t=mkTex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);BLM.tf=mkFbo([BLM.t]);BLM.qw=Math.max(1,Math.ceil(w/4));BLM.qh=Math.max(1,Math.ceil(h/4));BLM.a=mkTex(BLM.qw,BLM.qh,linear?gl.RGBA16F:gl.RGBA8,gl.RGBA,linear?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,gl.LINEAR);BLM.af=mkFbo([BLM.a]);BLM.b=mkTex(BLM.qw,BLM.qh,linear?gl.RGBA16F:gl.RGBA8,gl.RGBA,linear?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,gl.LINEAR);BLM.bf=mkFbo([BLM.b]);
  if(!P.blb){P.blb=prog(VS_FULL,FS_BLB);P.blr=prog(VS_FULL,FS_BLR);P.blc=prog(VS_FULL,FS_BLC);}gl.bindFramebuffer(F,null);}
 function bloomEnd(){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,BLM.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,BLM.tf);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(F,null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
- let q=P.blb;gl.bindFramebuffer(F,BLM.af);gl.viewport(0,0,BLM.qw,BLM.qh);gl.useProgram(q.p);bind(0,BLM.t,q.u.uT);gl.uniform1f(q.u.uThr,CM.bl.profile==='classic'?-1:CM.bl.threshold**2.2);full();
+ let q=P.blb;gl.bindFramebuffer(F,BLM.af);gl.viewport(0,0,BLM.qw,BLM.qh);gl.useProgram(q.p);bind(0,BLM.t,q.u.uT);gl.uniform1f(q.u.uThr,CM.bl.profile==='classic'?-1:toLinearChannel(CM.bl.threshold));full();
  q=P.blr;gl.useProgram(q.p);
  if(!BLM.kernel){
   BLM.kernel=bloomKernel(Math.max(2.5,Math.min(BLM.qw,BLM.qh)/70));
   gl.uniform2fv(q.u.uPairs,BLM.kernel);gl.uniform1i(q.u.uCount,BLM.kernel.length/2);
  }
  gl.bindFramebuffer(F,BLM.bf);bind(0,BLM.a,q.u.uT);gl.uniform2f(q.u.uD,1,0);full();gl.bindFramebuffer(F,BLM.af);bind(0,BLM.b,q.u.uT);gl.uniform2f(q.u.uD,0,1);full();
- q=P.blc;gl.bindFramebuffer(F,null);gl.viewport(0,0,W,H);gl.useProgram(q.p);bind(0,BLM.t,q.u.uS);bind(1,BLM.a,q.u.uB);gl.uniform1f(q.u.uK,CM.bl.profile==='classic'?-CM.bl.k:CM.bl.k);full();BLM.n++;}
+ q=P.blc;gl.bindFramebuffer(F,null);gl.viewport(0,0,W,H);gl.useProgram(q.p);bind(0,BLM.t,q.u.uS);bind(1,BLM.a,q.u.uB);
+ if(BLM.linear){
+  gl.generateMipmap(T2);
+  gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ }
+ gl.uniform1f(q.u.uK,CM.bl.profile==='classic'?-CM.bl.k:CM.bl.k);full();
+ if(BLM.linear)gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ BLM.n++;}
 var bloomUi=null;
 {const mp=CM.pop.querySelector('.cmpane[data-t="mat"]'),box=elx('div','cmbloom'),lb=elx('label','chk'),cb=elx('input'),row=elx('div','row'),rl=elx('label','','Intensità'),ri=elx('input'),ro=elx('output','num');
  cb.type='checkbox';cb.id='cmBloom';lb.append(cb,elx('span','','Bloom leggero'));lb.title=T('Le parti più luminose si allargano un poco, come nel gioco. Solo nella vista: le texture esportate non cambiano.');
@@ -14042,7 +14173,7 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Fondi se resta più fluido tra un rilascio e la presa successiva. In Compose PAN calcola le normali in background. Migliorate la ripresa del pennello dopo una pausa e la pittura tra materiali.','Blend If responds more smoothly when you lift the pen and grab a handle again. Compose updates normals in the background. Brush strokes resume more smoothly after a pause and across materials.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('Cursori più fluidi nelle regolazioni ripetute di livelli, pennelli e normali. In Compose il controluce tiene conto della profondità del modello e il bloom si somma in luce lineare.','Smoother repeated adjustments to layers, brushes and normals. In Compose, rim lighting now accounts for model depth and bloom is blended in linear light.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -16252,7 +16383,7 @@ document.addEventListener('input',e=>{
  if(e.target.type==='range')lastRangeInput=performance.now();
 },true);
 function adjustingControls(){
- return bifDrags>0||liveAdj.busy||directOn||!!mapPreview||performance.now()-lastRangeInput<350;
+ return bifDrags>0||rangePointer!==null||liveAdj.busy||directOn||!!mapPreview||performance.now()-lastRangeInput<350;
 }
 function autosaveSoon(){if(noModel)return;const wasClean=!fileDirty;fileDirty=true;fileRev++;if(wasClean)fileIndicator();autoKick();}
 function autoKick(delay=3000){clearTimeout(autoT);autoT=setTimeout(async()=>{
@@ -17287,6 +17418,12 @@ function refreshAfterInput(e){
  // La barra aggiorna il composito direttamente. La profondità è invariata
  // e i ridisegni ritardati cadrebbero nel mezzo della presa successiva.
  if(e.target===canvas||e.target?.closest?.('#brushPop,.bifbar'))return;
+ // I parametri non spostano la camera. Evita altri due aggiornamenti
+ // tardivi per ogni presa. Le regolazioni gestiscono la propria coda GPU.
+ if(e.target?.closest?.(rangeTrack)){
+  if(e.type==='input'&&!e.target.id?.startsWith('p_')&&!e.target.closest('#adjPanel,.adjp,#lOp,.stDialog'))dirty=true;
+  return;
+ }
  dirty=depthDirty=true;
  clearTimeout(refreshUI);clearTimeout(refreshLate);
  refreshUI=setTimeout(()=>{if(!S)dirty=true;},120);

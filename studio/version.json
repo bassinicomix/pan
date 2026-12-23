@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 151,
+ "version": 152,
  "file": "index.html",
- "sha256": "7ac8419444784c05e7bd4be83c555eafa2729bc58d6f9714d1732379905a3617",
- "note": "Fondi se resta più fluido tra un rilascio e la presa successiva. In Compose PAN calcola le normali in background. Migliorate la ripresa del pennello dopo una pausa e la pittura tra materiali."
+ "sha256": "0f1efd25e1e15957cbb46abbf996d95f27d773e9f405ba47108b86d8f3a2f2cb",
+ "note": "Cursori più fluidi nelle regolazioni ripetute di livelli, pennelli e normali. In Compose il controluce tiene conto della profondità del modello e il bloom si somma in luce lineare."
 }
