@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="160">
+<meta name="lab-version" content="161">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -3670,6 +3670,7 @@ function releaseSet(p){
  for(const t of [p.coverage,p.nmap,p.snapshot])if(t)gl.deleteTexture(t);
 }
 function releaseOtherSets(){
+ dropSetNormalJob();
  discardSpareBake(false);dropSpareDabs();
  if(!scene.sets)return;
  scene.sets.forEach((s,i)=>{if(i!==scene.cur)releaseSet(s)});
@@ -3709,6 +3710,7 @@ function setSwatch(){
  return emptySetSwatch;
 }
 function drawSetFaces(q){
+ if(q.bakedNormal&&q.useNormals&&!q.normalOff)requestSetNormal();
  // The active set is already bound by drawModel. Additional passes bind
  // independent mip chains, including at the edges of the UV square.
  paintFaces();
@@ -3780,7 +3782,7 @@ function parkSet(defer=false){
  CM.a=CM.fa=null;
  if(CM.b){gl.deleteTexture(CM.b);gl.deleteFramebuffer(CM.fb);CM.b=CM.fb=null;}
  p.normal=null;
- if(NB.show&&NB.tex&&!NB.stale){p.normal={tex:NB.tex,fbo:NB.fbo};NB.tex=NB.fbo=null;}
+ if(NB.show&&NB.tex&&!NB.stale&&!NB.dn){p.normal=setNormalOutput(scene.cur);NB.tex=NB.fbo=null;}
  nbDrop();NB.dn=NB.stale=true;
  p.colour={tex:comp[cIdx],fbo:cfbo[cIdx]};comp[cIdx]=cfbo[cIdx]=null;
  p.coverage=coverageTex;coverageTex=null;p.nmap=nmapT;nmapT=null;
@@ -4053,6 +4055,159 @@ function resizeTextureSets(sizes){
  G=1;scene.tiles=null;scene.sets=next;
  setMesh(mesh.src);useSet(index);prepareSets();autosaveSoon();
  return true;
+}
+
+// The normal preview is also needed on materials the pen has never touched.
+// A draw can request work but never switches the active document. Only one
+// parked material holds temporary GPU inputs; keep just its final normal.
+let setNormalJob=null;
+function setNormalKey(){
+ const {k,wl,wm,wf,scale,detail,seam,softLimit,base,base0,cross,inv}=NB.par;
+ return [k,wl,wm,wf,scale,detail,seam,softLimit,base,base0,cross,inv].join('/');
+}
+function setNormalOutput(i,key=setNormalKey()){
+ return {tex:NB.tex,fbo:NB.fbo,range:mesh.ranges[i],key};
+}
+function requestSetNormal(){
+ if(setNormalJob||S||uvMode||!NB.P||!mesh.ranges||mapPreview)return;
+ const key=setNormalKey();
+ for(let i=0;i<scene.sets.length;i++){
+  const p=scene.sets[i],range=mesh.ranges[i];
+  if(i===scene.cur||!range.n||!scene.materials[i].visible||p.live||p.blank||!p.colour)continue;
+  if(p.normal?.range===range&&p.normal.key===key)continue;
+  setNormalJob={i,page:p,range,key,colour:p.colour,normal:p.nmap,previous:p.normal};
+  break;
+ }
+}
+function dropSetNormalJob(){
+ const job=setNormalJob;if(!job)return;
+ setNormalJob=null;
+ job.worker?.terminate();clearTimeout(job.timer);
+ if(job.fence)gl.deleteSync(job.fence);
+ if(job.buffer)gl.deleteBuffer(job.buffer);
+ if(job.position)freeSurf(job.position);
+ if(job.nb){
+  const old=NB;NB=job.nb;
+  try{
+   if(NB.seamVao){gl.deleteVertexArray(NB.seamVao);gl.deleteBuffer(NB.seamVbo);}
+   nbDrop();
+  }finally{NB=old;}
+ }
+}
+// Reuse the production height and normal passes. No atSet, layer creation,
+// history, brush cache eviction, selection changes or UI updates here.
+function withSetNormal(job,draw){
+ const save=strokeContext(),index=scene.cur,p=job.page;
+ try{
+  scene.cur=job.i;R=p.r;layers=p.layers;groups=p.groups;active=p.active;
+  nmapT=p.nmap;comp=[p.colour.tex];cIdx=0;
+  hc=[];hfbo=[];hIdx=-1;hR=0;
+  gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+  if(!job.position){
+   // The normal shaders read only the actual UV fragments (alpha > .75).
+   // No need to bake the two other geometry targets or dilate the islands.
+   job.position=nbSurface(R,gl.RGBA32F,gl.RGBA,gl.FLOAT);
+   gl.viewport(0,0,R,R);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.useProgram(P.uv.p);gl.uniform2f(P.uv.u.uOff,0,0);
+   gl.bindVertexArray(mesh.vao);paintFaces(job.i);gl.bindVertexArray(null);
+   job.nb={detached:true,show:true,P:NB.P,par:NB.par,rs:Math.min(R,1024)};
+  }
+  posT=[job.position.tex];bIdx=0;NB=job.nb;
+  draw();
+ }finally{
+  hc.forEach((t,i)=>{gl.deleteTexture(t);gl.deleteFramebuffer(hfbo[i]);});
+  bindStrokeContext(save);scene.cur=index;
+  gl.bindVertexArray(null);gl.bindFramebuffer(F,null);gl.viewport(0,0,W,H);
+ }
+}
+function readSetNormal(job){
+ withSetNormal(job,()=>{
+  composeH(true);
+  NB.T={h:nbSurface(R,gl.R16F,gl.RED,gl.HALF_FLOAT),p:nbSurface(NB.rs,gl.RGBA32F,gl.RGBA,gl.FLOAT)};
+  nbHeight();
+  NB.pts=new Float32Array(NB.rs*NB.rs*4);
+  job.buffer=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,job.buffer);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER,NB.pts.byteLength,gl.STREAM_READ);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);nbReadPoints(job.buffer);
+  job.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+  freeSurf(NB.T.p);NB.T.p=null;
+ });
+}
+// One overlapping strip per fence. Large UV layouts never require a
+// full-size position readback or a seam search on the UI thread.
+function queueEdgeBlock(job,y){
+ const size=job.page.r,block=job.block=nbEdgeBlock(size,y,Math.floor(524288/size));
+ const rows=block.yb-block.ya;
+ job.buffer=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,job.buffer);
+ gl.bindFramebuffer(F,job.position.fbo);
+ try{
+  gl.bufferData(gl.PIXEL_PACK_BUFFER,size*rows*16,gl.STREAM_READ);
+  gl.readPixels(0,block.ya,size,rows,gl.RGBA,gl.FLOAT,0);
+  job.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+ }finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.bindFramebuffer(F,null);}
+}
+function takeNormalBuffer(job,buf){
+ gl.bindBuffer(gl.PIXEL_PACK_BUFFER,job.buffer);
+ try{gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,buf);}
+ finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+ if(job.fence)gl.deleteSync(job.fence);
+ job.fence=null;gl.deleteBuffer(job.buffer);job.buffer=null;
+}
+function computeSetVolume(job){
+ const {pts,par}=job.nb,size=job.page.r;
+ if(job.block){
+  const block=job.block,buf=new Float32Array(size*(block.yb-block.ya)*4);
+  takeNormalBuffer(job,buf);
+  job.worker.postMessage({size,block,buf},[buf.buffer]);
+  if(block.ye<size)queueEdgeBlock(job,block.ye);
+  return;
+ }
+ takeNormalBuffer(job,pts);
+ const fail=()=>{
+  if(job!==setNormalJob)return;
+  job.worker?.terminate();job.worker=null;job.fallback=true;
+ };
+ try{
+  const seams=seamCache.get(job.range)?.r!==size;
+  const w=job.worker=nbVolumeWorker(seams);
+  w.onerror=e=>{e.preventDefault();fail();};
+  w.onmessageerror=fail;
+  w.onmessage=({data})=>{
+   if(job!==setNormalJob)return;
+   if(data.seams)seamCache.set(job.range,data.seams);
+   else job.result=data;
+   if(job.result&&seamCache.get(job.range)?.r===size)clearTimeout(job.timer);
+  };
+  w.postMessage({pts,scale:par.scale});job.timer=setTimeout(fail,15000);
+  if(seams)queueEdgeBlock(job,0);
+ }catch{fail();}
+}
+function tickSetNormal(now){
+ const job=setNormalJob,{page:p,i,key}=job;
+ // Discard work overtaken by an import, undo, material switch or slider.
+ if(scene.sets?.[i]!==p||mesh?.ranges?.[i]!==job.range||scene.cur===i||
+    p.colour!==job.colour||p.nmap!==job.normal||p.normal!==job.previous||p.live||
+    !scene.materials[i].visible||key!==setNormalKey()||uvMode||noModel||gl.isContextLost()||
+    !NB.show&&!overview.views.some(v=>v.visible&&[3,4,10].includes(+v.display.value))){
+  dropSetNormalJob();dirty=true;return;
+ }
+ if(S||mode||mapPreview||fileBusy||heldRange||rangePointer!==null||bifDrags||liveAdj?.preview||
+    controlRelief||now-(NB.tS??-1e9)<320)return;
+ try{
+  if(!job.nb){readSetNormal(job);return;}
+  if(job.buffer&&!job.fallback){
+   if(job.fence&&gl.clientWaitSync(job.fence,0,0)===gl.TIMEOUT_EXPIRED)return;
+   computeSetVolume(job);return;
+  }
+  if(!job.fallback&&(!job.result||seamCache.get(job.range)?.r!==p.r))return;
+  withSetNormal(job,()=>{
+   nbAlloc();nbForms(job.result||nbVolumes(NB.pts,NB.par.scale));nbFinal(false);
+   if(p.normal)freeSurf(p.normal);
+   p.normal=setNormalOutput(i,key);NB.tex=NB.fbo=null;
+  });
+  dirty=true;
+ }catch(error){console.warn('Material normal preview',error);}
+ dropSetNormalJob();
 }
 
 // A row belongs to the project. Its pixels, masks and undo patches belong to
@@ -4897,7 +5052,7 @@ function updateStrokePage(page,final,ops,capture){
   if(defer)p.live.blur=null;
   else if(CM.a)p.live.blur={tex:CM.a,fbo:CM.fa};
   if(ax.tex){p.live.packed={tex:ax.tex,fbo:ax.fbo};p.live.channels=ax.on.slice();}
-  if(NB.tex)p.live.normal={tex:NB.tex,fbo:NB.fbo};
+  if(NB.tex)p.live.normal=setNormalOutput(i);
  }finally{
   page.context=strokeContext();
   bindStrokeContext(source);scene.cur=run.origin;
@@ -5747,6 +5902,7 @@ function patchColour(o,p=null){
    p.transparent=transparency.needed();
    if(p.blur){freeSurf(p.blur);p.blur=null;}
    if(p.normal){freeSurf(p.normal);p.normal=null;}
+   if(setNormalJob?.page===p)dropSetNormalJob();
   }else{
    CM.stale=ax.stale=NB.stale=NB.liveD=true;hIdx=-1;
    if(o.patch.mask)thumbsSoon();
@@ -7175,7 +7331,7 @@ function drawScene0(toTex,blm,sampleVisible=false){pickBlock.valid=false;if(NB&&
 let syncTools,syncMapsPanel;
 function frame(){if(projectLoading||bakingScene){requestAnimationFrame(frame);return;}const f0=performance.now();if(!mode&&!S&&!pendingHistory&&!depthDirty&&!(NAVS.soft&&(NAVS.cs||NAVS.pv)))warmDabView();else if(dabAhead.job)dabAhead.job.stale=true;liveAdj?.tick(f0);const bifSubmitted=bifTick?.();liveMips.frame++;if(typeof navStep==='function'&&NAVS)navStep(f0);const busy=dirty||!!S;posR=null;
  if(queuedCursor){const {e,m,stroke}=queuedCursor;queuedCursor=null;if(S&&S===stroke){moveRing(m);hud(e,true);}}
- if(stageChanged||(rebuildSurface&&!S)||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S?.kind==='grad'&&S.pending){gradDraw(S.pending);S.pending=null;}else if(S&&!S.kind&&flush())paintStep();if(dirty){if(!S){syncTools?.();syncMapsPanel?.();}if(depthDirty)renderDepth();drawScene();lampEditor.draw();dirty=false;studio.capture(lapse.capture());selectionOverlay();surfacePreview();overview.changed();}overview.tick(f0);}bifSubmitted?.();if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
+ if(stageChanged||(rebuildSurface&&!S)||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S?.kind==='grad'&&S.pending){gradDraw(S.pending);S.pending=null;}else if(S&&!S.kind&&flush())paintStep();if(dirty){if(!S){syncTools?.();syncMapsPanel?.();}if(depthDirty)renderDepth();drawScene();lampEditor.draw();dirty=false;studio.capture(lapse.capture());selectionOverlay();surfacePreview();overview.changed();}overview.tick(f0);}if(setNormalJob)tickSetNormal(f0);bifSubmitted?.();if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
 var PF={on:false,n:0,f:0,dab:0,proj:0,comp:0,draw:0,max:0};window.__pf=PF;function pfFrame(){const fin=()=>{if(!PF.fb){PF.tx=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);PF.fb=mkFbo([PF.tx]);PF.px=new Uint8Array(4);}gl.bindFramebuffer(F,PF.fb);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PF.px);return performance.now();};let t0=fin(),did=false;if(S&&!S.kind){did=flush();const t1=fin();PF.dab+=t1-t0;if(did){const tr=tdTake();TR=tr;let t2,t3;try{project();t2=fin();PF.proj+=t2-t1;compose();t3=fin();PF.comp+=t3-t2;}finally{TR=null;}tdDone(tr);PF.n++;PF.max=Math.max(PF.max,t3-t0);}}const t4=fin();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;PF.draw+=fin()-t4;PF.f++;}}
 function pointAt(m){if(uvMode)return null;if(depthDirty)renderDepth();
  if(S&&!S.kind&&is3()){const {b,i}=dabPixel(m.gx,m.gy);return unprojectDepth(m.gx,m.gy,b.z[i]);}
@@ -8394,6 +8550,9 @@ const controlHistory=(()=>{
  for(const evt of ['blur','pagehide'])window.addEventListener(evt,finish);
  for(const evt of ['click','dblclick']){
   document.addEventListener(evt,e=>{
+   // Keyboard and programmatic button activation can skip pointerdown
+   // and the change event of the preceding slider.
+   if(edit&&evt==='click'&&e.target.closest?.('button')&&!edit.el.contains(e.target))finish();
    const b=e.target.closest?.(evt==='click'?'#cmReset,#cmRelight,#bifReset,#curveReset,[id^=nbPreset],#nbAx button':'.bifbar,#curve');
    if(b)begin(b);
   },true);
@@ -13148,6 +13307,8 @@ function releaseRelief(){
  if(!NB||NB.show||CM?.on||S||mapPreview||bakingScene||gl.isContextLost())return;
  // Una seconda vista può ancora usare rilievo e canali della scena.
  if(overview.views.some(v=>v.visible&&[3,4,10].includes(+v.display.value)))return;
+ dropSetNormalJob();
+ if(scene.sets)for(const p of scene.sets)if(p.normal){freeSurf(p.normal);p.normal=null;}
  bloomFree();
  nbDrop();NB.dn=NB.liveD=NB.stale=true;
  hc.forEach(t=>gl.deleteTexture(t));hfbo.forEach(f=>gl.deleteFramebuffer(f));
@@ -13162,11 +13323,18 @@ function releaseRelief(){
   CM.a=CM.b=CM.fa=CM.fb=null;CM.r=0;CM.stale=true;
  }
 }
-function nbDrop(){cancelControlRelief();const T=NB.T||{};[NB.tex,NB.G&&NB.G.tex,T.hb&&T.hb.tex,T.d&&T.d.tex,T.h&&T.h.tex,T.h2&&T.h2.tex,T.f&&T.f.tex,T.s&&T.s.tex,T.e&&T.e.tex,T.p&&T.p.tex,NB.vm,NB.vl].forEach(t=>t&&gl.deleteTexture(t));[NB.fbo,NB.G&&NB.G.fbo,T.hb&&T.hb.fbo,T.d&&T.d.fbo,T.h&&T.h.fbo,T.h2&&T.h2.fbo,T.f&&T.f.fbo,T.s&&T.s.fbo,T.e&&T.e.fbo,T.p&&T.p.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));NB.tex=NB.fbo=NB.vm=NB.vl=null;NB.G=null;NB.T=null;NB.res=0;NB.pts=null;}
-function nbAlloc(){if(NB.res===R&&NB.tex)return;nbDrop();const mk=(r,ifmt,fmt,type,fl)=>{const tex=mkTex(r,r,ifmt,fmt,type,fl),fbo=mkFbo([tex]);return{tex,fbo};};
+function nbDrop(){if(!NB.detached)cancelControlRelief();const T=NB.T||{};[NB.tex,NB.G&&NB.G.tex,T.hb&&T.hb.tex,T.d&&T.d.tex,T.h&&T.h.tex,T.h2&&T.h2.tex,T.f&&T.f.tex,T.s&&T.s.tex,T.e&&T.e.tex,T.p&&T.p.tex,NB.vm,NB.vl].forEach(t=>t&&gl.deleteTexture(t));[NB.fbo,NB.G&&NB.G.fbo,T.hb&&T.hb.fbo,T.d&&T.d.fbo,T.h&&T.h.fbo,T.h2&&T.h2.fbo,T.f&&T.f.fbo,T.s&&T.s.fbo,T.e&&T.e.fbo,T.p&&T.p.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));NB.tex=NB.fbo=NB.vm=NB.vl=null;NB.G=null;NB.T=null;NB.res=0;NB.pts=null;}
+function nbSurface(r,ifmt,fmt,type,fl=gl.NEAREST){
+ const tex=mkTex(r,r,ifmt,fmt,type,fl),fbo=mkFbo([tex]);return {tex,fbo};
+}
+function nbAlloc(){
+ if(NB.res===R&&NB.tex)return;
+ if(!NB.detached)nbDrop();
+ const mk=nbSurface;
  const out=mk(R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);NB.tex=out.tex;NB.fbo=out.fbo;NB.rs=Math.min(R,1024);
- NB.T={h:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.NEAREST),hb:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.NEAREST),d:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.LINEAR_MIPMAP_LINEAR),h2:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.NEAREST),f:mk(R,gl.RG16F,gl.RG,gl.HALF_FLOAT,gl.NEAREST),s:mk(R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST),e:mk(R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),p:mk(NB.rs,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST)};
- NB.pts=new Float32Array(NB.rs*NB.rs*4);NB.res=R;}
+ NB.T={h:NB.T?.h||mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT),hb:NB.detached?null:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT),
+  d:NB.detached?null:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.LINEAR_MIPMAP_LINEAR),h2:mk(R,gl.R16F,gl.RED,gl.HALF_FLOAT,gl.NEAREST),f:mk(R,gl.RG16F,gl.RG,gl.HALF_FLOAT,gl.NEAREST),s:mk(R,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.NEAREST),e:mk(R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),p:NB.detached?null:mk(NB.rs,gl.RGBA32F,gl.RGBA,gl.FLOAT)};
+ NB.pts??=new Float32Array(NB.rs*NB.rs*4);NB.res=R;}
 /* una riga alla volta lungo un asse; le righe vuote (quasi tutte: il modello occupa poco della griglia) si saltano */
 function nbBlurAx(src,dst,dim,a,ker,r){const nx=dim[0],ny=dim[1],nz=dim[2],st=a===0?1:a===1?nx:nx*ny,L=dim[a],n1=a===0?ny:nx,s1=a===0?nx:1,n2=a===2?ny:nz,s2=a===2?nx:nx*ny;dst.fill(0);
  for(let j=0;j<n2;j++)for(let i=0;i<n1;i++){const base=j*s2+i*s1;let lo=-1,hi=-1;for(let k=0;k<L;k++)if(src[base+k*st]!==0){if(lo<0)lo=k;hi=k;}if(lo<0)continue;
@@ -13204,12 +13372,32 @@ function nbSeams(){const key=nbSeamStamp();if(NB.seamKey===key)return;NB.seamKey
  if(cached&&cached.r===R){nbUseSeams(cached);return;}
  const data={vertices:new Float32Array(0),info:null,r:R};
  if(range)seamCache.set(range,data);
- const fb=mkFbo([posT[bIdx]]),BH=Math.max(16,Math.min(R,Math.floor(1.5e6/R))),buf=new Float32Array(R*(BH+2)*4),real=new Uint8Array(R*R),bx=[],by=[],bp=[],bu=[],bv=[];
- for(let y0=0;y0<R;y0+=BH){const ya=Math.max(0,y0-1),yb=Math.min(R,y0+BH+1),ye=Math.min(R,y0+BH);gl.bindFramebuffer(F,fb);gl.readPixels(0,ya,R,yb-ya,gl.RGBA,gl.FLOAT,buf);
+ const fb=mkFbo([posT[bIdx]]),BH=Math.max(16,Math.min(R,Math.floor(1.5e6/R))),buf=new Float32Array(R*(BH+2)*4);
+ const edges=nbEdgeList(R);
+ try{
+  for(let y0=0;y0<R;y0+=BH){
+   const block=nbEdgeBlock(R,y0,BH);
+   gl.bindFramebuffer(F,fb);gl.readPixels(0,block.ya,R,block.yb-block.ya,gl.RGBA,gl.FLOAT,buf);
+   nbScanEdges(edges,block,buf);
+  }
+ }finally{gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fb);}
+ nbLinkEdges(edges,data,t0);
+ nbUseSeams(data);
+}
+// Same seam math for immediate exports and the background material worker.
+function nbEdgeList(R){
+ return {R,real:new Uint8Array(R*R),bx:[],by:[],bp:[],bu:[],bv:[]};
+}
+function nbEdgeBlock(R,y0,BH){
+ return {y0,ya:Math.max(0,y0-1),yb:Math.min(R,y0+BH+1),ye:Math.min(R,y0+BH)};
+}
+function nbScanEdges({R,real,bx,by,bp,bu,bv},{y0,ya,ye,yb},buf){
   for(let y=y0;y<ye;y++){const row=(y-ya)*R*4;for(let x=0;x<R;x++){const o=row+x*4;if(buf[o+3]<=.75)continue;real[y*R+x]=1;
    const l=x>0&&buf[o-1]>.75,r=x<R-1&&buf[o+7]>.75,d=y>ya&&buf[o-R*4+3]>.75,u=y<yb-1&&buf[o+R*4+3]>.75;if(l&&r&&d&&u)continue;const kx=(l?1:0)+(r?1:0),ky=(d?1:0)+(u?1:0);if(!kx||!ky)continue;
-   const ax=r?o+4:o,cx=l?o-4:o,ay=u?o+R*4:o,cy=d?o-R*4:o;bx.push(x);by.push(y);bp.push(buf[o],buf[o+1],buf[o+2]);bu.push((buf[ax]-buf[cx])/kx,(buf[ax+1]-buf[cx+1])/kx,(buf[ax+2]-buf[cx+2])/kx);bv.push((buf[ay]-buf[cy])/ky,(buf[ay+1]-buf[cy+1])/ky,(buf[ay+2]-buf[cy+2])/ky);}}}
- gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fb);const nb=bx.length;if(!nb)return;
+   const ax=r?o+4:o,cx=l?o-4:o,ay=u?o+R*4:o,cy=d?o-R*4:o;bx.push(x);by.push(y);bp.push(buf[o],buf[o+1],buf[o+2]);bu.push((buf[ax]-buf[cx])/kx,(buf[ax+1]-buf[cx+1])/kx,(buf[ax+2]-buf[cx+2])/kx);bv.push((buf[ay]-buf[cy])/ky,(buf[ay+1]-buf[cy+1])/ky,(buf[ay+2]-buf[cy+2])/ky);}}
+}
+function nbLinkEdges({R,real,bx,by,bp,bu,bv},data,t0){
+ const nb=bx.length;if(!nb)return;
  let st=0;for(let i=0;i<nb;i++)st+=Math.hypot(bu[i*3],bu[i*3+1],bu[i*3+2])+Math.hypot(bv[i*3],bv[i*3+1],bv[i*3+2]);st/=nb*2;if(!(st>0))return;
  /* griglia sul modello dei pixel di bordo */
  const cell=st*3,ic=1/cell,hk=(a,b,c)=>((a*73856093)^(b*19349663)^(c*83492791))|0,H=new Map();
@@ -13228,13 +13416,15 @@ function nbSeams(){const key=nbSeamStamp();if(NB.seamKey===key)return;NB.seamKey
   const a=clamp((du*vv-dv*uv)/det,-4,4),b=clamp((dv*uu-du*uv)/det,-4,4);V.push(x+.5,y+.5,bx[j]+.5+a,by[j]+.5+b);});
  data.vertices=new Float32Array(V);
  data.info={border:nb,filled:V.length/4,noPartner:miss,tooNarrow:clash,ms:Math.round(performance.now()-t0)};
- nbUseSeams(data);
 }
 function nbHeight(){const T=NB.T,Pg=NB.P,hs=hIdx>=0&&hc[hIdx];gl.viewport(0,0,R,R);gl.bindFramebuffer(F,T.h.fbo);gl.useProgram(Pg.h.p);bind(0,hs?hc[hIdx]:comp[cIdx],Pg.h.u.uC);bind(1,posT[bIdx],Pg.h.u.uP);gl.uniform3fv(Pg.h.u.uBase,BASE_COL);gl.uniform1i(Pg.h.u.uMu,hs?0:1);full();}
 /* 1. le forme: si rifanno quando cambia la pittura o la scala */
-function nbReadPoints(){
+function nbReadPoints(buffer=null){
  const T=NB.T,Pg=NB.P;
- const rs=NB.rs;gl.viewport(0,0,rs,rs);gl.bindFramebuffer(F,T.p.fbo);gl.useProgram(Pg.s.p);bind(0,posT[bIdx],Pg.s.u.uP);bind(1,T.h.tex,Pg.s.u.uH);gl.uniform1i(Pg.s.u.uDs,R/rs|0);full();gl.readPixels(0,0,rs,rs,gl.RGBA,gl.FLOAT,NB.pts);
+ const rs=NB.rs;gl.viewport(0,0,rs,rs);gl.bindFramebuffer(F,T.p.fbo);gl.useProgram(Pg.s.p);bind(0,posT[bIdx],Pg.s.u.uP);bind(1,T.h.tex,Pg.s.u.uH);gl.uniform1i(Pg.s.u.uDs,R/rs|0);full();
+ if(buffer)gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buffer);
+ try{gl.readPixels(0,0,rs,rs,gl.RGBA,gl.FLOAT,buffer?0:NB.pts);}
+ finally{if(buffer)gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
 }
 function nbVolumes(pts,scale){
  const mn=[1e30,1e30,1e30],mx=[-1e30,-1e30,-1e30];let n=0;for(let o=0;o<pts.length;o+=4){if(pts[o+3]<-.5)continue;n++;for(let k=0;k<3;k++){const v=pts[o+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}}
@@ -13257,6 +13447,27 @@ function deferControlRelief(){
  const q=controlRelief={stamp:NB.seamKey,tex:NB.tex,scale:NB.par.scale};
  q.timer=setTimeout(()=>{if(q===controlRelief){q.ready=true;dirty=true;}},400);
 }
+function nbWorkerMessage({data}){
+ if(data.block){
+  const {size,block,buf}=data;
+  if(!block.y0){self.edges=nbEdgeList(size);self.started=performance.now();}
+  nbScanEdges(self.edges,block,buf);
+  if(block.ye===size){
+   const seams={r:size,vertices:new Float32Array(0),info:null};
+   nbLinkEdges(self.edges,seams,self.started);self.edges=null;
+   postMessage({seams},[seams.vertices.buffer]);
+  }
+  return;
+ }
+ const r=nbVolumes(data.pts,data.scale);postMessage(r,[r.vm.data.buffer,r.vl.data.buffer]);
+}
+function nbVolumeWorker(seams=false){
+ const parts=[nbBlurAx,nbVolume,nbVolumes];
+ if(seams)parts.push('const clamp='+clamp+';',nbEdgeList,nbScanEdges,nbLinkEdges);
+ const code=parts.join('\n')+'\nonmessage='+nbWorkerMessage+';';
+ const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+ try{return new Worker(url);}finally{URL.revokeObjectURL(url);}
+}
 function tickControlRelief(){
  const q=controlRelief;
  if(!q)return false;
@@ -13271,10 +13482,7 @@ function tickControlRelief(){
   // L'anteprima continua a usare le superfici della base precedente.
   // Non toccarle fino alla consegna del volume completo.
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);nbHeight();nbReadPoints();gl.bindFramebuffer(F,null);
-  const code=[nbBlurAx,nbVolume,nbVolumes].join('\n')+
-   '\nonmessage=({data})=>{const r=nbVolumes(data.pts,data.scale);postMessage(r,[r.vm.data.buffer,r.vl.data.buffer]);};';
-  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-  try{q.worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
+  q.worker=nbVolumeWorker();
   q.worker.onerror=e=>{e.preventDefault();fail();};
   q.worker.onmessageerror=fail;
   q.worker.onmessage=({data})=>{if(q===controlRelief){q.result=data;dirty=true;}};
@@ -13284,7 +13492,7 @@ function tickControlRelief(){
  return true;
 }
 function nbForms(result){const p=NB.par,T=NB.T,Pg=NB.P,t0=performance.now();gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,R,R);
- nbHeight();
+ if(!NB.detached)nbHeight();
  gl.bindFramebuffer(F,T.e.fbo);gl.useProgram(Pg.x.p);bind(0,T.h.tex,Pg.x.u.uH);full();
  /* copia delle altezze con i vuoti a ridosso delle isole riempiti da oltre il taglio */
  nbSeams();gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.h.fbo);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.h2.fbo);gl.blitFramebuffer(0,0,R,R,0,0,R,R,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
@@ -13298,7 +13506,11 @@ function nbForms(result){const p=NB.par,T=NB.T,Pg=NB.P,t0=performance.now();gl.d
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_3D,NB.vm);gl.uniform1i(Pg.v.u.uVM,5);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,NB.vl);gl.uniform1i(Pg.v.u.uVL,6);
  gl.uniform3fv(Pg.v.u.uOM,vm.org);gl.uniform3fv(Pg.v.u.uOL,vl.org);gl.uniform2f(Pg.v.u.uVox,vm.vox,vl.vox);full();
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_3D,null);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,null);gl.activeTexture(gl.TEXTURE0);
- gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.h.fbo);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.hb.fbo);gl.blitFramebuffer(0,0,R,R,0,0,R,R,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.bindFramebuffer(F,null);
+ if(T.hb){
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.h.fbo);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.hb.fbo);
+  gl.blitFramebuffer(0,0,R,R,0,0,R,R,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+ }
+ gl.bindFramebuffer(F,null);
  {const ds=R/rs|0,d=[];for(let y=7;y<rs&&d.length<3000;y+=13)for(let x=5;x<rs-1&&d.length<3000;x+=11){const o=(y*rs+x)*4;if(pts[o+3]<-.5||pts[o+7]<-.5)continue;d.push(Math.hypot(pts[o+4]-pts[o],pts[o+5]-pts[o+1],pts[o+6]-pts[o+2]));}d.sort((a,b)=>a-b);NB.tw=d.length?d[d.length>>1]/ds:0;}
  NB.vmI={org:vm.org,vox:vm.vox};NB.vlI={org:vl.org,vox:vl.vox};NB.liveD=false;
  NB.info={points:n,gridM:vm.dim.join('×'),gridL:vl.dim.join('×'),ms:Math.round(performance.now()-t0)};NB.stale=false;NB.dn=true;}
@@ -13306,7 +13518,7 @@ function nbForms(result){const p=NB.par,T=NB.T,Pg=NB.P,t0=performance.now();gl.d
 function nbBake(result){if(!mesh||noModel||S)return false;cancelControlRelief();if(!NB.P)NB.P={l:prog(VS_FULL,FS_NBL),g:prog(VS_FULL,FS_NBG),j:prog(VS_NBJ,FS_NBJ),h:prog(VS_FULL,FS_NBH),s:prog(VS_FULL,FS_NBS),x:prog(VS_FULL,FS_NBX),f:prog(VS_FULL,FS_NBF),v:prog(VS_FULL,FS_NBV),n:prog(VS_FULL,FS_NBN),d:prog(VS_FULL,FS_NBD)};nbAlloc();if(NB.stale||!NB.vm)nbForms(result);
  nbFinal(false);NB.dn=false;NB.last=performance.now();return true;}
 function nbFinal(live){const p=NB.par,T=NB.T,Pg=NB.P;gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,R,R);const bb=meshBounds(),diag=bb?bb.r*2:2;
- gl.bindFramebuffer(F,T.e.fbo);gl.useProgram(Pg.n.p);bind(0,T.f.tex,Pg.n.u.uF);bind(1,T.s.tex,Pg.n.u.uS);bind(2,posT[bIdx],Pg.n.u.uP);bind(3,nmapT||whiteT,Pg.n.u.uNm);bind(4,T.d.tex,Pg.n.u.uD);gl.uniform1i(Pg.n.u.uHasNm,nmapT?1:0);gl.uniform1f(Pg.n.u.uBaseK,p.base);
+ gl.bindFramebuffer(F,T.e.fbo);gl.useProgram(Pg.n.p);bind(0,T.f.tex,Pg.n.u.uF);bind(1,T.s.tex,Pg.n.u.uS);bind(2,posT[bIdx],Pg.n.u.uP);bind(3,nmapT||whiteT,Pg.n.u.uNm);bind(4,T.d?.tex||whiteT,Pg.n.u.uD);gl.uniform1i(Pg.n.u.uHasNm,nmapT?1:0);gl.uniform1f(Pg.n.u.uBaseK,p.base);
  gl.uniform1i(Pg.n.u.uLive,live?1:0);{const lod=(vI,k)=>NB.tw>0?clamp(Math.log2(Math.max(1,k*vI.vox/NB.tw/.45)),0,9):3;gl.uniform2f(Pg.n.u.uLod,live?lod(NB.vmI,1.65):0,live?lod(NB.vlI,2.14):0);}
  gl.uniform3f(Pg.n.u.uW,p.wl,p.wm,p.wf);gl.uniform1f(Pg.n.u.uSeam,p.seam);gl.uniform1f(Pg.n.u.uSoftLimit,p.softLimit);gl.uniform1f(Pg.n.u.uAmp,(p.inv?-1:1)*p.k*diag*.012);full();
  gl.useProgram(Pg.d.p);let src=T.e,dst={tex:NB.tex,fbo:NB.fbo};for(let i=0;i<(live?3:7);i++){gl.bindFramebuffer(F,dst.fbo);bind(0,src.tex,Pg.d.u.uT);full();const t=src;src=dst;dst=t;}
@@ -16132,8 +16344,8 @@ async function openUpdates(){
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
   changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr(
-   'In Compose attiva Mostra il materiale completo per vedere il modello illuminato mentre modifichi una mappa. Annulla e Ripeti riportano i cursori al valore precedente o successivo, un trascinamento alla volta.',
-   'In Compose, enable Show full material to see the lit model while editing a map. Undo and Redo now restore slider values one drag at a time.')));
+   'Normals e Compose calcolano il rilievo dalla pittura su tutti i materiali visibili, senza dover cliccare su ciascun oggetto. Ogni materiale usa la propria risoluzione e la propria normal map importata.',
+   'Normals and Compose now generate relief from paint for all visible materials without clicking each object. Each material uses its own texture resolution and imported normal map.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -20506,6 +20718,8 @@ renderMix=function(all=false){
  function apply(mask){
   const key=MAP_KEYS[viewMode-5];
   if(!bakeMap[key]||S||stackBusy)return;
+  // Copy the last slider value even if the next preview frame is still queued.
+  if(key==='mix'&&raf){cancelAnimationFrame(raf);raf=0;renderMix(true);}
   fixTarget();
   const current=layers[active];
   if(mask){

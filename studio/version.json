@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 160,
+ "version": 161,
  "file": "index.html",
- "sha256": "c1c6397a83900600450366e1ddd3ba5c637d5f511b2f23b3b590e190286b0505",
- "note": "In Compose attiva Mostra il materiale completo per vedere il modello illuminato mentre modifichi una mappa. Annulla e Ripeti riportano i cursori al valore precedente o successivo, un trascinamento alla volta."
+ "sha256": "77c5f19b42ff30ecf982984e74f93aa24c0ebccc67c581c687875625250bd805",
+ "note": "Normals e Compose calcolano il rilievo dalla pittura su tutti i materiali visibili, senza dover cliccare su ciascun oggetto. Ogni materiale usa la propria risoluzione e la propria normal map importata."
 }
