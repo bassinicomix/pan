@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="157">
+<meta name="lab-version" content="158">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2106,6 +2106,9 @@ dialog.brushProgress{width:auto;padding:20px 30px;color:var(--text);font-variant
 
 .dkh .dockClose{width:21px;height:23px;margin-left:2px;flex:none;color:var(--muted);opacity:.69}
 .dockClose .ic{width:13px;height:13px}
+.dkh .previewExternal{width:23px;height:24px;padding:3px;margin-left:2px;flex:none;color:var(--muted)}
+.dkh .previewExternal:hover,.dkh .previewExternal:focus-visible{background:var(--raise);color:var(--text)}
+.dkh .previewExternal[hidden]{display:none}
 .dkh:hover .dockClose,.dockClose:focus-visible{opacity:1}
 .dkh .dockClose:hover{background:var(--raise);color:var(--text)}
 .dk .dkh .dkt{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
@@ -3482,7 +3485,7 @@ var STAGE=[.224,.224,.235];var tileN=[1,1],COND={mode:0,mask:0,combine:0,width:[
 function wireOn(){return uvMode?wireUv:wire3d;}
 function dropBakes(){lastGen=null;for(const k in bakeMap){gl.deleteFramebuffer(bakeMap[k].fbo);gl.deleteTexture(bakeMap[k].tex);}bakeMap={};if(viewMode>4){viewMode=1;$('#viewSel').value='1';}}
 let modelView=1;
-function setViewMode(n){if(S||n<1||n>9)return;const was=viewMode;if(n===3&&was===3){if(NB&&NB.panel)NB.panel(true);return;}if(n===4&&was===4){if(CM&&CM.panel)CM.panel(true);return;}if((n===3||n===4)&&(!mesh||noModel)){say('Apri prima un modello.',4000);return;}if(n>4&&!bakeMap[MAP_KEYS[n-5]]){say('Non c’è ancora un calcolo di '+VIEWS[n]+': Apri Mappe e avvia il calcolo.',6000);return;}if(was<=4&&n>4)modelView=was;viewMode=n;$('#viewSel').value=String(n);say('Vista '+n+': '+VIEWS[n],2500);dirty=true;if(CM){CM.on=n===4;CM.stale=true;}if(NB&&NB.mode){if(n===3||n===4)NB.mode(true);else if(was===3||was===4)NB.mode(false);}}
+function setViewMode(n){if(S||n<1||n>9)return;const was=viewMode;if(n===3&&was===3){if(NB&&NB.panel)NB.panel(true);return;}if(n===4&&was===4){if(CM&&CM.panel)CM.panel(true);return;}if((n===3||n===4)&&(!mesh||noModel)){say('Apri prima un modello.',4000);return;}if(n>4&&!bakeMap[MAP_KEYS[n-5]]){say('Non c’è ancora un calcolo di '+VIEWS[n]+': Apri Mappe e avvia il calcolo.',6000);return;}if(was<=4&&n>4)modelView=was;viewMode=n;$('#viewSel').value=String(n);say('Vista '+n+': '+VIEWS[n],2500);dirty=true;if(CM){CM.on=n===4;CM.stale=true;}if(NB&&NB.mode){if(n===3||n===4)NB.mode(true);else if(was===3||was===4){NB.mode(false);releaseRelief();}}}
 function toggleWire(){if(uvMode)wireUv=!wireUv;else wire3d=!wire3d;$('#optWire').checked=wireOn();dirty=true;}
 var G=1,uvMode=false,cam3d=null,wire=null;const MAXR=4096;
 function gridFor(n){return Math.max(1,Math.ceil(Math.sqrt(n)));}
@@ -4984,6 +4987,11 @@ function moveMaterialStroke(o,back){
  }
  for(const [i,entry] of o.linked){
   if(i===scene.cur)continue;
+  const p=scene.sets[i];
+  if(canPatchColour(entry,p,i)){
+   p[key].pop();entry[key]();(back?p.redo:p.undo).push(entry);
+   patchColour(entry,p);continue;
+  }
   atSet(i,()=>{
    (back?undoS:redoS).pop();entry[key]();(back?redoS:undoS).push(entry);
    fixTarget();compose();
@@ -5458,10 +5466,9 @@ function tboxReady(defer=false,spare=null){
   if(defer)fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
   if(fence){
    gl.flush();
-   const deadline=performance.now()+1000;
    const poll=()=>{
     if(!entry.finish)return;
-    if(current()&&performance.now()<deadline&&!gl.isContextLost()&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
+    if(current()&&!gl.isContextLost()&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
      requestAnimationFrame(poll);return;
     }
     entry.finish();
@@ -5643,6 +5650,63 @@ function composeH(preview=false){const stack=mapPreview&&!mapPreview.ax?layers.c
 // dello stesso livello finché nessun altro intervento ricompone il disegno.
 // Anche il cambio di materiale o di variante deve invalidare il riuso.
 let bifBase=null;
+function colourPass(q,prev,fbo,l,i,act,base,draw){
+  const u=q.u,hm=!!(l.mask&&l.maskOn),bhm=!!(base&&base.mask&&base.maskOn);gl.bindFramebuffer(F,fbo);
+  bind(0,prev,u.uPrev);bind(1,l.tex||whiteT,u.uL);bind(2,strokeUV,u.uStroke);bind(3,hm?l.mask.tex:whiteT,u.uMask);bind(4,base&&base.tex?base.tex:whiteT,u.uBaseL);bind(5,bhm?base.mask.tex:whiteT,u.uBaseMask);bind(6,l.lut||whiteT,u.uLut);
+  compLayerU(u,l,i,act,base,hm,bhm,true);draw(q);
+}
+// Annulla/ripeti di un tratto. Ogni passata colore legge lo stesso texel
+// dei livelli sottostanti. Basta ricalcolare i rettangoli dell'atlante,
+// anche sulla pagina parcheggiata, senza riattivare l'intero materiale.
+function canPatchColour(o,p=null,i=-1){
+ const a=o.patch;
+ if(!a||a.r!==R||a.l.nrm||a.l.ax||S||CMT||TR||CM.on||NB.show||uvMode||
+    adjHook||liveAdj?.preview||compOnly||mapPreview||scene.other||viewMode>2||
+    !scratch||!comp[1-cIdx]||compL!==layers||compR!==R||R%UT||UT%(R/TGN))return false;
+ if(!p)return layers.includes(a.l);
+ return !p.live&&!p.blank&&p.colour&&p.r===R&&p.layers.includes(a.l)&&
+  canDeferSetBlur()&&!p.layers.some(l=>l.ax)&&spareBake?.range===mesh.ranges[i]&&spareBake.R===R;
+}
+function patchColour(o,p=null){
+ const {geo}=o.patch,keep={layers,groups},out=p?p.colour:{tex:comp[cIdx],fbo:cfbo[cIdx]};
+ const v=new Float32Array(geo.length*12);
+ let x0=R,y0=R,x1=0,y1=0;
+ geo.forEach(([x,y,w,h],j)=>{
+  x0=Math.min(x,x0);x1=Math.max(x+w,x1);y0=Math.min(y,y0);y1=Math.max(y+h,y1);
+  const a=x/R,b=y/R,c=(x+w)/R,d=(y+h)/R;
+  v.set([a,b,c,b,c,d,a,b,c,d,a,d],j*12);
+ });
+ TR={v,n:v.length/2,b:[x0,y0,x1-x0,y1-y0]};
+ bifBase=null;CS.ok=false;below.s=null;
+ if(spareDabs?.below)spareDabs.below.s=null;
+ try{
+  if(p){layers=p.layers;groups=p.groups;}
+  let src=scratch,dst={tex:comp[1-cIdx],fbo:cfbo[1-cIdx]};
+  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.viewport(0,0,R,R);
+  gl.bindFramebuffer(F,src.fbo);gl.enable(gl.SCISSOR_TEST);gl.scissor(...TR.b);
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
+  const q=P.comp;gl.useProgram(q.p);
+  layers.forEach((l,i)=>{
+   if(l.vacant||l.nrm||l.ax||!effVis(l))return;
+   const base=l.clip?baseOf(i):null;
+   if(base&&(base.vacant||!effVis(base)))return;
+   colourPass(q,src.tex,dst.fbo,l,i,null,base,fullT);
+   [src,dst]=[dst,src];
+  });
+  if(!P.cpyt)P.cpyt=prog(VS_FULL,FS_CPYT);
+  gl.bindFramebuffer(F,out.fbo);gl.useProgram(P.cpyt.p);bind(0,src.tex,P.cpyt.u.uT);fullT(P.cpyt);
+  compositeMips(out.tex);TD.st.ctiled++;
+  if(p){
+   p.transparent=transparency.needed();
+   if(p.blur){freeSurf(p.blur);p.blur=null;}
+   if(p.normal){freeSurf(p.normal);p.normal=null;}
+  }else{
+   CM.stale=ax.stale=NB.stale=NB.liveD=true;hIdx=-1;
+   if(o.patch.mask)thumbsSoon();
+  }
+  dirty=true;
+ }finally{TR=null;({layers,groups}=keep);gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(F,null);}
+}
 function compose(prime=false,slider=null){
  if(!S&&!slider&&!compOnly&&!mapPreview&&scene.stack)stackChanged();
  cancelControlRelief();
@@ -5668,9 +5732,8 @@ function compose(prime=false,slider=null){
   if(i===cap){cap=-1;if(!below.tex||below.R!==R){if(below.tex)gl.deleteTexture(below.tex);below.tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);below.R=R;}
    gl.bindFramebuffer(F,cfbo[cIdx]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(T2,below.tex);gl.copyTexSubImage2D(T2,0,0,0,0,0,R,R);below.s=!middle;below.variant=scene.variant;below.k=active;below.L=layers;gl.useProgram(q.p);}
   if(l.vacant||l.nrm||l.ax||!effVis(l)||(compOnly&&!compOnly.has(l)))return;let base=null;if(l.clip){base=baseOf(i);if(base&&(base.vacant||!effVis(base)))return;}
-  const dst=1-cIdx,hm=!!(l.mask&&l.maskOn),bhm=!!(base&&base.mask&&base.maskOn);gl.bindFramebuffer(F,cfbo[dst]);
-  bind(0,prev,u.uPrev);bind(1,l.tex||whiteT,u.uL);bind(2,strokeUV,u.uStroke);bind(3,hm?l.mask.tex:whiteT,u.uMask);bind(4,base&&base.tex?base.tex:whiteT,u.uBaseL);bind(5,bhm?base.mask.tex:whiteT,u.uBaseMask);bind(6,l.lut||whiteT,u.uLut);
-  compLayerU(u,l,i,act,base,hm,bhm,true);fullC(q);cIdx=dst;prev=comp[cIdx];drawn++;});
+  const dst=1-cIdx;colourPass(q,prev,cfbo[dst],l,i,act,base,fullC);
+  cIdx=dst;prev=comp[cIdx];drawn++;});
  if(cacheable&&drawn)bifBase=reuse||prefix?prior:{layer:slider.layer,index:active,variant:scene.variant,
   prefix:middle?below.tex:null,base:comp[1-cIdx],output:comp[cIdx]};
  // Dopo il caricamento o la prima composizione completa del tratto
@@ -5698,7 +5761,11 @@ function gc(){const keep=new Set(layers),km=new Set();(scene.uvs||[]).forEach(u=
 function pushOp(op){if(scene.sets&&stackEdit(op))return;studio.record(op);lapse.queue(op);autosaveSoon();undoS.push(op);histTrim();redoS.forEach(o=>o.free());redoS=[];gc();syncButtons();}
 function clearHistory(){undoS.concat(redoS).forEach(o=>o.free());undoS=[];redoS=[];syncButtons();}
 function fixTarget(){const l=layers[active];if(l.kind>0||(target==='mask'&&!l.mask))target=l.kind>0?'mask':'content';if(target==='mask'&&!l.mask&&l.kind===0)target='content';}
-function afterHistory(){fixTarget();stackHistory();stackPaint(layers[active]);compose();renderLayers();syncButtons();}
+function afterHistory(o){
+ fixTarget();stackHistory();stackPaint(layers[active]);
+ if(o&&canPatchColour(o))patchColour(o);else compose();
+ renderLayers();syncButtons();
+}
 function undo(){
  if(enqueueHistoryCommand(undo))return;
  if(S?.kind==='part'){
@@ -5707,8 +5774,12 @@ function undo(){
   ptEnd();
   if(S||undoS.at(-1)===prior)return;
  }
- if(S||!undoS.length||!moveMaterialStroke(undoS.at(-1),true))return;const o=undoS.pop();o.undo();lapse.undo(o);autosaveSoon();redoS.push(o);picked.clear();afterHistory();}
-function redo(){if(enqueueHistoryCommand(redo))return;if(S||!redoS.length||!moveMaterialStroke(redoS.at(-1),false))return;const o=redoS.pop();o.redo();lapse.redo(o);autosaveSoon();undoS.push(o);picked.clear();afterHistory();}
+ if(S||!undoS.length)return;
+ const start=performance.now();PERF.history=2;
+ if(!moveMaterialStroke(undoS.at(-1),true))return;const o=undoS.pop();o.undo();lapse.undo(o);autosaveSoon();redoS.push(o);picked.clear();afterHistory(o);logStall('Undo',performance.now()-start);}
+function redo(){if(enqueueHistoryCommand(redo))return;if(S||!redoS.length)return;
+ const start=performance.now();PERF.history=2;
+ if(!moveMaterialStroke(redoS.at(-1),false))return;const o=redoS.pop();o.redo();lapse.redo(o);autosaveSoon();undoS.push(o);picked.clear();afterHistory(o);logStall('Redo',performance.now()-start);}
 function syncButtons(){
  const flowing=S?.kind==='part';
  $('#undo').disabled=flowing?!PT.placed&&!PT.pend.length:!undoS.length;
@@ -7047,7 +7118,7 @@ function drawScene0(toTex,blm,sampleVisible=false){pickBlock.valid=false;if(NB&&
   {const wc=wireCol();gl.uniform4f(w.u.uCol,wc[0],wc[1],wc[2],wc[3]);}gl.bindVertexArray(wire.vao);gl.drawElements(gl.LINES,wire.n,wire.type,0);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);}}
 // Un aggiornamento per cambio effettivo, nessuna riscrittura periodica a riposo.
 let syncTools,syncMapsPanel;
-function frame(){if(projectLoading||bakingScene){requestAnimationFrame(frame);return;}const f0=performance.now();if(!mode&&!S&&!pendingHistory&&!depthDirty)warmDabView();else if(dabAhead.job)dabAhead.job.stale=true;liveAdj?.tick(f0);const bifSubmitted=bifTick?.();liveMips.frame++;if(typeof navStep==='function'&&NAVS)navStep(f0);const busy=dirty||!!S;posR=null;
+function frame(){if(projectLoading||bakingScene){requestAnimationFrame(frame);return;}const f0=performance.now();if(!mode&&!S&&!pendingHistory&&!depthDirty&&!(NAVS.soft&&(NAVS.cs||NAVS.pv)))warmDabView();else if(dabAhead.job)dabAhead.job.stale=true;liveAdj?.tick(f0);const bifSubmitted=bifTick?.();liveMips.frame++;if(typeof navStep==='function'&&NAVS)navStep(f0);const busy=dirty||!!S;posR=null;
  if(queuedCursor){const {e,m,stroke}=queuedCursor;queuedCursor=null;if(S&&S===stroke){moveRing(m);hud(e,true);}}
  if(stageChanged||(rebuildSurface&&!S)||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S?.kind==='grad'&&S.pending){gradDraw(S.pending);S.pending=null;}else if(S&&!S.kind&&flush())paintStep();if(dirty){if(!S){syncTools?.();syncMapsPanel?.();}if(depthDirty)renderDepth();drawScene();lampEditor.draw();dirty=false;studio.capture(lapse.capture());selectionOverlay();surfacePreview();overview.changed();}overview.tick(f0);}bifSubmitted?.();if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
 var PF={on:false,n:0,f:0,dab:0,proj:0,comp:0,draw:0,max:0};window.__pf=PF;function pfFrame(){const fin=()=>{if(!PF.fb){PF.tx=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);PF.fb=mkFbo([PF.tx]);PF.px=new Uint8Array(4);}gl.bindFramebuffer(F,PF.fb);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PF.px);return performance.now();};let t0=fin(),did=false;if(S&&!S.kind){did=flush();const t1=fin();PF.dab+=t1-t0;if(did){const tr=tdTake();TR=tr;let t2,t3;try{project();t2=fin();PF.proj+=t2-t1;compose();t3=fin();PF.comp+=t3-t2;}finally{TR=null;}tdDone(tr);PF.n++;PF.max=Math.max(PF.max,t3-t0);}}const t4=fin();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;PF.draw+=fin()-t4;PF.f++;}}
@@ -7129,7 +7200,7 @@ function pos(e){const r=posR||(posR=canvas.getBoundingClientRect());return{x:e.c
    posizione e tasti restano quelli del mouse, pressione e inclinazione vengono dai pacchetti del driver.
    kind: 'pen' tratto fatto con la penna | 'wait' pacchetti freschi ma punta non ancora giù | 'mouse' è il mouse vero */
 var WT={on:false,kind:null,t0:0,p:0,p0:0,batch:[],tx:0,ty:0,age:1e9,btn:0,n:0,hz:0,tilt:false,info:null,err:''};
-function wtNow(){let r=null;try{r=WT.read?WT.read():window.labApp.tabletNow();}catch(err){}if(!r||!r.on)return null;WT.p0=WT.p;WT.p=r.p;WT.batch=r.batch||[];WT.tx=r.tx;WT.ty=r.ty;WT.age=r.age;WT.btn=r.btn;WT.n=r.n;WT.hz=r.hz;return r;}
+function wtNow(){let r=null;const start=performance.now();try{r=WT.read?WT.read():window.labApp.tabletNow();}catch(err){}logStall('WinTab',performance.now()-start);if(!r||!r.on)return null;WT.p0=WT.p;WT.p=r.p;WT.batch=r.batch||[];WT.tx=r.tx;WT.ty=r.ty;WT.age=r.age;WT.btn=r.btn;WT.n=r.n;WT.hz=r.hz;return r;}
 function wtHook(e){if(!WT.on||e.pointerType!=='mouse')return;
  if(e.type==='pointerdown'){if(e.button!==0)return;
   // I cursori usano la posizione soltanto. Evita l'IPC sincrono di WinTab
@@ -8416,7 +8487,9 @@ function renderLayers(deferThumbs=false){CM?.refreshTone?.();if(tool==='heal')he
   row.addEventListener('dblclick',e=>{if(!e.target.closest('button'))openBif();});
   row.append(visibilityButton(l),nm,sp);
   if(bifOn(l)){const b=document.createElement('span');b.className='bifm';b.title='Fondi se attivo';b.setAttribute('aria-label','Fondi se attivo');row.appendChild(b);}
-  if(l.mask){const ch=document.createElement('button');ch.type='button';ch.className='mchip'+(l.maskOn?'':' off');const cv=document.createElement('canvas');cv.width=cv.height=24;cv.mask=l.mask;ch.appendChild(cv);ch.title='Maschera: clic per dipingerci. Il nero nasconde, il bianco mostra';ch.setAttribute('aria-label','Maschera di '+l.name);
+  if(l.mask){const ch=document.createElement('button');ch.type='button';ch.className='mchip'+(l.maskOn?'':' off');const cv=document.createElement('canvas');cv.width=cv.height=24;cv.mask=l.mask;
+   const last=maskImages?.get(l.mask);if(last)cv.getContext('2d').putImageData(last,0,0);
+   ch.appendChild(cv);ch.title='Maschera: clic per dipingerci. Il nero nasconde, il bianco mostra';ch.setAttribute('aria-label','Maschera di '+l.name);
    ch.addEventListener('pointerdown',ev=>{ev.stopPropagation();setActive(i,'mask');});
    // Invio e tecnologie assistive generano un clic senza pointerdown.
    ch.addEventListener('click',ev=>{if(ev.detail===0){ev.stopPropagation();setActive(i,'mask');}});
@@ -8439,10 +8512,11 @@ $('#fileUvImg').addEventListener('change',async e=>{const f=e.target.files[0];e.
   const f0=layers[0],hide=f0&&(f0.name==='Fondo'||f0.name==='Background')&&f0.visible;if(hide)f0.visible=false;setOther({set:scene.uvCur,img:c,rep:scene.other?scene.other.rep:1});renderLayers();say('Immagine fissa caricata su «'+scene.uvs[scene.uvCur].name+'»: si vede sotto la pittura.'+(hide?' Ho nascosto il livello Fondo, che la copriva.':''),8000);autosaveSoon();}catch(err){say('Non riesco a leggere questa immagine.',6000);}});
 $('#uvRep').addEventListener('input',e=>{if(scene.other){scene.other.rep=clamp(+e.target.value||1,.01,200);dirty=true;autosaveSoon();}});$('#uvImgDel').addEventListener('click',()=>{setOther(null);autosaveSoon();});
 $('#tabMat').addEventListener('click',()=>{partTab='materials';renderParts();});$('#tabObj').addEventListener('click',()=>{partTab='objects';renderParts();});
-var mThumb=null,thumbT=0;
-function maskThumbs(){
+var mThumb=null,thumbT=0,maskImages=new WeakMap(),thumbSeq=0;
+async function maskThumbs(){
  clearTimeout(thumbT);thumbT=0;
- if(S||bifDrags||liveAdj?.busy){thumbsSoon();return;}
+ const seq=++thumbSeq;
+ if(S||bifDrags||liveAdj?.busy||interactionBusy()){thumbsSoon();return;}
  // Una maschera può essere stata liberata mentre l’elenco era ancora visibile.
  const chips=Array.from(document.querySelectorAll('#layerList .mchip canvas')).filter(cv=>cv.mask?.fbo&&regM.has(cv.mask));
  if(!chips.length)return;
@@ -8460,13 +8534,19 @@ function maskThumbs(){
    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,chips[base+i].mask.fbo);
    gl.blitFramebuffer(0,0,R,R,0,i*N,N,(i+1)*N,gl.COLOR_BUFFER_BIT,gl.LINEAR);
   }
-  gl.bindFramebuffer(F,fbo);gl.readPixels(0,0,N,N*count,gl.RGBA,gl.UNSIGNED_BYTE,px);
+  const pack=pixelPack(N*N*count*4),cancel=()=>thumbSeq!==seq||!!thumbT||interactionBusy()||!chips[base].isConnected;
+  try{await backgroundPixels(fbo,N,0,N*count,px,0,cancel,pack);}
+  catch(err){if(err.changed&&thumbSeq===seq&&!thumbT)thumbsSoon();return;}
+  finally{if(pack)gl.deleteBuffer(pack);}
+  if(cancel())return;
   for(let i=0;i<count;i++){
    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const v=px[(((i+1)*N-1-y)*N+x)*4],o=(y*N+x)*4;
     im.data[o]=im.data[o+1]=im.data[o+2]=v;im.data[o+3]=255;
    }
-   chips[base+i].getContext('2d').putImageData(im,0,0);
+   const chip=chips[base+i];
+   chip.getContext('2d').putImageData(im,0,0);
+   maskImages.set(chip.mask,new ImageData(im.data.slice(),N,N));
   }
  }
  gl.bindFramebuffer(F,null);
@@ -10345,7 +10425,7 @@ const previewData=[uC3,uN3,uT3,uB3].map(a=>new Float32Array(a.length));
 function surfacePreview(){
  previewDrawn=false;
  const m=hoverM;
- if(!m||!wantsPreview())return;
+ if(!m||!wantsPreview()||NAVS.soft&&(NAVS.cs||NAVS.pv))return;
  const poly=tool==='bucket'||tool==='wand';
  const object=tool==='bucket'?chooseBucketObject:tool==='wand'&&(armIsolation||surfaceMode.value==='obj');
  const material=tool==='wand'&&!object;
@@ -10680,10 +10760,17 @@ const overview=(()=>{
    gl.deleteBuffer(target.buffer);target=null;
   }
  }
- new ResizeObserver(()=>{
-  visible=box.clientWidth>0&&box.clientHeight>0;requested=visible;epoch++;
-  if(!visible){release();cv.width=cv.height=1;}
- }).observe(box);
+ let observer;
+ function resize(host){
+  drag=null;
+  observer?.disconnect();
+  const measure=()=>{
+   visible=box.clientWidth>0&&box.clientHeight>0;requested=visible;epoch++;
+   if(!visible){release();cv.width=cv.height=1;}
+  };
+  observer=new host.ResizeObserver(measure);observer.observe(box);measure();
+ }
+ resize(window);
  function allocate(w,h){
   const color=mkTex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
   const depth=mkTex(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,gl.NEAREST);
@@ -10768,7 +10855,7 @@ const overview=(()=>{
   }
  }
  function orient(y,p=0){yaw=y;pitch=p;fixed=true;epoch++;save();}
- return {box,cv,invalidateTrial(){trial?.reset()},setTrial(v){trial=v;epoch++;requested=true},sample(m){sampleMap=m;epoch++;requested=true},resetSample(){sampleMap=null;fixed=false;epoch++;requested=true},id:'overview'+suffix,panel,bar,display,changed,tick,orient,get visible(){return visible;},
+ return {box,cv,invalidateTrial(){trial?.reset()},setTrial(v){trial=v;epoch++;requested=true},sample(m){sampleMap=m;epoch++;requested=true},resetSample(){sampleMap=null;fixed=false;epoch++;requested=true},id:'overview'+suffix,panel,bar,display,changed,tick,orient,resize,get visible(){return visible;},
   get angle(){return fixed?{yaw,pitch}:source();}};
  }
  const sample=create(4,true);
@@ -11859,15 +11946,21 @@ const brushLayout=(()=>{
  {const rp0=renderParts,order=['materials','objects','uvs'],pid={materials:'mat',objects:'obj',uvs:'uv'};let last=partTab,uvWait=0;
   renderParts=function(){const want=partTab;for(const k of order){if(k==='uvs'&&!(scene.uvs&&scene.uvOrder)){lists.uvs.textContent='';continue;}partTab=k;for(const j of order)lists[j].id=j===k?'partList':'';try{rp0();}catch(err){console.error(err);}}for(const j of order)lists[j].id=j===want?'partList':'';partTab=want;/* l'elenco delle UV si riempie appena il modello le ha pronte */if(!lists.uvs.children.length&&!uvWait){uvWait=1;let n=0;const tm=setInterval(()=>{if(lists.uvs.children.length||++n>60){clearInterval(tm);uvWait=0;return;}if(scene.uvs&&scene.uvs.length&&scene.uvOrder){clearInterval(tm);uvWait=0;renderParts();}},150);}if(want!==last){last=want;show(pid[want]);}};}
  /* --- i gruppi --- */
+ let previewWindow=null,referenceOpen=()=>false;
  const refOpt=elx('button','ib cmb'),refMenu=elx('div','mlist dkmenu');refOpt.type='button';refOpt.id='refOpt';refOpt.title='Opzioni del riferimento';refOpt.setAttribute('aria-label','Opzioni del riferimento');refOpt.appendChild(icon('i-sliders'));refMenu.id='refOptMenu';refMenu.hidden=true;document.body.appendChild(refMenu);
  {const it=(t,fn)=>{const b=elx('button','mi',t);b.type='button';b.addEventListener('click',()=>{refMenu.hidden=true;fn();});refMenu.appendChild(b);return b;};
   const iCh=it('Cambia immagine…',()=>{if(R)R.change();}),iDet=it('Stacca in una finestra',()=>{const g=gof('ref');if(!g)return;const w=Math.min(420,Math.max(g.w,320));floatP('ref',clamp(g.x-w-GAP,M,WW()-w-M),clamp(g.y+30,TOP,HH()-320),w,360);});
   // Reparent the existing canvas. Keep the image, pick handler and pan / zoom in one place.
 let refWindow=null;
+referenceOpen=()=>!!refWindow;
 const refText=(it,en)=>LANG==='it'?it:en;
 const bringBack=()=>refText('Riporta in PAN','Bring back to PAN');
 const external=it('',()=>{
  if(refWindow){refWindow.restore();return;}
+ if(previewWindow){
+  say(refText('Riporta prima la finestra esterna in PAN.','Bring the separate window back to PAN first.'),5000);
+  return;
+ }
  const w=window.open('about:blank','pan-studio-reference','popup,width=520,height=560');
  if(!w){
   say(refText('Per la finestra esterna installa PAN Studio 1.0.11 o successivo.','Install PAN Studio 1.0.11 or later for a separate window.'),8000);
@@ -11945,6 +12038,73 @@ externalLabel();
  // Inserito nel gestore dei gruppi. Le schede chiuse restano nel DOM:
 // le liste, il riferimento e i controlli mantengono lo stato.
 let closed={};
+// La 1.0.11 autorizza un solo popup locale. La vista continua a usare il
+// renderer WebGL del documento. Nella finestra spostiamo solo i controlli
+// e il canvas 2D dell'anteprima, senza duplicare mesh o texture.
+const outsideLabel=()=>LANG==='it'?'Apri in finestra esterna':'Open in separate window';
+function openPreview(id,drop){
+ const v=previews.get(id);
+ if(!v||!gof(id)||S)return;
+ if(previewWindow||referenceOpen()){
+  say(LANG==='it'?'Riporta prima la finestra esterna in PAN.':'Bring the separate window back to PAN first.',5000);
+  return;
+ }
+ const position=drop?',left='+Math.round(drop.screenX-100)+',top='+Math.round(drop.screenY-24):'';
+ const w=window.open('about:blank','pan-studio-reference','popup,width=520,height=560'+position);
+ if(!w){
+  say(LANG==='it'?'Per la finestra esterna serve PAN Studio 1.0.11 o successivo.':'A separate window requires PAN Studio 1.0.11 or later.',7000);
+  return;
+ }
+ const doc=w.document;
+ doc.title='PAN Studio · '+T(TITLES[id]);
+ doc.documentElement.lang=LANG;
+ const style=doc.createElement('style');
+ style.textContent=`
+ body{margin:0;height:100vh;display:flex;flex-direction:column;background:#28282d;color:#eee;font:13px system-ui;user-select:none;color-scheme:dark}
+ header,.overviewBar{display:flex;align-items:center;gap:6px;padding:9px}
+ header{justify-content:space-between}
+ button,select{background:#39393f;color:inherit;font:inherit;border:0;border-radius:6px;padding:6px 9px;cursor:pointer}
+ button:hover,select:hover{background:#505055}
+ button:focus-visible,select:focus-visible{outline:2px solid #ff34b0}
+ .overviewBox{flex:1;min-height:0;position:relative;overflow:hidden;background:#19191c}
+ canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleY(-1);touch-action:none;cursor:grab}
+ canvas:active{cursor:grabbing}
+ .overviewBar button{flex:1;min-width:0;font-size:12px;padding:6px 3px}
+ button[aria-pressed=true]{background:#ff34b0;color:#171717}
+ `;
+ doc.head.append(style);
+ const head=doc.createElement('header'),back=doc.createElement('button');
+ back.id='previewReturn';back.textContent=LANG==='it'?'Riporta in PAN':'Bring back to PAN';
+ function restore(reopen=true){
+  if(previewWindow?.win!==w)return;
+  previewWindow=null;
+  store.append(v.display);v.panel.append(v.box,v.bar);
+  v.resize(window);
+  if(reopen){restorePane(id);show(id);selectPreview(id);overview.changed();}
+ }
+ previewWindow={id,win:w,close:()=>{restore(false);w.close();}};
+ w.addEventListener('pagehide',()=>restore(),{once:true});
+ back.onclick=()=>{restore();w.close();};
+ closePane(id);
+ head.append(v.display,back);doc.body.append(head,v.box,v.bar);
+ v.resize(w);
+ w.addEventListener('dragover',e=>e.preventDefault());
+ w.addEventListener('drop',e=>e.preventDefault());
+}
+function previewButton(g){
+ const b=elx('button','ib previewExternal');
+ b.type='button';b.hidden=true;
+ b.innerHTML='<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H3v13h13v-6M11 3h6v6M17 3l-8 8"/></svg>';
+ const label=()=>{b.title=outsideLabel();b.setAttribute('aria-label',b.title);};
+ b.onpointerdown=e=>e.stopPropagation();
+ b.onclick=()=>openPreview(g.act);
+ label();
+ return b;
+}
+function beyondCanvas(e){
+ return e.clientX<0||e.clientX>=WW()||e.clientY<0||e.clientY>=HH();
+}
+
 const motionOK=()=>!document.body.classList.contains('noanim')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rect=g=>({x:g.x,y:g.y,w:g.w,hh:g.hh});
 const stripAt=edge=>groups.find(g=>g.edge===edge);
@@ -11991,6 +12151,7 @@ function closePane(p){
  removeTab(g,p);finishMove();
 }
 function restorePane(p){
+ if(previewWindow?.id===p)previewWindow.close();
  if(gof(p))return gof(p);
  const h=closed[p];if(!h)return;
  delete closed[p];
@@ -12144,6 +12305,7 @@ function refreshPreviewControls(){
  controlSets=[];previewTools.hidden=true;
  for(const g of groups)g.el.classList.remove('sharedPreview','chosenPreview','joinedPreview','toolsOff');
  for(const v of previews.values()){
+  if(previewWindow?.id===v.id)continue;
   v.bar.classList.remove('joinedBar');if(v.bar.parentNode!==v.panel)v.panel.append(v.bar);
   if(v.display.parentNode!==store)store.append(v.display);
  }
@@ -12183,7 +12345,7 @@ function fitDivision(){
  const divided=groups.filter(g=>g.edge==='split');
  const active=wide()&&divided.length>0;
  stage.classList.toggle('divided',active);divider.hidden=!active;
- $('#miAddOverview').disabled=overview.views.every(v=>gof(v.id));
+ $('#miAddOverview').disabled=overview.views.every(v=>gof(v.id)||v.id===previewWindow?.id);
  if(!active)return;
  const [left,right]=free(true),top=stripAt('top'),bottom=stripAt('bottom');
  const x=left+GAP,y=top?top.y+top.hh+GAP:TOP;
@@ -12227,7 +12389,7 @@ divider.onkeydown=e=>{
 };
 divider.ondblclick=()=>{splitSize=.37;finishMove();};
 function newPreview(opposite){
- const v=overview.views.find(o=>!gof(o.id));if(!v)return;
+ const v=overview.views.find(o=>!gof(o.id)&&o.id!==previewWindow?.id);if(!v)return;
  // Una nuova vista deve essere subito visibile, anche se prima era una scheda.
  const old=closed[v.id];
  if(old){
@@ -12286,7 +12448,7 @@ root.addEventListener('contextmenu',e=>{
   });
   previewMenu.append(elx('hr'));
  }
- const full=overview.views.every(o=>gof(o.id));
+ const full=overview.views.every(o=>gof(o.id)||o.id===previewWindow?.id);
  item('add','Nuova anteprima','New preview',()=>newPreview(),full);
  item('opposite','Aggiungi vista opposta','Add opposite view',()=>newPreview(v),full);
  previewMenu.append(elx('hr'));
@@ -12299,6 +12461,7 @@ root.addEventListener('contextmenu',e=>{
  previewMenu.append(elx('hr'));
  item('splitRight','Dividi viewport a destra','Split viewport right',()=>dividePreview(id,'right'),!wide());
  item('splitBottom','Dividi viewport in basso','Split viewport below',()=>dividePreview(id,'bottom'),!wide());
+ item('external','Apri in finestra esterna','Open in separate window',()=>openPreview(id));
  item('float','Rendi flottante','Float preview',()=>placePanel(id,'float'),!wide());
  item('close','Chiudi anteprima','Close preview',()=>closePane(id));
  previewMenu.hidden=false;
@@ -12405,7 +12568,7 @@ function mountPaintOnly(g,b){
     tb.scrollLeft+=e.deltaY;e.preventDefault();
    }
   },{passive:false});
-  close.addEventListener('click',()=>closePane(g.act));h.appendChild(close);el.append(h,b);
+  close.addEventListener('click',()=>closePane(g.act));h.append(previewButton(g),close);el.append(h,b);
   ['n','s','e','w','ne','nw','se','sw'].forEach(d=>{const i=elx('i','dkr');i.dataset.d=d;el.appendChild(i);});g.el=el;root.appendChild(el);
   el.addEventListener('pointerdown',()=>{g.z=++zc;el.style.zIndex=g.z;},true);h.addEventListener('pointerdown',e=>headDown(g,e));el.querySelectorAll('.dkr').forEach(i=>i.addEventListener('pointerdown',e=>sizeDown(g,i.dataset.d,e)));draw(g);return g;}
  function draw(g){const tb=g.el.querySelector('.dkt'),b=g.el.querySelector('.dkb');tb.textContent='';if(!g.tabs.includes(g.act))g.act=g.tabs[0];
@@ -12418,6 +12581,8 @@ function mountPaintOnly(g,b){
   {const sx=g.el.querySelector('.dkx');[...sx.children].forEach(c=>{if(c!==HEAD[g.act])store.appendChild(c);});if(HEAD[g.act]&&HEAD[g.act].parentNode!==sx)sx.appendChild(HEAD[g.act]);}
   mountPaintOnly(g,b);
   if(g.tabs.length>1)requestAnimationFrame(()=>tb.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest',inline:'nearest'}));
+  const external=g.el.querySelector('.previewExternal');
+  external.hidden=!previews.has(g.act);external.title=outsideLabel();external.setAttribute('aria-label',external.title);
   const close=g.el.querySelector('.dockClose');
   close.title=(LANG==='it'?'Chiudi ':'Close ')+T(TITLES[g.act]);close.setAttribute('aria-label',close.title);
   if(g.el.dataset.act&&g.el.dataset.act!==g.act&&motionOK()&&!dragged)b.animate([{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:138,easing:'ease-out'});
@@ -12507,11 +12672,19 @@ function mountPaintOnly(g,b){
       const size=g.home||{w:260,hh:330};
       mv.w=size.w;mv.hh=size.hh;mv.x=x0-Math.min(90,mv.w/2);mv.y=y0-17;delete mv.edge;delete mv.home;
      }
+     if(previews.has(mv.act)){
+      // Mantieni il rilascio del mouse o della penna oltre il bordo nativo.
+      if(document.body.hasPointerCapture(e.pointerId)===false)try{document.body.setPointerCapture(e.pointerId);}catch{}
+     }
      targets=targetsFor(mv);
      if(mv===g){ox=x0-mv.x;oy=y0-mv.y;}else{ox=m.clientX-mv.x;oy=m.clientY-mv.y;}mv.z=++zc;mv.el.classList.add('moving');}
     tgt=m.altKey?null:edgeTarget(mv,m.clientX,m.clientY)||hitTarget(targets,m.clientX,m.clientY,mv);mark(tgt);let nx=m.clientX-ox,ny=m.clientY-oy;if(!tgt&&!m.altKey)[nx,ny]=snapMove(mv,nx,ny);mv.x=clamp(nx,M,Math.max(M,WW()-M-mv.w));mv.y=clamp(ny,TOP,Math.max(TOP,HH()-M-mv.hh));put(mv);},
    m=>{mark(null);if(!on)return;mv.el.classList.remove('moving');
     if(m.type==='pointercancel'){setLayout(original,true);dragged=false;return;}
+    if(previews.has(mv.act)&&beyondCanvas(m)){
+     const id=mv.act;setLayout(original,true);openPreview(id,m);
+     setTimeout(()=>{dragged=false;},0);return;
+    }
     const from=rect(mv);
     if(tgt?.edge)mv=attachStrip(mv,tgt.edge);
     else if(tgt&&tgt.side){Object.assign(mv,tgt.a);Object.assign(tgt.o,tgt.b);put(mv);put(tgt.o);}
@@ -12561,7 +12734,9 @@ function mountPaintOnly(g,b){
  const valid=L=>{if(!L||!Array.isArray(L.groups))return false;
   const seen=Object.keys(L.closed||{});
   if(seen.some(p=>!ALL.includes(p)||!L.closed[p]||!Array.isArray(L.closed[p].siblings)||![L.closed[p].x,L.closed[p].y,L.closed[p].w,L.closed[p].hh].every(Number.isFinite)))return false;for(const g of L.groups){if(!g||![g.x,g.y].every(Number.isFinite)||!['top','bottom','split',undefined].includes(g.edge)||!Array.isArray(g.tabs)||!g.tabs.length)return false;for(const t of g.tabs){if(!TITLES[t]||seen.includes(t))return false;seen.push(t);}if(![g.w,g.hh].every(v=>typeof v==='number'&&v>40))return false;}return ALL.every(p=>p==='paintOnly'||previews.has(p)||seen.includes(p));};
- function setLayout(L,fromStore){closed={...L.closed};groups.slice().forEach(kill);groups=[];const W=WW(),H=HH();
+ function setLayout(L,fromStore){
+  if(previewWindow&&L.groups.some(g=>g.tabs.includes(previewWindow.id)))previewWindow.close();
+  closed={...L.closed};groups.slice().forEach(kill);groups=[];const W=WW(),H=HH();
   // Anche i layout precedenti possono aprire la nuova scheda senza essere reimpostati.
   splitSide=L.splitSide==='bottom'?'bottom':'right';
   splitSize=Number.isFinite(L.splitSize)?clamp(L.splitSize,.22,.62):.37;
@@ -12696,6 +12871,26 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(uP,ip,0);if(p.a<.2
  v=clamp(v+(fract(sin(dot(vec2(ip),vec2(12.9898,78.233)))*43758.5453)-.5)/255.,0.,1.);o=vec4(v,v,v,1.);}`;
 const FS_NBD=HEAD+`uniform sampler2D uT;out vec4 o;void main(){ivec2 ip=ivec2(gl_FragCoord.xy),sz=textureSize(uT,0);vec4 c=texelFetch(uT,ip,0);if(c.a>.5){o=c;return;}vec3 a=vec3(0.);float n=0.;
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 q=ip+ivec2(i,j);if(q.x<0||q.y<0||q.x>=sz.x||q.y>=sz.y)continue;vec4 t=texelFetch(uT,q,0);if(t.a>.5){a+=t.rgb;n+=1.;}}o=n>0.?vec4(a/n,1.):vec4(.5,.5,1.,0.);}`;
+// Le superfici di rilievo sono temporanee. Livelli, normal importate e
+// texture dei materiali parcheggiati restano di proprietà del documento.
+function releaseRelief(){
+ if(!NB||NB.show||CM?.on||S||mapPreview||bakingScene||gl.isContextLost())return;
+ // Una seconda vista può ancora usare rilievo e canali della scena.
+ if(overview.views.some(v=>v.visible&&[3,4,10].includes(+v.display.value)))return;
+ bloomFree();
+ nbDrop();NB.dn=NB.liveD=NB.stale=true;
+ hc.forEach(t=>gl.deleteTexture(t));hfbo.forEach(f=>gl.deleteFramebuffer(f));
+ hc=[];hfbo=[];hR=0;hIdx=-1;
+ if(ax){
+  if(ax.tex)freeSurf(ax);
+  ax.sc.forEach(t=>gl.deleteTexture(t));ax.sf.forEach(f=>gl.deleteFramebuffer(f));
+  Object.assign(ax,{tex:null,fbo:null,sc:[],sf:[],r:0,on:[0,0,0,0],stale:true});
+ }
+ if(CM){
+  for(const k of ['a','b'])if(CM[k]){gl.deleteTexture(CM[k]);gl.deleteFramebuffer(CM['f'+k]);}
+  CM.a=CM.b=CM.fa=CM.fb=null;CM.r=0;CM.stale=true;
+ }
+}
 function nbDrop(){cancelControlRelief();const T=NB.T||{};[NB.tex,NB.G&&NB.G.tex,T.hb&&T.hb.tex,T.d&&T.d.tex,T.h&&T.h.tex,T.h2&&T.h2.tex,T.f&&T.f.tex,T.s&&T.s.tex,T.e&&T.e.tex,T.p&&T.p.tex,NB.vm,NB.vl].forEach(t=>t&&gl.deleteTexture(t));[NB.fbo,NB.G&&NB.G.fbo,T.hb&&T.hb.fbo,T.d&&T.d.fbo,T.h&&T.h.fbo,T.h2&&T.h2.fbo,T.f&&T.f.fbo,T.s&&T.s.fbo,T.e&&T.e.fbo,T.p&&T.p.fbo].forEach(f=>f&&gl.deleteFramebuffer(f));NB.tex=NB.fbo=NB.vm=NB.vl=null;NB.G=null;NB.T=null;NB.res=0;NB.pts=null;}
 function nbAlloc(){if(NB.res===R&&NB.tex)return;nbDrop();const mk=(r,ifmt,fmt,type,fl)=>{const tex=mkTex(r,r,ifmt,fmt,type,fl),fbo=mkFbo([tex]);return{tex,fbo};};
  const out=mk(R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);NB.tex=out.tex;NB.fbo=out.fbo;NB.rs=Math.min(R,1024);
@@ -13918,10 +14113,11 @@ function decodeTiles({width,height,left,bottom,split,cols},px){
  return list;
 }
 function tileOp(surf,l,prepare,area){
- transparency.invalidate(surf);
  const n=Math.ceil(R/UT),list=readyTiles?.get(strokeUV)??alphaTiles(strokeUV,UT,area);
  if(prepare&&!prepare(list,n))return null;
  if(!list.length)return null;
+ // Applicare colore sopra una superficie opaca non ne riduce l'alpha.
+ if(erase)transparency.invalidate(surf);
  if(list.length>n*n*.55)return swapOp(surf,l);
  const cols=Math.ceil(Math.sqrt(list.length)),rows=Math.ceil(list.length/cols),at=mkTex(cols*UT,rows*UT,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);
  // Due piastrelle consecutive possono viaggiare insieme solo se sono
@@ -13938,8 +14134,20 @@ function tileOp(surf,l,prepare,area){
   }
  }
  gl.bindFramebuffer(F,surf.fbo);gl.bindTexture(T2,at);geo.forEach(g=>gl.copyTexSubImage2D(T2,0,g[4],g[5],g[0],g[1],g[2],g[3]));gl.bindFramebuffer(F,null);
- const op={refs:[l],srefs:surf===l?[]:[surf],tiles:list.length,bytes:cols*rows*UT*UT*4,
-  flip(){const tmp=mkTex(span,UT,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),fa=mkFbo([at]),ft=mkFbo([tmp]);
+ const op={patch:{geo,l,r:R,mask:surf!==l},refs:[l],srefs:surf===l?[]:[surf],tiles:list.length,bytes:cols*rows*UT*UT*4,
+  flip(){
+   // Le tre copie avvengono per superficie, non per singolo rettangolo.
+   if(!S&&R===op.patch.r&&scratch&&scratch.tex!==surf.tex){
+    const fa=mkFbo([at]);gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(F,surf.fbo);gl.bindTexture(T2,scratch.tex);
+    for(const [x,y,w,h] of geo)gl.copyTexSubImage2D(T2,0,x,y,x,y,w,h);
+    gl.bindFramebuffer(F,fa);gl.bindTexture(T2,surf.tex);
+    for(const [x,y,w,h,u,v] of geo)gl.copyTexSubImage2D(T2,0,x,y,u,v,w,h);
+    gl.bindFramebuffer(F,scratch.fbo);gl.bindTexture(T2,at);
+    for(const [x,y,w,h,u,v] of geo)gl.copyTexSubImage2D(T2,0,u,v,x,y,w,h);
+    gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fa);return;
+   }
+   const tmp=mkTex(span,UT,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),fa=mkFbo([at]),ft=mkFbo([tmp]);
    geo.forEach(g=>{gl.bindFramebuffer(F,surf.fbo);gl.bindTexture(T2,tmp);gl.copyTexSubImage2D(T2,0,0,0,g[0],g[1],g[2],g[3]);gl.bindFramebuffer(F,fa);gl.bindTexture(T2,surf.tex);gl.copyTexSubImage2D(T2,0,g[0],g[1],g[4],g[5],g[2],g[3]);gl.bindFramebuffer(F,ft);gl.bindTexture(T2,at);gl.copyTexSubImage2D(T2,0,g[4],g[5],0,0,g[2],g[3]);});
    gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fa);gl.deleteFramebuffer(ft);gl.deleteTexture(tmp);},undo(){op.flip();},redo(){op.flip();},free(){gl.deleteTexture(at);}};return op;}
 function opBytes(o){return typeof o.bytes==='number'?o.bytes:o.t?R*R*4:0;}
@@ -13947,7 +14155,19 @@ function histTrim(stack=undoS,res=R){const MAXN=150,BUD=(studio.budget|| (res>=4
 /* ---------- v78. Prestazioni: misura dei fotogrammi, superficie rifatta se la vista si incaglia, diagnostica ---------- */
 // Solo contatori locali. Un rallentamento rimane leggibile anche dopo
 // aver alzato la penna e aperto il menu di diagnostica.
+// Solo in RAM. Nessun nome di documento, percorso o dato di pittura.
+function logStall(label,ms){
+ if(ms<200||!PERF||document.hidden)return;
+ const q=PERF.stalls;
+ q.push(new Date().toTimeString().slice(0,8)+'  '+label+'  '+Math.round(ms)+' ms');
+ if(q.length>12)q.shift();
+}
 function trackInteraction(q,t){
+ if(q.last&&t-q.last>250&&document.hasFocus()){
+  const phase=q.history?'Undo/Redo':pendingHistory?'History':S?'Stroke':mode||NAVS.cs?'View':autoBusy?'Backup':'Frame';
+  logStall(phase+' (v'+viewMode+')',t-q.last);
+ }
+ if(q.history)q.history--;
  const painting=S&&!S.kind;
  const step=bifDrags||q.slider?3:pendingHistory||q.lift?2:painting?q.start?0:1:-1;
  if(painting)q.lastPaint=t;
@@ -13956,7 +14176,7 @@ function trackInteraction(q,t){
  if(q.lift)q.lift--;
  if(step<0||document.hidden||!q.last)return;
  const dt=t-q.last;
- if(dt<0||dt>5000)return;
+ if(dt<0)return;
  const m=q.phases[step];
  m.frames++;
  if(dt>50)m.stalls++;
@@ -13980,10 +14200,14 @@ function interactionText(q){
  }
  return lines;
 }
-var PERF={start:0,lastPaint:-Infinity,lift:0,slider:0,phases:Array.from({length:4},()=>({frames:0,stalls:0,max:0,work:0})),n:0,dt:new Float32Array(240),wk:new Float32Array(240),idle:new Uint8Array(240),last:0,resets:0,lastReset:0,log:[]};
+var PERF={stalls:[],history:0,start:0,lastPaint:-Infinity,lift:0,slider:0,phases:Array.from({length:4},()=>({frames:0,stalls:0,max:0,work:0})),n:0,dt:new Float32Array(240),wk:new Float32Array(240),idle:new Uint8Array(240),last:0,resets:0,lastReset:0,log:[]};
 function surfaceReset(why){if(S)return false;PERF.resets++;PERF.lastReset=performance.now();PERF.log.push(new Date().toTimeString().slice(0,8)+' '+why);if(PERF.log.length>12)PERF.log.shift();// Il ResizeObserver non scatta se la finestra mantiene le stesse dimensioni.
  rebuildSurface=true;depthDirty=dirty=true;return true;}
-function perfTick(t,work,idle){const q=PERF;if(!q)return;trackInteraction(q,t);const i=q.n%240;q.dt[i]=q.last?t-q.last:16;q.wk[i]=work;q.idle[i]=idle?1:0;q.last=t;q.n++;if(q.n%30||q.n<300||S||document.hidden||!document.hasFocus()||t-q.lastReset<20000)return;
+function perfTick(t,work,idle){const q=PERF;if(!q)return;trackInteraction(q,t);
+ // Le esportazioni possono produrre normali anche senza aprire Compose.
+ if(q.n%120===0&&!NB?.show&&!CM?.on&&(NB?.tex||hR||ax?.tex||BLM)&&
+    !fileBusy&&!projectLoading&&!mode&&t-q.lastPaint>1500)releaseRelief();
+ const i=q.n%240;q.dt[i]=q.last?t-q.last:16;q.wk[i]=work;q.idle[i]=idle?1:0;q.last=t;q.n++;if(q.n%30||q.n<300||S||document.hidden||!document.hasFocus()||t-q.lastReset<20000)return;
  let slow=0;for(let k=1;k<=45;k++){const j=(q.n-k+2400)%240;if(!q.idle[j])return;if(q.dt[j]>55)slow++;}if(slow>=30)surfaceReset('vista a scatti anche da ferma: superficie rifatta');}
 function perfText(){const q=PERF,N=Math.min(q.n,240);let sd=0,md=0,sw=0,mw=0,id=0;for(let k=1;k<=N;k++){const j=(q.n-k+2400)%240;sd+=q.dt[j];md=Math.max(md,q.dt[j]);sw+=q.wk[j];mw=Math.max(mw,q.wk[j]);id+=q.idle[j];}
  let hb=0;undoS.concat(redoS).forEach(o=>{hb+=opBytes(o);});const full=!!document.fullscreenElement||(window.innerWidth>=screen.width&&window.innerHeight>=screen.height),at=gl.getContextAttributes()||{};
@@ -13991,7 +14215,7 @@ function perfText(){const q=PERF,N=Math.min(q.n,240);let sd=0,md=0,sw=0,mw=0,id=
   'Finestra '+window.innerWidth+'×'+window.innerHeight+', schermo '+screen.width+'×'+screen.height+', scala '+(window.devicePixelRatio||1)+', vista '+W+'×'+H+', schermo intero: '+(full?'sì':'no'),
   'Texture '+R+' px, livelli '+layers.length+', annulla '+undoS.length+' passi ('+Math.round(hb/1048576)+' MB)','Superficie a bassa latenza: '+(at.desynchronized?'sì':'no')+', antialias: '+(at.antialias?'sì':'no'),
   'Ultimi '+N+' fotogrammi: intervallo medio '+(sd/Math.max(1,N)).toFixed(1)+' ms, massimo '+md.toFixed(0)+' ms; lavoro medio '+(sw/Math.max(1,N)).toFixed(1)+' ms, massimo '+mw.toFixed(0)+' ms; fermi '+Math.round(id/Math.max(1,N)*100)+'%',
-  'Tratti: '+TD.st.tiled+' passi sui soli riquadri toccati, '+TD.st.full+' a tutta texture'+(TD.st.lostWhy?' ('+TD.st.lostWhy+')':'')+'; mipmap a riquadri: '+(MIPOK===false?'no':'sì')+'; pennello che avvolge: '+(OPT.wrap?'sì':'no'),'Superficie rifatta: '+q.resets+' volte'+(q.log.length?' ('+q.log.join('; ')+')':''),...interactionText(q)].join('\n');}
+  'Tratti: '+TD.st.tiled+' passi sui soli riquadri toccati, '+TD.st.full+' a tutta texture'+(TD.st.lostWhy?' ('+TD.st.lostWhy+')':'')+'; mipmap a riquadri: '+(MIPOK===false?'no':'sì')+'; pennello che avvolge: '+(OPT.wrap?'sì':'no'),'Superficie rifatta: '+q.resets+' volte'+(q.log.length?' ('+q.log.join('; ')+')':''),...interactionText(q),...q.stalls].join('\n');}
 function perfOpen(){if(document.querySelector('.dlgw'))return;dlg('Diagnostica delle prestazioni',api=>{const pre=elx('pre','pftxt',''),upd=()=>{pre.textContent=perfText();};pre.id='pfText';api.body.appendChild(elx('p','hint','Se la vista va a scatti, apri questa finestra in quel momento, copia il testo e mandamelo.'));api.body.appendChild(pre);upd();const tm=setInterval(()=>{if(!pre.isConnected){clearInterval(tm);return;}upd();},1000);
   const b1=elx('button','btn','Rifai la superficie ora');b1.type='button';b1.id='pfReset';b1.addEventListener('click',()=>{surfaceReset('a mano');upd();});api.footer.appendChild(b1);
   const b2=elx('button','btn','Copia');b2.type='button';b2.id='pfCopy';b2.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.textContent);say('Diagnostica copiata.',3000);}catch(err){const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);say('Seleziona e copia il testo con Ctrl C.',5000);}});api.footer.appendChild(b2);api.btn('Chiudi',null,true);},{w:640});}
@@ -15067,6 +15291,7 @@ const GUIDE=[
  ['! **F1** apre e chiude la guida. Cerca più parole e premi Invio per il primo risultato. [[updates|Aggiornare PAN Studio]]','! **F1** opens and closes help. Search for several words and press Enter for the first result. [[updates|Update PAN Studio]]']);
  topic('overview','Anteprima del modello','Model preview','navigatore navigator zoom miniatura finestra fissa rotazione intero angolo reference viewport divisione anteprime multiple barra pulsanti nascondi comandi controls toolbar split frontale posteriore',{menu:'#miOverview'},
  ['Apri **Vista → Anteprima**. Mentre dipingi un dettaglio, qui vedi il modello intero aggiornato, anche quando lavori sulle UV.','Open **View → Preview**. Watch the whole model update while painting details, even in UV view.'],
+ ['Per il secondo monitor trascina la scheda oltre il bordo di PAN o scegli **Apri in finestra esterna** con il tasto destro sulla vista. **Riporta in PAN** o la chiusura della finestra ripristinano la scheda. Puoi tenere fuori una sola anteprima o un riferimento alla volta.','Drag the tab beyond the PAN window or right-click the preview and choose **Open in separate window**. Choose **Bring back to PAN** or close the window to restore the tab. One preview or reference can be outside PAN at a time.'],
  ['Il menu accanto al titolo sceglie cosa mostrare. Lascia **Come tela** per seguire la vista principale. Per dipingere senza luci e controllare il volume, scegli **Colore** sulla tela e **Illuminato** nell’anteprima. La rotazione resta indipendente da questa scelta.','Use the menu beside the title to choose what to display. **As canvas** follows the main view. To paint without lighting and check volume, choose **Colour** on the canvas and **Lit** in the preview. Rotation works independently.'],
  ['Puoi anche controllare **Normali**, **Normal map** o **Compose**. Le [[wear|mappe del modello]] si attivano dopo il calcolo. La scelta delle mappe calcolate vale per il documento aperto.','You can also inspect **Normals**, **Normal map** or **Compose**. [[wear|Mesh maps]] become available after baking and apply to the current document.'],
  ['**Fronte e retro** · Clic destro sul modellino → **Frontale**. Ripeti il clic destro e scegli **Aggiungi vista opposta**. Ogni anteprima ha la propria rotazione e il proprio menu di visualizzazione. Con **Vista → Nuova anteprima** puoi aprirne fino a quattro.','**Front and back** · Right-click the miniature and choose **Front**. Right-click again and choose **Add opposite view**. Each preview has its own rotation and display menu. Use **View → New preview** for up to four previews.'],
@@ -15516,7 +15741,9 @@ async function openUpdates(){
   head.append(id,elx('b','','Build '+info.version));
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
-  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr('In Compose e Normali, apri Luci 3D per spostare Light e Rim con le frecce o ruotarle con gli anelli. Ogni luce può seguire la camera o restare fissa sul modello. Corretti i riflessi in vista ortografica.','Open 3D lights in Compose or Normals. Drag arrows to move Light and Rim or use rings to rotate them. Each light can follow the camera or stay fixed to the model. Corrected reflections in orthographic view.')));
+  changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr(
+   'Anteprima 3D su un secondo monitor. Trascina la scheda oltre il bordo di PAN o scegli Apri in finestra esterna con il tasto destro. Richiede PAN Studio 1.0.11 o successivo. Annulla e Ripeti più leggeri su più materiali, meno memoria video occupata in Colore e copie di recupero in background.',
+   'Move Preview to a second monitor by dragging its tab outside PAN, or right-click the view and choose Open in separate window. Requires PAN Studio 1.0.11 or later. This update also reduces work during multi-material undo and redo, releases unused graphics memory in Colour and reads recovery data in the background.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -17518,7 +17745,8 @@ async function backgroundFingerprint(sf,size,gone){
    if(gone()){FPST.interrupted++;return null;}
    const state=gl.clientWaitSync(sync,0,0);
    if(state===gl.ALREADY_SIGNALED||state===gl.CONDITION_SATISFIED)break;
-   if(state!==gl.TIMEOUT_EXPIRED||performance.now()-start>1000)throw Error('attesa');
+   if(state!==gl.TIMEOUT_EXPIRED)throw Error('attesa');
+   if(performance.now()-start>10000)throw Object.assign(Error('attesa'),{changed:true});
   }
   const fp=new Float32Array(TGA*8);
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buffer);
@@ -17527,7 +17755,8 @@ async function backgroundFingerprint(sf,size,gone){
   if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('lettura');
   FPST.ready++;
   return fp;
- }catch{
+ }catch(err){
+  if(err.changed)throw err;
   // Senza un'impronta valida rileggi il livello, senza riusare i dati precedenti.
   FPST.fallback++;
   return null;
@@ -17537,13 +17766,54 @@ async function backgroundFingerprint(sf,size,gone){
  }
 }
 function fpSame(a,b){if(!a||!b||a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}
+// Invia una striscia al buffer di lettura e restituisci il controllo
+// all'interfaccia. Mai mantenere framebuffer o PBO associati tra due frame.
+async function backgroundPixels(fbo,w,y,h,dst,offset,gone,pack){
+ const key=gl.PIXEL_PACK_BUFFER,n=w*h*4;
+ let fence=null;
+ try{
+  gl.bindFramebuffer(F,fbo);
+  if(!pack){gl.readPixels(0,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,dst,offset);return;}
+  gl.bindBuffer(key,pack);
+  gl.readPixels(0,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
+  gl.bindBuffer(key,null);gl.bindFramebuffer(F,null);
+  fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+  if(fence){
+   const start=performance.now();
+   for(;;){
+    await new Promise(resolve=>setTimeout(resolve,performance.now()-start>200?16:4));
+    if(gone()||performance.now()-start>10000)throw Object.assign(Error('cambiato'),{changed:true});
+    const result=gl.clientWaitSync(fence,0,0);
+    if(result===gl.TIMEOUT_EXPIRED)continue;
+    if(result===gl.WAIT_FAILED)throw Error('WebGL');
+    break;
+   }
+  }
+  gl.bindBuffer(key,pack);gl.getBufferSubData(key,0,dst,offset,n);
+ }finally{
+  gl.bindBuffer(key,null);gl.bindFramebuffer(F,null);if(fence)gl.deleteSync(fence);
+ }
+}
+function pixelPack(n){
+ const b=gl.createBuffer();
+ if(b){
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,b);
+  try{gl.bufferData(gl.PIXEL_PACK_BUFFER,n,gl.STREAM_READ);}
+  finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+ }
+ return b;
+}
 async function encBg(sf,gone,size=R){const R=size,fp=await backgroundFingerprint(sf,R,gone);
  if(gone())throw Object.assign(new Error('cambiato'),{changed:true});
  if(gl.isContextLost())throw Error('WebGL');
  let c=encCache.get(sf);if(c&&fp&&c.fp&&c.fpR===R&&fpSame(c.fp,fp)){FPST.skip++;return c.e;}
  const px=new Uint8Array(R*R*4),rows=Math.max(64,Math.min(R,Math.floor(524288/R)));let a=0x811c9dc5|0,b=0x9e3779b9|0;FPST.read++;
- for(let y=0;y<R;y+=rows){const h=Math.min(rows,R-y);gl.bindFramebuffer(F,sf.fbo);gl.readPixels(0,y,R,h,gl.RGBA,gl.UNSIGNED_BYTE,px,y*R*4);FPST.strips++;const w=new Uint32Array(px.buffer,y*R*4,h*R);for(let i=0;i<w.length;i++){const v=w[i];a=Math.imul(a^v,16777619);b=(Math.imul(b,31)+v)|0;}
+ const pack=pixelPack(R*rows*4);
+ try{for(let y=0;y<R;y+=rows){const h=Math.min(rows,R-y);
+  await backgroundPixels(sf.fbo,R,y,h,px,y*R*4,gone,pack);
+  FPST.strips++;const w=new Uint32Array(px.buffer,y*R*4,h*R);for(let i=0;i<w.length;i++){const v=w[i];a=Math.imul(a^v,16777619);b=(Math.imul(b,31)+v)|0;}
   if(y+rows<R){await new Promise(r=>setTimeout(r,0));if(gone())throw Object.assign(new Error('cambiato'),{changed:true});}}
+  }finally{if(pack)gl.deleteBuffer(pack);}
  if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL');
  const hs=a+'/'+b+'/'+px.byteLength;if(c&&c.h===hs){c.fp=fp;c.fpR=R;return c.e;}c={h:hs,e:await encodeRecovery(px),fp,fpR:R};encCache.set(sf,c);return c.e;}
 window.__save={get st(){return FPST;},fp:sf=>surfFp(sf)};
@@ -17826,17 +18096,29 @@ let lastRangeInput=-Infinity;
 document.addEventListener('input',e=>{
  if(e.target.type==='range')lastRangeInput=performance.now();
 },true);
+// Lascia passare anche la coda della navigazione inerziale, non il semplice
+// passaggio del cursore sopra la vista.
+let lastInputTime=-Infinity;
+function noteInput(e){
+ if(e.type!=='pointermove'||e.buttons)lastInputTime=performance.now();
+}
+for(const type of ['pointerdown','pointermove','pointerup','wheel','keydown'])
+ window.addEventListener(type,noteInput,{capture:true,passive:true});
+function interactionBusy(){
+ return !!(S||mode||pendingHistory||NAVS.soft&&(NAVS.cs||NAVS.pv)||performance.now()-lastInputTime<450);
+}
+function pauseBackup(){return adjustingControls()||interactionBusy();}
 function adjustingControls(){
  return bifDrags>0||rangePointer!==null||liveAdj.busy||directOn||!!mapPreview||performance.now()-lastRangeInput<350;
 }
 function autosaveSoon(){if(noModel)return;const wasClean=!fileDirty;fileDirty=true;fileRev++;if(wasClean)fileIndicator();autoKick();}
 function autoKick(delay=3000){clearTimeout(autoT);autoT=setTimeout(async()=>{
   if(projectLoading||bakingScene||S||mode||autoBusy||fileBusy){autoKick();return;}
-  if(adjustingControls()){autoKick(500);return;}
+  if(pauseBackup()){autoKick(500);return;}
   if(layers.reduce((n,l)=>n+Number(!!l.tex)+Number(!!l.mask)+Number(!!l.proc),0)*R*R*4>7e8){if(!studio.warned){studio.warned=true;say(LANG==='it'?'Progetto grande. Salva su disco, copia automatica locale sospesa.':'Large project. Save to disk, local recovery paused.',7000)}return;}autoBusy=true;let again=false;
   const doc=scene,rev=fileRev;
   try{
-   const blob=await saveProject(true,adjustingControls);
+   const blob=await saveProject(true,pauseBackup);
    if(doc!==scene)return;
    const when=Date.now(),name=modelName,thumb=await recoveryThumb();
    if(doc!==scene)return;
@@ -17868,7 +18150,7 @@ async function fileSave(auto,h=projHandle){
  const previous=projHandle,doc=scene,rev=fileRev;
  let w;
  try{
-  const blob=await panWrap(await saveProject(!!auto,auto?adjustingControls:null));
+  const blob=await panWrap(await saveProject(!!auto,auto?pauseBackup:null));
   if(projHandle!==previous||scene!==doc)return false;
   w=await h.createWritable();await w.write(blob);await w.close();w=null;
   if(projHandle!==previous||scene!==doc)return false;
@@ -17891,7 +18173,7 @@ $('#fileProj').addEventListener('click',e=>{if(!canPick())return;e.preventDefaul
  if(ok){projHandle=h;fileDirty=fileRev!==openedRev;fileT=Date.now();fileAt='';addRecent(h);}docInfo();say('Progetto aperto: '+modelName+(ok?'. I salvataggi vanno in '+h.name+'.':''));})();});
 try{const v=localStorage.getItem('lab-autofile');if(v!==null&&['0','2','5','10'].includes(v))$('#autoEvery').value=v;}catch(err){}
 $('#autoEvery').addEventListener('change',e=>{try{localStorage.setItem('lab-autofile',e.target.value);}catch(err){}say(+e.target.value?'Salvataggio automatico sul file ogni '+e.target.value+' minuti'+(projHandle?'.':': parte dopo il primo Salva il progetto.'):'Salvataggio automatico sul file spento.');});
-setInterval(()=>{const ev=+$('#autoEvery').value;if(ev&&projHandle&&fileDirty&&!S&&!fileBusy&&!autoBusy&&!adjustingControls()&&Date.now()-fileT>=ev*60000)fileSave(true);},15000);
+setInterval(()=>{const ev=+$('#autoEvery').value;if(ev&&projHandle&&fileDirty&&!S&&!fileBusy&&!autoBusy&&!pauseBackup()&&Date.now()-fileT>=ev*60000)fileSave(true);},15000);
 pickUi();
 $('#saveBtn').addEventListener('click',async()=>{if(!downloads||S)return;try{/* dentro Claude si possono scaricare solo alcuni tipi di file: lì il progetto resta uno .zip, che il programma apre comunque */const inC=!!(window.claude&&window.claude.use),raw=await saveProject(),blob=inC?raw:await panWrap(raw);await downloads.save({filename:'progetto-'+(modelName.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'modello')+(inC?'.zip':'.pan'),data:blob});if(inC&&!window.__zipSaid){window.__zipSaid=true;say('Dentro Claude il progetto si scarica come .zip: l’app lo apre e al primo salvataggio lo trasforma in .pan.',9000);}}
  catch(err){if(err&&err.code!=='declined')say('Non sono riuscito a salvare il progetto.',6000);}});
