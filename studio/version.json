@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 159,
+ "version": 160,
  "file": "index.html",
- "sha256": "56f222ca80c1c68c25103e51181fd384c19896be2725272ddfce729f0c46dcb5",
- "note": "Rinomina i livelli con il tasto destro o con un doppio clic sul nome. Alt + clic sullo stesso occhio ripristina la visibilità iniziale anche dopo aver acceso altri livelli, oggetti o materiali. In Compose, Forza e Raggio regolano anche le mappe Offset importate e dipinte."
+ "sha256": "c1c6397a83900600450366e1ddd3ba5c637d5f511b2f23b3b590e190286b0505",
+ "note": "In Compose attiva Mostra il materiale completo per vedere il modello illuminato mentre modifichi una mappa. Annulla e Ripeti riportano i cursori al valore precedente o successivo, un trascinamento alla volta."
 }
