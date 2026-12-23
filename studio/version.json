@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 163,
+ "version": 164,
  "file": "index.html",
- "sha256": "ca560c8df820d4b129250d28dd4522d42c9ddbbd7d1b8441a73386ae76b3258a",
- "note": "Particelle prepara le mappe con le normali finali di PAN. Pioggia, getto direzionabile, crepe da impatto, polvere, ghiaccio e muschio reagiscono al rilievo. Ridimensiona l’area come il pennello."
+ "sha256": "2a8b647045fa5896aed6dd699381d96e239189b08d719c1e344e11af21a77a69",
+ "note": "Nel pannello Livelli fai clic sul quadratino tratteggiato prima del lucchetto. La selezione conserva i bordi morbidi e si può usare sugli altri livelli e nelle singole mappe. Per i livelli di regolazione usa la maschera."
 }
