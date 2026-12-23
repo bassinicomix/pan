@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 161,
+ "version": 162,
  "file": "index.html",
- "sha256": "77c5f19b42ff30ecf982984e74f93aa24c0ebccc67c581c687875625250bd805",
- "note": "Normals e Compose calcolano il rilievo dalla pittura su tutti i materiali visibili, senza dover cliccare su ciascun oggetto. Ogni materiale usa la propria risoluzione e la propria normal map importata."
+ "sha256": "787ed90046d494b83c3efa64534457dfbf6f31c200d4d7f3fedbf89dbfda3b9f",
+ "note": "Altre accanto a Compose apre le mappe del bake. File → Apri un progetto mostra i recenti e la copia automatica. Offset si aggiorna su tutti i materiali anche quando il progetto combina mappe importate e generate dalla pittura."
 }

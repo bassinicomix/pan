@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="161">
+<meta name="lab-version" content="162">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1848,6 +1848,26 @@ body:not(.noanim) .gdspot{animation:gdPulse 1.1s ease-in-out 3}
  .bar .tr{gap:3px;padding-left:6px}
 }
 
+.vseg #moreViews{display:flex;align-items:center;flex-direction:row-reverse}
+.vseg #moreViews::before{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 3px 7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.vseg #moreViews[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--accent)}
+.mlist.bakedViews{position:fixed;z-index:75;min-width:212px;max-height:calc(100vh - 12px);overflow:auto}
+.mlist.bakedViews .mlabel{padding:7px 10px 6px 28px;font-size:12px}
+.bakedViews .mi{min-height:30px}
+.bakedViews .mi[aria-checked=true]:not(:hover):not(:focus-visible){color:var(--accent);font-weight:600}
+.bakedViews .mi:focus-visible kbd{color:inherit}
+@media(min-width:1511px) and (max-width:1580px){
+ .bar .vseg button{padding-inline:6px}
+}
+/* Compact bars retain the project name and the quick menu next to the view selector. */
+@media(min-width:901px) and (max-width:1250px){
+ .bar .acts .vseg{display:flex}
+ .bar .vseg button:not(#moreViews){display:none}
+}
+@media(min-width:901px) and (max-width:1100px){
+ .bar .acts .btn{padding-inline:6px}
+ .bar .acts #moreViews{padding-inline:5px}
+}
 .mapPane,.mapBusy{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 6px 28px #0004;font-size:13px}
 .mapPane{position:fixed;right:12px;top:68px;width:min(310px,96vw);max-height:calc(100vh - 82px);overflow:auto;z-index:32;padding:0 14px 14px;scrollbar-width:thin}
 .mapPane header,.mapLine,.mapSave{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -2585,6 +2605,7 @@ window.addEventListener('keydown',kFilter,true);window.addEventListener('keyup',
 const I18N_EN=Object.assign(Object.create(null),{"Ruota sotto il pennello":"Orbit under brush","Aggiorna da un file…":"Update from a file…","Aggiungi":"Add","Aggiungi un modello alla scena…":"Add a model to the scene…","Aggiungi una maschera":"Add a mask","Aiuto":"Help","Alt + tasto destro, trascina":"Alt + right button, drag","Alt + tasto laterale, penna":"Alt + side button, pen","Alto e basso (Y)":"Top and bottom (Y)","Ampia":"Wide","Annulla":"Undo","Apri un modello (OBJ o FBX)…":"Open a model (OBJ or FBX)…","Apri un progetto…":"Open a project…","Aspetto del programma…":"Appearance…","Attiva":"Enabled","Azzera":"Reset","Bacchetta magica":"Magic wand","Bacchetta magica (M)":"Magic wand (M)","Bianco":"White","Bilanciamento colore":"Color balance","Blocca la trasparenza":"Lock transparency","Blocca la trasparenza: dipingi solo dove c’è già colore":"Lock transparency: paint only where there is already color","Blocca o sblocca il livello":"Lock or unlock the layer","Cambiarla azzera la pittura":"Changing it clears the painting","Cerca aggiornamenti…":"Check for updates…","Chiudi":"Close","Colore":"Color","Colore con la luce":"Lit color","Colore e livelli":"Color and layers","Colore esadecimale":"Hex color","Colore primario":"Primary color","Colore secondario: clic o X per scambiarlo con il primario":"Secondary color: click or X to swap it with the primary","Colori":"Colors","Colori recenti":"Recent colors","Come maschera del livello attivo":"As a mask on the active layer","Come nuovo livello":"As a new layer","Copia":"Copy","Cosa mostra il modello":"What the model shows","Ctrl + tasto destro, trascina":"Ctrl + right button, drag","Ctrl Alt, muovi":"Ctrl Alt, move","Ctrl Maiusc G":"Ctrl Shift G","Ctrl Maiusc I":"Ctrl Shift I","Ctrl Maiusc S":"Ctrl Shift S","Ctrl Maiusc Z":"Ctrl Shift Z","Ctrl mentre dipingi":"Ctrl while painting","Cubo":"Cube","Curvatura":"Curvature","Curvatura (bordi e incavi)":"Curvature (edges and cavities)","Curvatura di questo livello":"Curvature of this layer","Curve":"Curves","Dal basso":"Bottom","Dal colore al trasparente":"Color to transparent","Dal primario al secondario":"Primary to secondary","Dall’alto":"Top","Davanti e dietro (Z)":"Front and back (Z)","Deseleziona":"Deselect","Destra":"Right","Diagnostica della penna":"Pen diagnostics","Diagnostica della penna…":"Pen diagnostics…","Dipingi solo":"Paint only","Dove arriva il colore":"Where the color lands","Duplica":"Duplicate","Duplica il livello":"Duplicate the layer","Elimina":"Delete","Elimina il livello":"Delete the layer","Elimina la maschera":"Delete the mask","Esporta":"Export","Esporta le texture…":"Export textures…","Fermo a fine tratto":"Hold still at the end of a stroke","Finestra iniziale…":"Start window…","Fondi se":"Blend If","Fondi se (anche con doppio clic sul livello)":"Blend If (also by double-clicking the layer)","Fondi se…":"Blend If…","Forma":"Shape","Frontale":"Front","Genera dal modello":"Generate from model","Genera un livello":"Generate a layer","Genera una maschera":"Generate a mask","Gomma":"Eraser","Gomma (E)":"Eraser (E)","Gradiente per altezza":"Height gradient","Ignora":"Ignore","Ignora le facce posteriori":"Ignore back faces","Ignora le parti nascoste":"Ignore hidden parts","Immagine fissa…":"Fixed image…","Importa per il materiale selezionato…":"Import for the selected material…","Importa un file .abr…":"Import an .abr file…","Importa una texture come livello…":"Import a texture as a layer…","Intensità":"Strength","Inverti":"Invert","Inverti i colori":"Invert colors","Inverti la maschera":"Invert the mask","Inverti la selezione":"Invert the selection","Larghezza del bordo":"Edge width","Lazo":"Lasso","Lazo (L)":"Lasso (L)","Lineare":"Linear","Livelli":"Layers","Livello":"Layer","Livello sottostante":"Underlying layer","Mai":"Never","Maiusc 1–5":"Shift 1–5","Maiusc Alt, muovi":"Shift Alt, move","Maiusc aggiunge, Ctrl o Alt sottrae.":"Shift adds, Ctrl or Alt subtracts.","Maiusc mentre dipingi":"Shift while painting","Maiusc mentre ruoti":"Shift while rotating","Maschera":"Mask","Maschera attiva":"Mask enabled","Maschera di ritaglio sul livello sotto":"Clipping mask on the layer below","Maschera di ritaglio: il livello si vede solo dove quello sotto ha colore":"Clipping mask: the layer shows only where the one below has color","Materiali":"Materials","Metodo":"Blend","Miscelatore canale":"Channel mixer","Modello":"Model","Modello da dipingere":"Model to paint","Modello di prova":"Sample model","Modifica":"Edit","Modo":"Mode","Mostra o nascondi i pannelli":"Show or hide the panels","Negli incavi":"In cavities","Nero":"Black","Nessuna":"None","Normal map DirectX":"DirectX normal map","Normale":"Normal","Nuova prova":"New test","Nuova regolazione":"New adjustment","Nuova selezione":"New selection","Nuovo livello":"New layer","Nuovo progetto…":"New project…","Occlusione ambientale":"Ambient occlusion","Oggetti":"Objects","Ogni 10 minuti":"Every 10 minutes","Ogni 2 minuti":"Every 2 minutes","Ogni 5 minuti":"Every 5 minutes","Opacità":"Opacity","Opzioni del pennello":"Brush options","Opzioni del pennello…":"Brush options…","Ortogonale":"Orthographic","Ovunque":"Everywhere","Parti del modello":"Parts of the model","Pennelli":"Brushes","Pennelli di Photoshop":"Photoshop brushes","Pennello":"Brush","Pennello (B)":"Brush (B)","Pennello sulla superficie (3D)":"Surface brush (3D)","Pittura":"Paint","Posteriore":"Back","Profondità del pennello":"Brush depth","Proiezione":"Projection","Prospettica":"Perspective","Quanto il colore può allontanarsi dalla superficie sotto il centro del pennello":"How far the color may go from the surface under the brush centre","Questo livello":"This layer","Radiale":"Radial","Raggruppa i livelli selezionati":"Group the selected layers","Raggruppa i livelli selezionati (Ctrl G)":"Group the selected layers (Ctrl G)","Registra quello che penna, mouse e tastiera mandano al programma. Premi Nuova prova prima di ogni gesto, fallo sul modello tenendolo un paio di secondi, poi Copia e incolla il testo in chat.":"Records what the pen, mouse and keyboard send to the program. Press New test before each gesture, do it on the model holding it for a couple of seconds, then Copy and paste the text in the chat.","Regolazione":"Adjustment","Ricalcola":"Recalculate","Riempi con il colore":"Fill with color","Riempi, Svuota e Inverti i colori agiscono solo dentro la selezione.":"Fill, Clear and Invert colors act only inside the selection.","Ripeti":"Redo","Ripetizioni":"Repeats","Riporta il modello al centro":"Bring the model back to the centre","Riprendi":"Resume","Ripristina questo pennello":"Reset this brush","Risoluzione":"Resolution","Risoluzione per materiale":"Resolution per material","Ritaglia sul livello sotto":"Clip to the layer below","Roccia":"Rock","Rotella":"Wheel","Ruota attorno all’ultimo tratto":"Rotate around the last stroke","Salva":"Save","Salva il progetto":"Save project","Salva il progetto con nome…":"Save project as…","Salvataggio automatico sul file":"Autosave to the file","Scambia colore primario e secondario":"Swap primary and secondary color","Sciogli il gruppo":"Ungroup","Scorciatoie":"Shortcuts","Scorciatoie…":"Shortcuts…","Selezione":"Selection","Selezione attiva":"Active selection","Senza limite: colora tutto ciò che il pennello copre":"No limit: colors everything the brush covers","Sfera":"Sphere","Sfumatura":"Gradient","Sfumatura (G)":"Gradient (G)","Sfumino":"Smudge","Sfumino (S)":"Smudge (S)","Simmetria":"Symmetry","Sinistra":"Left","Sinistra e destra (X)":"Left and right (X)","Solo il colore dipinto":"Painted color only","Solo zone contigue":"Contiguous areas only","Sottrai":"Subtract","Sposta giù":"Move down","Sposta il livello giù":"Move the layer down","Sposta il livello su":"Move the layer up","Sposta su":"Move up","Stretta":"Narrow","Strumenti":"Tools","Strumenti e pennelli":"Tools and brushes","Su ciò che guarda in alto":"On what faces up","Su ciò che guarda in basso":"On what faces down","Sui bordi":"On edges","Svuota":"Clear","Tasto centrale":"Middle button","Tasto destro su un livello":"Right-click on a layer","Tela piatta":"Flat canvas","Togli":"Remove","Togli dal materiale selezionato":"Remove from the selected material","Togli i pennelli importati":"Remove imported brushes","Tolleranza":"Tolerance","Tonalità":"Hue","Tonalità e saturazione":"Hue and saturation","Trascina i cursori per nascondere il livello dove i toni sono troppo scuri o troppo chiari. Con Alt il cursore si divide in due e il passaggio diventa sfumato; un doppio clic lo riunisce.":"Drag the sliders to hide the layer where the tones are too dark or too light. With Alt the slider splits in two and the transition becomes soft; a double click joins it again.","Trascina sul modello: la sfumatura segue il tratto, dal punto di partenza a quello di arrivo.":"Drag on the model: the gradient follows the stroke, from the start point to the end point.","Trascina sul vuoto":"Drag on empty space","Tratto":"Stroke","Unisci con il livello sotto":"Merge with the layer below","Unisci con quello sotto":"Merge down","Versione":"Version","Vista":"View","Vista UV 2D":"2D UV view","Vista del modello":"Model view","Viste":"Views","aggancia la vista (frontale, lato, alto…)":"snaps the view (front, side, top…)","annulla (con Maiusc: ripeti)":"undo (with Shift: redo)","cosa mostra il modello":"what the model shows","dimensione del pennello":"brush size","in attesa della penna":"waiting for the pen","inverte i colori del livello (con Maiusc: la selezione)":"inverts the layer colors (with Shift: the selection)","lazo, bacchetta magica, sfumatura":"lasso, magic wand, gradient","lo stesso, senza premere né appoggiare la penna":"the same, without pressing or touching the pen down","menu con maschera, inverti, blocca, raggruppa":"menu with mask, invert, lock, group","mostra o nasconde i pannelli":"shows or hides the panels","pennello, sfumino, gomma":"brush, smudge, eraser","preleva il colore sotto il cursore (anche Alt e clic)":"picks the color under the cursor (also Alt and click)","raddrizza la linea o la forma":"straightens the line or shape","raggruppa i livelli scelti (con Maiusc: scioglie)":"groups the chosen layers (with Shift: ungroups)","ruota il modello (anche con il tasto destro)":"rotates the model (also with the right button)","salva il progetto (con Maiusc: con nome)":"saves the project (with Shift: save as)","scambia primario e secondario; nero e bianco":"swaps primary and secondary; black and white","scelta del pennello":"brush choice","sfuma":"smudges","sposta la vista":"pans the view","sposta la vista muovendo la penna, anche sollevata":"pans the view by moving the pen, even lifted","sposta la vista, senza premere né appoggiare la penna":"pans the view, without pressing or touching the pen down","sul modello: dimensione del pennello; sul vuoto: zoom":"on the model: brush size; on empty space: zoom","wireframe; vista UV; prospettica o ortogonale":"wireframe; UV view; perspective or orthographic","cancella":"erases","È in formato DirectX (verde invertito)":"It is in DirectX format (inverted green)","colore con la luce":"lit color","solo il colore dipinto":"painted color only","occlusione ambientale":"ambient occlusion","curvatura":"curvature","Nessuna normal map caricata: File → Importa una normal map.":"No normal map loaded: File → Normal map → Import for the selected material.","Questa UV ha un’immagine fissa: toglila per dipingerci.":"This UV has a fixed image: remove it to paint on it.","Fondo":"Background","Livello 1":"Layer 1","Oggetto":"Object","Materiale":"Material","Nel file non ho trovato facce.":"No faces found in the file.","Il modello non ha coordinate UV: per dipingerlo servono le UV.":"The model has no UV coordinates: UVs are needed to paint it.","Il livello è bloccato: togli il lucchetto per cambiargli la maschera.":"The layer is locked: unlock it to change its mask.","Calcolo in corso…":"Calculating…","Il calcolo non è riuscito.":"The calculation failed.","Tondo base":"Basic round","Spatola":"Palette knife","Tondo morbido":"Soft round","punta rotonda":"round tip","larga e stretta":"wide and narrow","da Photoshop":"from Photoshop","sfumature":"soft shading","trascina il colore":"drags the color","Il livello attivo è nascosto: rendilo visibile per dipingerci.":"The active layer is hidden: show it to paint on it.","Il livello è bloccato: togli il lucchetto per dipingerci.":"The layer is locked: unlock it to paint on it.","Questa regolazione non ha una maschera: aggiungila per dipingerci.":"This adjustment has no mask: add one to paint on it.","mouse (penna non ancora rilevata)":"mouse (pen not detected yet)","penna":"pen","dito":"finger","destro":"right","gomma":"eraser","centrale":"middle","La rotazione segue l’ultimo tratto: dipingi e poi ruota.":"Rotation follows the last stroke: paint, then rotate.","La rotazione torna attorno al centro della vista.":"Rotation is back around the centre of the view.","Vista UV":"UV view","Dimensione":"Size","Flusso":"Flow","Spaziatura":"Spacing","Durezza":"Hardness","Stabilizzazione":"Stabilization","Pressione della penna":"Pen pressure","Minimo":"Minimum","Curva":"Curve","morbida":"soft","dura":"hard","lineare":"linear","Angolo della punta":"Tip angle","Orientamento":"Orientation","Fisso":"Fixed","Inclinazione della penna":"Pen tilt","Segue il tratto":"Follows the stroke","Direzione iniziale":"Initial direction","Angolo":"Angle","Variazione":"Jitter","Seconda punta":"Dual tip","Moltiplica":"Multiply","Scurisci":"Darken","Brucia lineare":"Linear Burn","Miscela dura":"Hard Mix","Colore brucia":"Color Burn","Sovrapponi":"Overlay","Scala":"Scale","Dispersione":"Scatter","Variazione del colore":"Color jitter","Saturazione":"Saturation","Luminosità":"Lightness","Clic su un colore del modello: vengono selezionate le zone di colore simile.":"Click a color on the model: areas of similar color are selected.","Disegna un contorno partendo dal modello: viene selezionato ciò che vedi al suo interno.":"Draw an outline starting on the model: what you see inside it is selected.","Scolora":"Screen","Luce soffusa":"Soft Light","Scherma colore":"Color Dodge","Scherma lineare":"Linear Dodge","Brucia colore":"Color Burn","Schiarisci":"Lighten","Saturaz.":"Saturation","Mezzitoni":"Midtones","Uscita nero":"Output black","Uscita bianco":"Output white","Ombre":"Shadows","Luci":"Highlights","Toni":"Tones","Ciano–Rosso":"Cyan–Red","Magenta–Verde":"Magenta–Green","Giallo–Blu":"Yellow–Blue","Mantieni la luminosità":"Preserve luminosity","Grigio":"Gray","Rosso":"Red","Verde":"Green","Blu":"Blue","Uscita":"Output","Costante":"Constant","Monocromatico":"Monochrome","Curva: trascina i punti, clic per aggiungerne, doppio clic per toglierli":"Curve: drag the points, click to add one, double-click to remove it","Azzera curva":"Reset curve","Stai dipingendo sulla maschera: il bianco mostra, il nero nasconde.":"You are painting on the mask: white shows, black hides.","Maschera del livello: clic sulla sua miniatura per dipingerla.":"Layer mask: click its thumbnail to paint on it.","Apri il gruppo":"Open the group","Chiudi il gruppo":"Close the group","Colore del gruppo: clic per cambiarlo":"Group color: click to change it","Nascondi il gruppo":"Hide the group","Mostra il gruppo":"Show the group","Nome del gruppo":"Group name","Sblocca il gruppo":"Unlock the group","Blocca il gruppo":"Lock the group","Nome del livello":"Layer name","Nascondi il livello":"Hide the layer","Mostra il livello":"Show the layer","Fondi se attivo":"Blend If active","Maschera: clic per dipingerci. Il nero nasconde, il bianco mostra":"Mask: click to paint on it. Black hides, white shows","Sblocca il livello":"Unlock the layer","Blocca il livello: non ci si può dipingere":"Lock the layer: it cannot be painted on","Stai dipingendo su questa UV":"You are painting on this UV","Dipingi su questa UV":"Paint on this UV","Colore di questa UV: clic per cambiarlo":"Color of this UV: click to change it","Immagine fissa":"Fixed image","Ha i suoi livelli: clicca la matita per tornarci":"It has its own layers: click the pencil to go back to it","Porta sopra":"Bring above","Porta sotto":"Send below","Normal map caricata: la usano occlusione e curvatura":"Normal map loaded: occlusion and curvature use it","Questo modello ha una sola UV: l’immagine fissa va su una UV diversa da quella che dipingi.":"This model has only one UV: the fixed image goes on a UV other than the one you paint.","Su questa UV stai dipingendo: seleziona un’altra riga per l’immagine fissa.":"You are painting on this UV: select another row for the fixed image.","Questa UV ha già dei livelli dipinti: l’immagine fissa va su una UV non dipinta.":"This UV already has painted layers: the fixed image goes on an unpainted UV.","Non riesco a leggere questa immagine.":"I can't read this image.","Almeno un livello deve restare.":"At least one layer must remain.","Per ora si uniscono solo due livelli di pittura, e quello sotto non deve avere una maschera.":"For now only two paint layers can be merged, and the one below must not have a mask.","Il livello sotto è bloccato.":"The layer below is locked.","Una regolazione non ha colori da invertire.":"An adjustment has no colors to invert.","Pennello sulla superficie: ogni colpo segue la forma del modello.":"Surface brush: each dab follows the shape of the model.","Pennello proiettato dalla vista, come prima.":"Brush projected from the view, as before.","Il pennello resta sulla superficie sotto il suo centro.":"The brush stays on the surface under its centre.","Il pennello colora tutto ciò che copre, come prima.":"The brush colors everything it covers, as before.","Questo FBX è in formato testo: esportalo in binario, che è il formato normale di Blender.":"This FBX is in text format: export it as binary, Blender's normal format.","Non sembra un file FBX.":"This doesn't look like an FBX file.","FBX: contenuto che non so leggere.":"FBX: content I can't read.","Nel file FBX non ho trovato oggetti.":"No objects found in the FBX file.","Senza materiale":"No material","Nel file FBX non ho trovato mesh con facce.":"No meshes with faces found in the FBX file.","non riesco a leggere questo file.":"I can't read this file.","Questo .abr è in un formato vecchio: salvalo di nuovo da una versione recente di Photoshop.":"This .abr is in an old format: save it again from a recent version of Photoshop.","Nel file non ho trovato pennelli.":"No brushes found in the file.","Nel file c’è un dato che non so leggere.":"The file contains data I can't read.","Nel file non ho trovato pennelli che so usare.":"No brushes I can use were found in the file.","Pennelli importati, ma non sono riuscito a tenerli per la prossima apertura.":"Brushes imported, but I couldn't keep them for the next start.","Non riesco a leggere questo file .abr.":"I can't read this .abr file.","Non ci sono pennelli importati.":"There are no imported brushes.","Pennelli importati tolti.":"Imported brushes removed.","Dove dipinge il pennello":"Where the brush paints","ovunque":"everywhere","su ciò che guarda in alto":"on what faces up","su ciò che guarda in basso":"on what faces down","negli incavi":"in cavities","sui bordi":"on edges","Ampiezza":"Range","Contrasto":"Contrast","Preparo la mappa del modello…":"Preparing the model map…","Aspetto del programma":"Appearance","Colore principale":"Main color","Sfondo della vista 3D":"3D view background","Tono dei pannelli":"Panel tone","Scuro":"Dark","Grigio medio":"Medium gray","Ripristina":"Reset","Testo copiato: incollalo in chat.":"Text copied: paste it in the chat.","Ultima copia automatica":"Latest automatic copy","Progetti recenti":"Recent projects","Ancora nessuno. I progetti compaiono qui dopo il primo salvataggio su file.":"None yet. Projects appear here after the first save to a file.","Qui dentro Claude i progetti si aprono dal loro file .zip.":"Inside Claude, projects are opened from their .zip file.","Mostra all’avvio":"Show at startup","Ripreso il lavoro salvato in automatico.":"Resumed the automatically saved work.","Non sono riuscito a riaprire la copia automatica.":"I couldn't reopen the automatic copy.","Nuovo progetto":"New project","Scegli un file OBJ o FBX…":"Choose an OBJ or FBX file…","Nessun file scelto: uso il modello di prova qui sotto.":"No file chosen: using the sample model below.","Scegli un’immagine…":"Choose an image…","Facoltativa. Diventa il primo livello e decide la risoluzione.":"Optional. It becomes the first layer and sets the resolution.","Texture di partenza":"Starting texture","Per ogni materiale. Più è alta, più dettaglio e più memoria.":"For each material. The higher it is, the more detail and memory.","Presa dalla texture.":"Taken from the texture.","Crea il progetto":"Create project","Nome del file":"File name","Salvataggio automatico":"Autosave","Dopo aver scelto dove salvarlo, Ctrl S e il salvataggio automatico scrivono sempre su questo file.":"Once you choose where to save it, Ctrl S and autosave always write to this file.","Scegli dove salvare…":"Choose where to save…","Esporta le texture":"Export textures","Formato":"Format","PSD a livelli":"Layered PSD","Cosa esportare: ogni voce diventa un file separato":"What to export: each item becomes a separate file","Il PNG contiene la pittura così come la vedi. Il PSD tiene i livelli separati; l’effetto delle regolazioni resta solo nell’immagine unita.":"The PNG contains the painting as you see it. The PSD keeps the layers separate; the effect of adjustments stays only in the merged image.","Questo lavoro non è salvato in un file. Resta nella copia automatica e lo ritrovi alla prossima apertura, ma conviene salvarlo.":"This work is not saved to a file. It stays in the automatic copy and you will find it at the next start, but it is best to save it.","Chiudere PAN?":"Close PAN?","Esci senza salvare":"Quit without saving","Salva ed esci":"Save and quit","Esci":"Quit","Salva il progetto…":"Save project…","Illuminato":"Lit","Normali":"Normals","Reticolo":"Wireframe","Reticolo (W)":"Wireframe (W)","Non sono riuscito a salvare.":"I couldn't save.","Salvato uno zip con una PNG per materiale.":"Saved a zip with one PNG per material.","Non sono riuscito a salvare il file.":"I couldn't save the file.","Salvato uno zip con un PSD per materiale.":"Saved a zip with one PSD per material.","Non sono riuscito a salvare il PSD.":"I couldn't save the PSD.","Progetto di PAN":"PAN project","Questo file non è un progetto salvato da qui, oppure è danneggiato.":"This file is not a project saved from here, or it is damaged.","Salvataggio automatico sul file spento.":"Autosave to the file is off.","Non sono riuscito a salvare il progetto.":"I couldn't save the project.","Non sono riuscito a caricare le punte dei pennelli.":"I couldn't load the brush tips.","oggi":"today","ieri":"yesterday","modello":"model","linea":"line","spezzata":"polyline","sotto":"below","sopra":"above","progetto":"project"," alle ":" at "," copia":" copy","Livello ":"Layer ","Gruppo ":"Group ","incl. ":"tilt "," · tasto ":" · button ","Illuminato (1)":"Lit (1)","Colore (2)":"Color (2)","Normali (3)":"Normals (3)","oggetto":"object","materiale":"material","deseleziona":"deselects","Il livello Fondo qui nasce nascosto, per lasciar vedere quello che c’è sotto.":"The Background layer starts hidden here, to let you see what is underneath.","Ho nascosto il livello Fondo, che la copriva.":"I hid the Background layer, which was covering it."}),I18N_FR=[[" regolazioni non sono nel file come livelli: il loro effetto resta solo nell’immagine unita."," adjustments are not in the file as layers: their effect stays only in the merged image."],["» è la base che si ripete: caricane la texture con Immagine fissa nella scheda UV","» is the repeating base: load its texture with Fixed image in the UV tab"],[" Il livello Fondo qui nasce nascosto, per lasciar vedere quello che c’è sotto."," The Background layer starts hidden here, to let you see what is underneath."],[". Se scegli un altro posto, i salvataggi successivi andranno lì.",". If you choose another place, later saves will go there."],["Mappa pronta: ora il pennello dipinge solo negli incavi.","Map ready: the brush now paints only in cavities."],[": è stato spostato o cancellato. L’ho tolto dai recenti."," any more: it was moved or deleted. I removed it from the recent list."],["Mappa pronta: ora il pennello dipinge solo sui bordi.","Map ready: the brush now paints only on edges."],["» non ha coordinate UV: per dipingerla servono le UV.","» has no UV coordinates: UVs are needed to paint it."],["La texture è più grande del massimo: verrà ridotta a ","The texture is larger than the maximum: it will be reduced to "],[" Ho nascosto il livello Fondo, che la copriva."," I hid the Background layer, which was covering it."],[" da qui. Aprilo con File → Apri un progetto…"," from here. Open it with File → Open a project…"],["Ci sono modifiche non ancora salvate in ","There are unsaved changes in "],[": parte dopo il primo Salva il progetto.",": it starts after the first Save project."],[". Ho riconosciuto due UV: dipingi su «",". I recognised two UVs: paint on «"],["»: disponibile per Mappe e Particelle.","»: occlusion and curvature will use it."],["Salvataggio automatico sul file ogni ","Autosave to the file every "],["C’è un lavoro salvato in automatico (","There is automatically saved work ("],[" · aggiornata dopo l’installazione"," · updated after installation"],["Errore di avvio della grafica: ","Graphics failed to start: "],["Simmetria (clic per attivarla)","Symmetry (click to turn it on)"],["Immagine fissa caricata su «","Fixed image loaded on «"],["»: si vede sotto la pittura.","»: it shows under the painting."],["La più vicina alla texture (","The closest to the texture ("],[": non ci si può dipingere",": it cannot be painted on"],["Normal map caricata per «","Normal map loaded for «"],["Il progetto è salvato in ","The project is saved in "],[" (salvataggio automatico)"," (autosave)"],[": maschera del livello «",": mask on layer «"],[", copia automatica alle ",", automatic copy at "],["» non ha una normal map.","» has no normal map."],[". I salvataggi vanno in ",". Saves go to "],["Non riesco a riaprire ","I can't reopen "],["Non riesco a scrivere ","I can't write "],["Aggiunto alla scena: ","Added to the scene: "],[" triangoli in tutto, "," triangles in total, "],["Salvato uno zip con ","Saved a zip with "],["Progetto salvato in ","Project saved to "],[", con le normal map",", using the normal maps"],["Simmetria X: attiva","Symmetry X: on"],["Simmetria Y: attiva","Symmetry Y: on"],["Simmetria Z: attiva","Symmetry Z: on"],["Modello caricato: ","Model loaded: "],["copia automatica, ","automatic copy, "],["Progetto aperto: ","Project opened: "],["PSD salvato. Le ","PSD saved. The "],[": nuovo livello",": new layer"],[" file separati."," separate files."],[" materiali da "," materials at "],[" salvato alle "," saved at "],["Il materiale «","The material «"],["Non trovo più ","I can't find "],["File attuale: ","Current file: "],["Maschera di ","Mask of "],["», mentre «","», while «"],["Texture di ","Texture of "],[" pennelli: "," brushes: "],[" oggetti, "," objects, "],["Importati ","Imported "],["Fondi se: ","Blend If: "],[", texture ",", texture "],["La mesh «","The mesh «"],["Salva in ","Save to "],["Opzioni: ","Options: "],["Versione ","Version "],["versione ","version "],["Colore #","Color #"],["Totale ","Total "],["Maiusc+","Shift+"],[", file ",", file "]],I18N_SHORT=[[' minuti',' minutes'],[' materiali',' materials'],[' oggetti',' objects'],[' alle ',' at ']];
 Object.assign(I18N_EN,{
  'Interseca':'Intersect',
+ 'incavi':'cavities','bordi':'edges','maschera combinata':'Mix mask',
  'Trascina per sfumare. Maiusc vincola a 45°. Esc annulla.':'Drag to apply a gradient. Shift snaps to 45°. Esc cancels.',
  'Ridimensiona livelli e maschere':'Resize layers and masks'
 });
@@ -2914,7 +2935,7 @@ void main(){surfaceFootprint();if(hid())discard;vec4 cc=viewportColour();if(uOth
  float coverage=paint?cc.a:1.;
  vec3 c=cc.a>0.?cc.rgb/cc.a:uBase;
  vec4 t=uHasNm==1?surfaceSample(uNm):vec4(0.);
- vec4 mm=vec4(.5,0.,1.,1.);if(uCm>0){float Lc=(max(max(c.r,c.g),c.b)+min(min(c.r,c.g),c.b))*.5;vec2 bw=texture(uBl,vSurface).rg;float bl=bw.g>.002?bw.r/bw.g:Lc;mm=vec4(clamp(.5+uCmA.x*(bl-Lc),0.,1.),cmV(uCmR,Lc),cmV(uCmG,Lc),cmV(uCmB,Lc));if(uAxOn.x+uAxOn.y+uAxOn.z+uAxOn.w>.5){vec4 av=surfaceSample(uAx);if(uAxOn.x>.5)mm.y=av.r;if(uAxOn.y>.5)mm.z=av.g;if(uAxOn.z>.5)mm.w=av.b;if(uAxOn.w>.5)mm.x=adjustedOffset(av.a,bw);}
+ vec4 mm=vec4(.5,0.,1.,1.);if(uCm>0){float Lc=(max(max(c.r,c.g),c.b)+min(min(c.r,c.g),c.b))*.5;vec2 bw=texture(uBl,vSurface).rg;float bl=bw.g>.002?bw.r/bw.g:Lc;mm=vec4(clamp(.5+uCmA.x*(bl-Lc),0.,1.),cmV(uCmR,Lc),cmV(uCmG,Lc),cmV(uCmB,Lc));if(uAxOn.x+uAxOn.y+uAxOn.z+uAxOn.w>.5){vec4 av=surfaceSample(uAx);if(uAxOn.x>.5)mm.y=av.r;if(uAxOn.y>.5)mm.z=av.g;if(uAxOn.z>.5)mm.w=av.b;if(uAxOn.w>.5)mm.x=adjustedOffset(uAxOn.w>1.5?av.r:av.a,bw);}
   mm.yzw=vec3(cmV(uToneR,mm.y),cmV(uToneG,mm.z),cmV(uToneB,mm.w));
   if(uCmT.x<.5)mm.x=.5;if(uCmT.y<.5)mm.y=0.;if(uCmT.z<.5)mm.z=1.;if(uCmT.w<.5)mm.w=0.;}
  if(uView==1){vec3 N=normalize(vN);if(t.a>.5){vec3 d1=dFdx(vP),d2=dFdy(vP);vec2 u1=dFdx(vUv),u2=dFdy(vUv);vec3 p2=cross(d2,N),p1=cross(N,d1),T=p2*u1.x+p1*u2.x,B=p2*u1.y+p1*u2.y;float m=max(dot(T,T),dot(B,B));
@@ -9349,14 +9370,18 @@ async function openRecent(r){try{let ok=(await r.h.queryPermission({mode:'readwr
   if(ok){projHandle=r.h;fileDirty=false;fileT=Date.now();fileAt='';}docInfo();addRecent(r.h);say('Progetto aperto: '+modelName+(ok?'. I salvataggi vanno in '+r.h.name+'.':''));return true;}
  catch(err){if(err&&err.name==='NotFoundError'){say('Non trovo più '+r.name+': è stato spostato o cancellato. L’ho tolto dai recenti.',8000);dropRecent(r);}else say('Non riesco a riaprire '+r.name+' da qui. Aprilo con File → Apri un progetto…',8000);return false;}}
 function ritem(title,sub,thumb){const b=elx('button','ritem'),tx=elx('span','rtx');b.type='button';if(thumb){const im=elx('img','rth');im.src=thumb;im.alt='';b.appendChild(im);}else b.appendChild(elx('span','rth'));tx.append(elx('b','',title),elx('span','',sub));b.appendChild(tx);return b;}
-async function welcome(){if(S||document.querySelector('.dlgw'))return;const L=canPick()?await recents():[];let rec=null;try{rec=await idbGet('autosave');}catch(err){}if(rec&&!rec.blob)rec=null;
+async function welcome(){
+ const blocked=()=>S||projectLoading||document.querySelector('.dlgw');
+ if(blocked())return;
+ const [L,rec]=await Promise.all([canPick()?recents():[],idbGet('autosave').catch(()=>null)]);
+ if(blocked())return;
  const r=await dlg('PAN',api=>{const b=api.body,side=elx('div','wside'),main=elx('div','wmain');b.classList.add('wel');b.append(side,main);api.head.insertBefore(elx('span','dver','1.0 · build '+document.querySelector('meta[name=lab-version]').content),api.head.lastChild);
   const act=(t,v,pri,ic)=>{const x=elx('button','btn wact'+(pri?' primary':''));x.type='button';x.dataset.v=v;x.appendChild(icon(ic));x.appendChild(elx('span','',t));x.addEventListener('click',()=>api.close(v));side.appendChild(x);return x;};
   act('Nuovo progetto…','new',true,'i-plus');act('Apri un progetto…','open',false,'i-folder');act('Apri un modello…','model',false,'i-wire');
-  if(rec){side.appendChild(elx('p','dlab','Ultima copia automatica'));const it=ritem(rec.name||'modello','copia automatica, '+whenTxt(rec.when),rec.thumb);it.classList.add('wauto');it.addEventListener('click',()=>api.close('auto'));side.appendChild(it);}
+  if(rec?.blob){side.appendChild(elx('p','dlab','Ultima copia automatica'));const it=ritem(rec.name||'modello','copia automatica, '+whenTxt(rec.when),rec.thumb);it.classList.add('wauto');it.addEventListener('click',()=>api.close('auto'));side.appendChild(it);}
   main.appendChild(elx('p','dlab','Progetti recenti'));
   if(L.length){const box=elx('div','rlist wgrid');L.forEach(q=>{const it=ritem(q.name,whenTxt(q.when),q.thumb);it.title=q.name+(q.model?' · '+q.model:'');it.addEventListener('click',()=>api.close({recent:q}));box.appendChild(it);});main.appendChild(box);}
-  else main.appendChild(elx('p','hint wempty',canPick()?'Ancora nessuno. I progetti compaiono qui dopo il primo salvataggio su file.':'Qui dentro Claude i progetti si aprono dal loro file (.pan o .zip).'));
+  else main.appendChild(elx('p','hint wempty',canPick()?'Ancora nessuno. I progetti compaiono qui dopo il primo salvataggio su file.':(LANG==='en'?'Choose Open a project to browse for a .pan or .zip file.':'Scegli Apri un progetto per cercare un file .pan o .zip.')));
   const lab=elx('label','chk dstart'),cb=elx('input');cb.type='checkbox';let on=true;try{on=localStorage.getItem('pan-welcome')!=='0';}catch(err){}cb.checked=on;cb.addEventListener('change',()=>{try{localStorage.setItem('pan-welcome',cb.checked?'1':'0');}catch(err){}});lab.append(cb,elx('span','','Mostra all’avvio'));api.footer.appendChild(lab);
   api.btn('Chiudi',null);},{w:920});
  if(!r)return;$('#restore').hidden=true;
@@ -9572,7 +9597,8 @@ async function closeDialog(){finishHistory();if($('#closeDlg'))return;if(fileBus
   api.btn('Annulla',null);if(linked&&dirty){api.btn('Esci senza salvare','quit');api.btn('Salva ed esci','save',true);}else if(!linked){api.btn('Esci','quit');api.btn('Salva il progetto…','savedlg',true);}else api.btn('Esci','quit',true);},{w:470,modal:true,id:'closeDlg'});
  if(r==='quit')window.labApp.closeNow();else if(r==='save'){if(await fileSave(false)&&!fileDirty&&!S&&!fileBusy)window.labApp.closeNow();}else if(r==='savedlg')saveDialog();}
 if(window.labApp&&window.labApp.onAskClose){window.labApp.onAskClose(()=>closeDialog());window.labApp.closeReady();}
-$('#miNew').addEventListener('click',()=>newProject());$('#miWelcome').addEventListener('click',()=>welcome());$('#miOpen').addEventListener('click',()=>$('#fileProj').click());
+$('#miNew').addEventListener('click',()=>newProject());
+for(const id of ['#miWelcome','#miOpen'])$(id).addEventListener('click',welcome);
 window.addEventListener('pan-splash',()=>{let on=true;try{on=localStorage.getItem('pan-welcome')!=='0';}catch(err){}if(on&&!shellOpen)welcome();});
 /* ---------- v54: pannelli a isole sopra la vista (struttura A3) ---------- */
 (()=>{const bar=$('.bar'),left=$('.left'),acts=$('.acts');
@@ -9584,7 +9610,7 @@ window.addEventListener('pan-splash',()=>{let on=true;try{on=localStorage.getIte
  const compactView=$('#viewSel');
  compactView.classList.add('compactView');
  ['Illuminato','Colore','Normali','Compose','Occlusione','Curvatura'].forEach((label,i)=>compactView.options[i].textContent=label);
- acts.insertBefore(seg,$('#export'));seg.after(compactView);acts.insertBefore(wb,$('#export'));
+ acts.insertBefore(seg,$('#export'));seg.before(compactView);acts.insertBefore(wb,$('#export'));
  /* a sinistra: la colonna degli strumenti, poi l'isola dei pennelli */
  const pill=elx('div','isl pill'),panel=elx('div','isl lpanel');pill.id='toolPill';left.firstElementChild.classList.add('toolsec');pill.appendChild($('.tools'));
  const pb=(id,ic,label)=>{const b=elx('button','pbtn');b.type='button';b.id=id;b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed','false');b.appendChild(icon(ic));return b;};
@@ -9611,7 +9637,7 @@ window.addEventListener('pan-splash',()=>{let on=true;try{on=localStorage.getIte
   const ax=+sv>=4?'Y ×'+sv:['','X','Y','Z'][+sv]||'';
   symB.setAttribute('aria-pressed',sv!=='0');symB.title='Simmetria'+(ax?' '+ax+': attiva':' (clic per attivarla)');onlyB.setAttribute('aria-pressed',cv!=='0');
   fly.querySelectorAll('.mi').forEach(b=>b.setAttribute('aria-checked',condOn(+b.dataset.v)));
-  const selected=seg.querySelector('[aria-pressed=true]'),next=seg.querySelector('[data-v="'+viewMode+'"]');
+  const selected=seg.querySelector('[aria-pressed=true]'),next=seg.querySelector('[data-v="'+(viewMode>4?'more':viewMode)+'"]');
   if(selected!==next){slideSelection(selected,next);selected?.setAttribute('aria-pressed','false');next?.setAttribute('aria-pressed','true');}wb.setAttribute('aria-pressed',!!wireOn());}
  syncTools=sync;sync();symmetry.addEventListener('change',sync);condition.addEventListener('change',sync);
  /* Tab nasconde e mostra i pannelli, per dipingere a vista piena */
@@ -14087,7 +14113,7 @@ ptInit();
  const TOOLK={brush:'tBrush',smudge:'tSmudge',eraser:'tEraser',lasso:'tLasso',wand:'tWand',gradient:'tGrad',bucket:'tBucket',stencil:'tStencil',particles:'tPart'};
  function hints(){tagK();document.querySelectorAll('.menus kbd,.mlist kbd').forEach(k=>{if(!k._cmd)return;const t=lab(KEYS[k._cmd]);k.textContent=t;k.hidden=!t;});
   for(const k in TOOLK){const b=$('#tool_'+k);if(!b||!TOOLS[k])continue;const t=lab(KEYS[TOOLK[k]]);b.title=T(TOOLS[k])+(t?' ('+t+')':'');}
-  document.querySelectorAll('.vseg button').forEach(b=>{const t=lab(KEYS['v'+b.dataset.v]),n=b.textContent;b.title=n+(t?' ('+t+')':'');});}
+  document.querySelectorAll('.vseg button:not(#moreViews)').forEach(b=>{const t=lab(KEYS['v'+b.dataset.v]),n=b.textContent;b.title=n+(t?' ('+t+')':'');});}
  {const sl=setLang;setLang=function(l){sl(l);hints();};}
  const MODS=[['','nessuno'],['ctrl','Ctrl'],['alt','Alt'],['shift','Maiusc'],['ctrl+alt','Ctrl + Alt'],['ctrl+shift','Ctrl + Maiusc'],['alt+shift','Alt + Maiusc'],['space','Spazio']];
  const NAVN={orbit:'Ruota il modello',orbit2:'Ruota il modello (seconda scelta)',pan:'Sposta la vista',pan2:'Sposta la vista (seconda scelta)',zoom:'Zoom',size:'Dimensione del pennello'};
@@ -14285,7 +14311,7 @@ const CM_FN='float cmL(vec3 k){return(max(max(k.r,k.g),k.b)+min(min(k.r,k.g),k.b
 /* luminosità del colore e peso (1 dove c'è il modello nelle UV), ridotti alla misura della sfocatura */
 const FS_CML=HEAD+'uniform sampler2D uC,uP;uniform int uN,uSource;uniform float uMu,uR;uniform vec3 uBase;out vec4 o;'+CM_FN+`
 void main(){ivec2 sz=textureSize(uC,0),ps=textureSize(uP,0),b=ivec2(floor(gl_FragCoord.xy)*vec2(sz)/uR);vec2 a=vec2(0.);
- for(int j=0;j<uN;j++)for(int i=0;i<uN;i++){ivec2 ip=min(b+ivec2(i,j),sz-1);vec4 c=texelFetch(uC,ip,0);float L=uSource==2?c.a:cmL(clamp(c.rgb+uBase*(1.-c.a)*uMu,0.,1.));
+ for(int j=0;j<uN;j++)for(int i=0;i<uN;i++){ivec2 ip=min(b+ivec2(i,j),sz-1);vec4 c=texelFetch(uC,ip,0);float L=uSource==2?c.a:uSource==3?c.r:cmL(clamp(c.rgb+uBase*(1.-c.a)*uMu,0.,1.));
   vec4 mask=texelFetch(uP,min(ip*ps/sz,ps-1),0);
   float w=ps.x>1?step(.25,uSource==0?mask.a:mask.r):1.;a+=vec2(L*w,w);}
  o=vec4(a/float(uN*uN),0.,1.);}`;
@@ -14298,7 +14324,10 @@ void main(){ivec2 sz=textureSize(uC,0),b=ivec2(gl_FragCoord.xy)*uN;vec4 acc=vec4
  for(int j=0;j<uN;j++)for(int i=0;i<uN;i++){ivec2 ip=min(b+ivec2(i,j),sz-1);vec4 c=texelFetch(uC,ip,0);float L=cmL(clamp(c.rgb+uBase*(1.-c.a)*uMu,0.,1.));vec2 bw=texture(uBl,(vec2(ip)+.5)/vec2(sz)).rg;float bl=bw.g>.002?bw.r/bw.g:L;
   vec4 v=vec4(clamp(.5+uK*(bl-L),0.,1.),cmV(uCmR,L),cmV(uCmG,L),cmV(uCmB,L));if(uAxOn.x+uAxOn.y+uAxOn.z+uAxOn.w>.5){vec4 a=texelFetch(uAx,ip,0);if(uAxOn.x>.5)v.y=a.r;if(uAxOn.y>.5)v.z=a.g;if(uAxOn.z>.5)v.w=a.b;if(uAxOn.w>.5)v.x=adjustedOffset(a.a,bw);}
   v.yzw=vec3(cmV(uToneR,v.y),cmV(uToneG,v.z),cmV(uToneB,v.w));acc+=v;}
- acc/=float(uN*uN);int kk=uKind>=6?uKind-4:uKind;o=kk==0?vec4(acc.xxx,1.):kk==1?vec4(acc.yzw,1.):vec4(vec3(kk==2?acc.x:kk==3?acc.y:kk==4?acc.z:acc.w),uKind>=6?1.:0.);}`;
+ acc/=float(uN*uN);
+ // Pack the generated Offset directly into A (RGB present) or R (Offset alone).
+ if(uKind==10){o=vec4(acc.x);return;}
+ int kk=uKind>=6?uKind-4:uKind;o=kk==0?vec4(acc.xxx,1.):kk==1?vec4(acc.yzw,1.):vec4(vec3(kk==2?acc.x:kk==3?acc.y:kk==4?acc.z:acc.w),uKind>=6?1.:0.);}`;
 
 /* la luminosità sfocata: serve all'Offset. Si rifà quando cambia la pittura o il raggio. */
 // Keep the low-resolution blur buffer aligned with every material boundary.
@@ -14347,7 +14376,7 @@ function cmBlur(wT){if(!mesh||noModel||!comp[cIdx])return false;if(!CM.P)CM.P={l
 }
 // La mappa dipinta rimane intatta. Una sola riduzione per modifica,
 // nessuna lettura della GPU e nessun cambio di materiale per gli slider.
-function preparePaintedOffset(tex,coverage,size){
+function preparePaintedOffset(tex,coverage,size,red=false){
  const radius=scene.offsetTone?.or||0;
  if(!radius||!tex)return;
  const r=scene.tiles?cmSide():Math.min(size,256);
@@ -14357,7 +14386,7 @@ function preparePaintedOffset(tex,coverage,size){
   offsetPlanes.set(tex,entry);
  }
  if(!entry.valid){
-  reduceOffset(tex,coverage,size,r,entry.input.fbo,2);
+  reduceOffset(tex,coverage,size,r,entry.input.fbo,red?3:2);
   entry.valid=true;entry.radius=-1;
  }
  if(entry.radius===radius)return;
@@ -14369,24 +14398,49 @@ function preparePaintedOffset(tex,coverage,size){
 function offsetView(base,tex,on){
  return on&&scene.offsetTone?.or?offsetPlanes.get(tex)?.output.tex||base:base;
 }
+// An imported Offset row is shared. On an untouched material the row
+// contributes no paint, but the same filter still applies to its base.
+// Cache the base in the display output, without activating the document,
+// creating a paint layer or allocating a pair of full-size scratch buffers.
+function packGeneratedOffset(p,size){
+ const single=!p.packed;
+ if(single){
+  const tex=mkTex(size,size,gl.R8,gl.RED,gl.UNSIGNED_BYTE,gl.LINEAR);
+  p.packed={tex,fbo:mkFbo([tex])};
+ }
+ const b=CM.P.x;
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,size,size);
+ gl.bindFramebuffer(F,p.packed.fbo);gl.useProgram(b.p);
+ cmxU(b,10,1);bind(0,p.colour.tex,b.u.uC);bind(1,p.blur.tex,b.u.uBl);
+ bind(2,whiteT,b.u.uAx);gl.uniform4f(b.u.uAxOn,0,0,0,0);
+ gl.colorMask(single,false,false,!single);
+ try{full();}finally{gl.colorMask(true,true,true,true);gl.bindFramebuffer(F,null);}
+ gl.bindTexture(T2,p.packed.tex);gl.generateMipmap(T2);
+ gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ p.channels=(p.channels||[0,0,0,0]).slice();
+ p.channels[3]=single?2:1; // 2 = compact R8, 1 = alpha of the packed maps
+}
 function refreshParkedOffset(){
  if(!scene.sets||!CM.b)return;
+ const shared=layers.some(l=>l.ax==='o'&&effVis(l));
  for(let i=0;i<scene.sets.length;i++){
   if(i===scene.cur||!scene.materials[i].visible)continue;
   const page=scene.sets[i],p=page.live||page;
   if(!p.colour||p.blank)continue;
-  if(p.channels?.[3]){
-   preparePaintedOffset(p.packed?.tex,p.coverage,page.r);
-   continue;
+  if(!p.channels?.[3]){
+   if(!p.blur||generatedRadius.get(p.blur.tex)!==CM.par.or){
+    const r=Math.min(page.r,256);
+    if(!p.blur)p.blur=reducedPlane(r);
+    reduceOffset(p.colour.tex,p.coverage,page.r,r,p.blur.fbo,1);
+    const temp=r===CM.r&&CM.b?{tex:CM.b,fbo:CM.fb}:reducedPlane(r);
+    filterOffset(p.blur.tex,temp,p.blur.fbo,r,CM.par.or);
+    if(temp.tex!==CM.b)freeSurf(temp);
+    generatedRadius.set(p.blur.tex,CM.par.or);
+   }
+   if(!shared)continue;
+   packGeneratedOffset(p,page.r);
   }
-  if(p.blur&&generatedRadius.get(p.blur.tex)===CM.par.or)continue;
-  const r=Math.min(page.r,256);
-  if(!p.blur)p.blur=reducedPlane(r);
-  reduceOffset(p.colour.tex,p.coverage,page.r,r,p.blur.fbo,1);
-  const temp=r===CM.r&&CM.b?{tex:CM.b,fbo:CM.fb}:reducedPlane(r);
-  filterOffset(p.blur.tex,temp,p.blur.fbo,r,CM.par.or);
-  if(temp.tex!==CM.b)freeSurf(temp);
-  generatedRadius.set(p.blur.tex,CM.par.or);
+  preparePaintedOffset(p.packed?.tex,p.coverage,page.r,p.channels[3]===2);
  }
 }
 function cmTick(){
@@ -14426,7 +14480,7 @@ async function expGame(kind,list,mp){if(!downloads||!list.length||S)return;try{c
 const neutralTone={r0:0,r1:1,rg:1,g0:0,g1:1,gg:1,b0:0,b1:1,bg:1};
 const neutralOffset={ok:1,or:0};
 function toneSource(key){
- if((key==='ok'||key==='or')&&layers.some(l=>l.ax==='o'&&!l.vacant&&effVis(l)))
+ if((key==='ok'||key==='or')&&layers.some(l=>l.ax==='o'&&effVis(l)))
   return scene.offsetTone??={...neutralOffset};
  return Object.hasOwn(neutralTone,key)&&layers.some(l=>l.ax===key[0])?
   (scene.mapTone??={...neutralTone}):CM.par;
@@ -14485,7 +14539,7 @@ function lyT(l){return l.ax||(l.nrm?'n':'c');}
 function lyMode(){if(viewMode!==4||!CM||noModel)return null;const m={off:'o',r:'r',g:'g',b:'b'}[CM.show];if(m)return{iso:m};return{grp:CM.show==='rgb'?['r','g','b']:['c','n','o','r','g','b']};}
 function axHid(l){if(viewMode===3)return lyT(l)!=='n';const M=lyMode();if(M){const t=lyT(l);return M.iso?t!==M.iso:!M.grp.includes(t);}return!!l.nrm&&(!relView()||!!l.ax);}
 function cmxU(b,kind,n,final=kind<2){bindMapTone(b,final);const p=CM.par;bind(0,comp[cIdx],b.u.uC);bind(1,final?offsetView(CM.a,ax.tex,ax.on[3]):CM.a,b.u.uBl);gl.uniform1i(b.u.uKind,kind);gl.uniform1i(b.u.uN,n);gl.uniform1f(b.u.uMu,1);gl.uniform1f(b.u.uK,p.ok);gl.uniform3fv(b.u.uBase,BASE_COL);gl.uniform3f(b.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(b.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(b.u.uCmB,p.b0,p.b1,p.bg);}
-function composeAx(only){const stack=mapPreview?.ax?layers.concat(mapPreview):layers;ax.stale=false;ax.t=performance.now();const kinds=AXK.filter(k=>stack.some(l=>l.ax===k&&!l.vacant&&effVis(l)));ax.on=AXK.map(k=>kinds.includes(k)?1:0);if(!kinds.length||!mesh||noModel||!comp[cIdx])return;
+function composeAx(only){const stack=mapPreview?.ax?layers.concat(mapPreview):layers;ax.stale=false;ax.t=performance.now();const kinds=AXK.filter(k=>stack.some(l=>l.ax===k&&(k==='o'||!l.vacant)&&effVis(l)));ax.on=AXK.map(k=>kinds.includes(k)?1:0);if(!kinds.length||!mesh||noModel||!comp[cIdx])return;
  if(!CM.a||(CM.stale&&!S)){cmBlur();ax.stale=false;}if(!CM.a)return;if(!ax.P)ax.P=prog(VS_FULL,FS_AXP);
  if(ax.r!==R||!ax.tex){if(ax.tex){freeSurf(ax);ax.sc.forEach(t=>gl.deleteTexture(t));ax.sf.forEach(f=>gl.deleteFramebuffer(f));}
   ax.tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);ax.fbo=mkFbo([ax.tex]);for(let i=0;i<2;i++){ax.sc[i]=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);ax.sf[i]=mkFbo([ax.sc[i]]);}ax.r=R;only=null;}
@@ -15645,10 +15699,10 @@ const GUIDE=[
    'A typical session:','- open a model or a project ([[open]]);','- pick a brush and paint ([[paint]], [[brushes]]);','- organise colour with layers, masks and adjustments ([[layers]]);','- check the result with light, relief and the game material ([[views]], [[normal]], [[compose]]);','- export ([[export]]).',
    '! Every page of this guide ends with a **Show me where** button: it closes the guide for a moment and points at the command on screen.']}},
  {id:'open',t:{it:'Aprire un modello, creare un progetto',en:'Opening a model, creating a project'},k:'nuovo progetto obj fbx risoluzione texture finestra iniziale recenti reimporta new project resolution start window recent reimport',show:{menu:'#miNew'},
-  b:{it:['All’avvio la **finestra iniziale** mostra i progetti recenti e il pulsante per crearne uno nuovo. La ritrovi in File → Finestra iniziale. **File → Apri un progetto** apre direttamente il selettore dei file.',
+  b:{it:['All’avvio la **finestra iniziale** mostra i progetti recenti e il pulsante per crearne uno nuovo. Con **File → Apri un progetto** puoi tornare qui, scegliere una miniatura o recuperare l’ultima copia automatica. Per cercare un file .pan o .zip sul disco, premi **Apri un progetto** nella colonna di sinistra.',
    '- **Nuovo progetto** legge il modello (OBJ o FBX) e propone una risoluzione per ogni materiale in base alle mappe caricate. Puoi cambiarla anche da **File → Risoluzione per materiale → Personalizza per materiale…**. Con **Texture indipendenti per materiale**, ogni materiale può arrivare a 4096 × 4096 px e ha livelli, selezione e cronologia propri. Scegli un materiale nel pannello Materiali o inizia il tratto sulla sua superficie. In 3D pennello e gomma attraversano i materiali visibili e sbloccati. Anche Sfumino e Cerotto passano tra superfici collegate se è attivo **Attraversa i tagli UV**. Ogni materiale usa il proprio livello attivo per lo stesso canale. **Annulla** agisce sul tratto intero. Disattiva **Pittura → Dipingi tra materiali** per restare sul materiale iniziale. Dopo la conversione salva una copia per conservare la compatibilità della versione precedente. Per recuperare i dettagli di una texture già ridotta, reimporta la sorgente originale.','- **Apri un modello** carica solo il modello, alla risoluzione scelta in File → Risoluzione per materiale (1024, 2048 o 4096 px). Il cambio di risoluzione conserva i livelli e le maschere, ma azzera selezione, mappe calcolate e cronologia. Salva prima di ridurre i dettagli.','- **Aggiungi un modello alla scena** affianca un altro file a quello aperto.','- **Reimporta il modello** sostituisce la geometria tenendo la pittura: utile se hai corretto il modello in Blender. Dove le UV sono cambiate, il colore segue le UV nuove.',
    'Il modello deve avere le UV: senza, non c’è dove dipingere. Ogni materiale del file diventa una texture a sé.'],
-  en:['On launch the **start window** shows recent projects and the button to create a new one. Find it in File → Start window. **File → Open a project** opens the file picker directly.',
+  en:['On launch the **start window** shows recent projects and the button to create a new one. Use **File → Open a project** to return here, choose a thumbnail or restore the latest automatic copy. To browse for a .pan or .zip file on disk, click **Open a project** in the left column.',
    '- **New project** reads the model (OBJ or FBX) and suggests a resolution for each material based on its maps. You can also change it in **File → Resolution per material → Customize per material…**. With **Independent textures per material**, each material supports up to 4096 × 4096 px and has its own layers, selection and history. Pick a material in the Materials panel or start your stroke on its surface. In 3D the brush and eraser cross visible, unlocked materials. Smudge and Heal also cross connected surfaces when **Cross UV seams** is on. Each material uses its own layer for the same channel. **Undo** affects the whole stroke. Turn off **Paint → Paint across materials** to stay on the starting material. Save a copy after conversion to retain a compatible original. Import the original texture to recover detail lost during an earlier resize.','- **Open a model** loads just the model, at the resolution chosen in File → Resolution per material (1024, 2048 or 4096 px). Resizing preserves layers and masks but clears the selection, baked maps and history. Save before reducing detail.','- **Add a model to the scene** places another file next to the open one.','- **Reimport the model** replaces the geometry and keeps the painting: handy after fixing the model in Blender. Where UVs changed, colour follows the new UVs.',
    'The model needs UVs: without them there is nowhere to paint. Each material in the file becomes its own texture.']}},
  {id:'save',t:{it:'Salvare il lavoro',en:'Saving your work'},k:'salva pan copia automatica autosave salvataggio automatico file save',show:{menu:'[data-click="#saveBtn"]'},
@@ -15680,11 +15734,11 @@ const GUIDE=[
  {id:'views',t:{it:'Le viste del modello',en:'Model views'},k:'filtro texture 3d antialiasing bilanciato morbido nitido texture filter balanced soft sharp illuminato colore normali compose uv wireframe reticolo prospettica ortogonale occlusione curvatura lit unlit orthographic',show:{sel:'.vseg, #viewSel'},
   b:{it:['In alto a destra scegli cosa mostra il modello:','- **Illuminato** ({k:v1}): il colore con una luce semplice.','- **Colore** ({k:v2}): solo il colore dipinto, senza luce. È quello che finisce nella texture.','- **Normali** ({k:v3}): il rilievo ricavato dalla pittura, vedi [[normal]].','- **Compose** ({k:v4}): il modello con il materiale del gioco, vedi [[compose]].',
    'Con **Vista → Filtro texture 3D** scegli come vedere i tratti da vicino. **Morbido** è il filtro predefinito e sfuma i contorni. **Bilanciato** attenua i gradini in modo più leggero e **Nitido** mantiene la resa originale. **Adattivo** conserva i dettagli a contrasto e attenua le giunzioni UV tra superfici simili. Il filtro riguarda la visualizzazione del colore sul modello. Vista UV, contagocce, mappe isolate e file esportati restano invariati.',
-   'Altre viste dal menu Vista: occlusione ambientale ({k:v5}) e curvatura ({k:v6}), utili dopo [[generate]].',
+   'Con **Altre** accanto a **Compose** scegli Occlusione ({k:v5}), Curvatura ({k:v6}), Incavi, Bordi o la maschera Mix. Per calcolarle apri **Mappe** da lì. Vedi [[generate]].',
    '- {k:wire} mostra il reticolo del modello.','- {k:uv} apre la vista UV piatta: si può dipingere anche lì.','- {k:persp} passa da prospettica a ortogonale.'],
   en:['At the top right you choose what the model shows:','- **Lit** ({k:v1}): colour with a simple light.','- **Colour** ({k:v2}): just the painted colour, no light. This is what ends up in the texture.','- **Normals** ({k:v3}): the relief derived from the painting, see [[normal]].','- **Compose** ({k:v4}): the model with the game material, see [[compose]].',
    'Use **View → 3D texture filter** to see strokes up close. **Soft** is the default and smooths the edges. **Balanced** reduces stair steps more gently and **Sharp** keeps the original look. **Adaptive** preserves high-contrast detail and softens UV seams between similar surfaces. The filter only changes the colour displayed on the model. The UV view, eyedropper, isolated maps and exported files stay unchanged.',
-   'More views in the View menu: ambient occlusion ({k:v5}) and curvature ({k:v6}), useful after [[generate]].',
+   'Choose **More** next to **Compose** to view Occlusion ({k:v5}), Curvature ({k:v6}), Cavities, Edges or the Mix mask. Use **Open Maps** there to bake them. See [[generate]].',
    '- {k:wire} shows the model wireframe.','- {k:uv} opens the flat UV view: you can paint there too.','- {k:persp} switches between perspective and orthographic.']}}]},
 {id:'painting',t:{it:'Dipingere',en:'Painting'},topics:[
  {id:'paint',t:{it:'Pennello, gomma, sfumino',en:'Brush, eraser, smudge'},k:'dipingere cancellare sfumare pressione linea dritta forma quickshape paint erase blur straight line',show:{sel:'#tool_brush'},
@@ -16344,8 +16398,8 @@ async function openUpdates(){
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
   changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr(
-   'Normals e Compose calcolano il rilievo dalla pittura su tutti i materiali visibili, senza dover cliccare su ciascun oggetto. Ogni materiale usa la propria risoluzione e la propria normal map importata.',
-   'Normals and Compose now generate relief from paint for all visible materials without clicking each object. Each material uses its own texture resolution and imported normal map.')));
+   'Altre accanto a Compose apre le mappe del bake. File → Apri un progetto mostra i recenti e la copia automatica. Offset si aggiorna su tutti i materiali anche quando il progetto combina mappe importate e generate dalla pittura.',
+   'More next to Compose opens the baked map views. File → Open a project shows recent projects and the latest automatic copy. Offset now updates across all materials even when a project mixes imported and paint-generated maps.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -20587,6 +20641,74 @@ renderMix=function(all=false){
  button('mapMixTab',tr('Filtro globale','Global filter'),()=>switchTab(true),tabs);
  for(const b of tabs.children)b.className='';
  switchTab(false);
+ // Quick access to existing bakes. Previewing a map never triggers a bake
+ // or changes the brush filter, active layer or material.
+ const more=row('button','',tr('Altre','More'),$('.vseg'));
+ more.id='moreViews';more.type='button';more.dataset.v='more';
+ more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-controls','bakedViews');
+ more.setAttribute('aria-expanded','false');more.setAttribute('aria-pressed','false');
+ const chooser=row('div','mlist bakedViews','',document.body);
+ chooser.id='bakedViews';chooser.hidden=true;chooser.setAttribute('role','menu');
+ const title=row('div','mlabel','',chooser);
+ more.title=tr('Altre viste del modello','More model views');
+ const choices=MAP_KEYS.map((k,i)=>{
+  const item=row('button','mi','',chooser);
+  item.type='button';item.setAttribute('role','menuitemradio');item.dataset.map=k;
+  item.onclick=()=>{dismiss();setViewMode(i+5);};
+  return item;
+ });
+ row('hr','','',chooser);
+ const previous=row('button','mi','',chooser),setup=row('button','mi','',chooser);
+ for(const item of [previous,setup]){item.type='button';item.setAttribute('role','menuitem');}
+ previous.onclick=()=>{dismiss();back();};
+ setup.onclick=()=>{dismiss();switchTab(false);if(panel.hidden)btn.click();};
+ function dismiss(restore=true){
+  chooser.hidden=true;more.setAttribute('aria-expanded','false');
+  if(restore)more.focus({preventScroll:true});
+ }
+ function displayChoices(){
+  const heading=tr('Mappe calcolate','Baked maps');
+  chooser.setAttribute('aria-label',heading);
+  title.textContent=bakeMap.ao?heading:tr('Nessuna mappa calcolata','No baked maps yet');
+  choices.forEach((item,i)=>{
+   item.disabled=!bakeMap[MAP_KEYS[i]];
+   item.setAttribute('aria-checked',String(viewMode===5+i));
+   item.textContent=i===4?tr('Maschera Mix','Mix mask'):names[i];
+   const hint=window.__keys?.label('v'+(i+5));
+   if(hint)row('kbd','',hint,item);
+  });
+  previous.hidden=viewMode<=4;
+  previous.textContent=tr('Torna al modello','Back to model');
+  setup.textContent=tr('Apri Mappe…','Open Maps…');
+ }
+ function showChoices(){
+  displayChoices();chooser.dataset.view=String(viewMode);
+  more.setAttribute('aria-expanded','true');chooser.hidden=false;
+  const r=more.getBoundingClientRect();
+  chooser.style.left=clamp(r.right-chooser.offsetWidth,6,innerWidth-chooser.offsetWidth-6)+'px';
+  chooser.style.top=clamp(r.bottom+7,6,innerHeight-chooser.offsetHeight-6)+'px';
+  (chooser.querySelector('[aria-checked=true]:enabled')||chooser.querySelector('button:enabled:not([hidden])')).focus({preventScroll:true});
+ }
+ more.onclick=()=>chooser.hidden?showChoices():dismiss();
+ window.addEventListener('pointerdown',e=>{
+  if(!chooser.hidden&&!chooser.contains(e.target)&&!more.contains(e.target))dismiss(false);
+ },true);
+ window.addEventListener('resize',()=>{if(!chooser.hidden)dismiss(false);});
+ window.addEventListener('keydown',e=>{
+  if(chooser.hidden)return;
+  if(e.key==='Tab'){dismiss();return;}
+  if(!['Escape','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+  e.stopImmediatePropagation();e.preventDefault();
+  if(e.key==='Escape'){dismiss();return;}
+  const items=Array.from(chooser.querySelectorAll('button:enabled:not([hidden])'));
+  const i=items.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1);
+  items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+items.length)%items.length].focus();
+ },true);
+ document.addEventListener('pan-language',()=>{
+  more.textContent=LANG==='it'?'Altre':'More';
+  more.title=tr('Altre viste del modello','More model views');
+  if(!chooser.hidden)dismiss(false);
+ });
  row('p','mapHint',tr('Calcola le mappe una volta per usarle sui pennelli e sui livelli.','Bake once to use these maps on brushes and layers.'),body);
  const fold=(parent,label,items)=>{
   const d=row('details','','',parent);row('summary','',label,d);
@@ -20772,7 +20894,10 @@ renderMix=function(all=false){
   output.hidden=pending;
   current.textContent=foot.hidden?'':(pending?tr('Ricalcola per copiare le modifiche.','Rebake to copy changes.'):names[viewMode-5]+tr(' · Copia il risultato',' · Copy result'));
  }
- syncMapsPanel=()=>{if(!panel.hidden){if(uvMode)toggle(false);else sync();}};
+ syncMapsPanel=()=>{
+  if(!chooser.hidden&&chooser.dataset.view!==String(viewMode))dismiss(false);
+  if(!panel.hidden){if(uvMode)toggle(false);else sync();}
+ };
  $('#condSel').addEventListener('change',()=>{btn.classList.toggle('maskOn',condOn(5));syncMapsPanel();});
  // Memorizza solo etichette statiche, mai i nomi scelti per i preset personali.
  const localized=[];
