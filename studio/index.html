@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="162">
+<meta name="lab-version" content="163">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -1216,6 +1216,10 @@ body:not(.noanim) .nbpop:not([hidden]){animation:panSide .16s ease-out}
 #optPart .row{grid-template-columns:76px minmax(0,1fr) 46px;column-gap:7px}
 #optPart .pttype{grid-template-columns:46px minmax(0,1fr)}
 #optPart .pttype select,#optPart .sel select{grid-column:2}
+#optPart .ptBake{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--line);padding-top:7px}
+#ptBakeStatus{font-size:11.5px;line-height:1.3;color:var(--muted)}
+#optPart #ptRebake{font-size:12px;padding:5px 8px;white-space:nowrap;flex:none}
+#optPart #ptTip{margin:0;line-height:1.35}
 #optPart .ptvariation{margin-top:4px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 #optPart .ptmore{gap:8px;border-top:1px solid var(--line);padding-top:10px}
 #optPart .ptmore[hidden]{display:none}
@@ -2542,11 +2546,16 @@ function motionZoom(delta,m,wheel=false){
   motion.anchor==='cursor'||motion.anchor==='auto'&&wheel?m:null);
  navTouch();
 }
+function toolDiameter(){return tool==='particles'?PT.par.area:B.size;}
+function setToolDiameter(value,m){
+ if(value===toolDiameter())return;
+ if(tool==='particles'){PT.resize(value,m);return;}
+ B.size=value;resizeBrushUI(m);
+}
 function motionSize(step,m){
- const d=step*motion.sizeSpeed;
- const next=Math.round(B.size*Math.pow(1.12,d));
- B.size=clamp(next===B.size?next+Math.sign(d):next,2,600);
- resizeBrushUI(m);
+ const d=step*motion.sizeSpeed,size=toolDiameter();
+ const next=Math.round(size*Math.pow(1.12,d));
+ setToolDiameter(clamp(next===size?next+Math.sign(d):next,2,600),m);
 }
 function motionStep(id){
  if(S||mode||noModel)return;
@@ -2569,7 +2578,7 @@ function wheelMotion(e){
 }
 function startFreeMotion(action,e,m){
  mode=action==='off'?null:action;
- if(mode==='bsize')bsz={x:e.clientX,y:e.clientY,s:B.size,m};
+ if(mode==='bsize')bsz={x:e.clientX,y:e.clientY,s:toolDiameter(),m};
  if(mode==='orbit')pickOrbit(m);
  if(mode==='pan')panD=grabDepth(m);
 }
@@ -2606,6 +2615,7 @@ const I18N_EN=Object.assign(Object.create(null),{"Ruota sotto il pennello":"Orbi
 Object.assign(I18N_EN,{
  'Interseca':'Intersect',
  'incavi':'cavities','bordi':'edges','maschera combinata':'Mix mask',
+ 'Crepe da impatto':'Impact cracks','Getto d’acqua':'Water jet','Polvere al riparo':'Sheltered dust','Ghiaccio sui bordi':'Edge frost','Muschio':'Moss',
  'Trascina per sfumare. Maiusc vincola a 45°. Esc annulla.':'Drag to apply a gradient. Shift snaps to 45°. Esc cancels.',
  'Ridimensiona livelli e maschere':'Resize layers and masks'
 });
@@ -3223,6 +3233,12 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 P=texelFetch(uP,ip,0);o=vec4(0.
  }else if(uSym>0){vec3 m=vec3(uSym==1?-1.:1.,uSym==2?-1.:1.,uSym==3?-1.:1.);vec4 r=contrib(P.xyz*m,G*m,Ns*m);if(r.a>o.a)o=r;}
  if(uHasSel==1)o.a*=texelFetch(uSel,ip,0).r;
  if(uInfluenced==1)o.a*=texelFetch(uInfluence,ip,0).r;
+ // Deposit at full texture resolution, before the independent Paint only filters.
+ if(uInfluenced==2){
+  float sheltered=max(1.-texelFetch(uInfluence,ip,0).r,.88*texelFetch(uCondCavity,ip,0).r);
+  o.a*=smoothstep(.052,.23,sheltered);
+ }
+ if(uInfluenced==3)o.a*=smoothstep(.03,.38,texelFetch(uInfluence,ip,0).r);
  // Auto joins opposing filters before intersecting different properties.
  // Fuzzy min/max preserve softness even where two falloffs overlap.
  if(uCond==32){o.a=0.;return;}
@@ -6090,6 +6106,7 @@ function uploadNormals(){resetParticleRelief();queueMicrotask(particleLabels);dr
 let renderMix;
 const MAP_KEYS=['ao','curv','cavity','edge','mix'];
 const mapOptions={fine:.48,samples:320,reach:.55,strength:1.28,soft:1,normals:true,panNormal:false,normalStrength:1};
+const defaultBakeOptions=mapOptions;
 const GEN={cavity:['Incavi',0],edge:['Bordi',0],mix:['Maschera combinata',0],ao:['Occlusione ambientale',0],curv:['Curvatura',3],grad:['Gradiente per altezza',0]};
 function freeMaps(items){for(const v of items)if(v){gl.deleteFramebuffer(v.fbo);gl.deleteTexture(v.tex);}}
 function mapSurface(key){
@@ -6100,7 +6117,7 @@ function mapSurface(key){
  return bakeMap[key];
 }
 // mode is the filter being edited, mask contains every active filter independent of the selected slider.
-let preparePaintOnly;
+let preparePaintOnly,prepareParticleMaps;
 const condBit=i=>1<<(i-1),condOn=i=>i?!!(COND.mask&condBit(i)):!COND.mask;
 const missingCond=()=>[3,4,5].find(i=>condOn(i)&&!bakeMap[MAP_KEYS[i-1]]);
 // The flat UV mesh faces the camera. Cache the original surface's Y component
@@ -6184,7 +6201,7 @@ function bakeUvPass(q,prefer){
   gl.deleteRenderbuffer(rb);gl.disable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);
  }
 }
-function bakeDetail(){
+function bakeDetail(mapOptions=defaultBakeOptions){
  if(!mapOptions.normals||mapOptions.normalStrength<=0)return null;
  const detail=mapOptions.panNormal?nbWith(()=>nbBake()?NB.tex:null):nmapT;
  if(!detail){
@@ -6210,9 +6227,9 @@ function bakeView(q,dn,details){
   bind(0,d?.tex||whiteT,q.u.uD);gl.uniform1i(q.u.uHasD,d?1:0);paintFaces(i);
  }
 }
-function* mapJob(kind,asMask,K,into,mapOnly,progress=false,details=null){if(S||!mesh||!GEN[kind])return false;if(uvMode)setUvMode(false);if(into){const ix=layers.indexOf(into);if(ix<0)return false;active=ix;}fixTarget();const la=layers[active];if(asMask&&effLock(la)){say('Il livello è bloccato: togli il lucchetto per cambiargli la maschera.',6000);return false;}
+function* mapJob(kind,asMask,K,into,mapOnly,progress=false,details=null,mapOptions=defaultBakeOptions){if(S||!mesh||!GEN[kind])return false;if(uvMode)setUvMode(false);if(into){const ix=layers.indexOf(into);if(ix<0)return false;active=ix;}fixTarget();const la=layers[active];if(asMask&&effLock(la)){say('Il livello è bloccato: togli il lucchetto per cambiargli la maschera.',6000);return false;}
  // Snapshot the final tangent-space normal once, before accumulating views.
- let dn=kind==='grad'?null:details?details.get(scene.cur):bakeDetail();
+ let dn=kind==='grad'?null:details?details.get(scene.cur):bakeDetail(mapOptions);
  const {r:radius,c:center}=meshBounds();
  const range=mesh.ranges?.[scene.cur];
  const resolve=progress&&(!range||range.testSize!==R||range.shared);
@@ -6232,7 +6249,7 @@ function* mapJob(kind,asMask,K,into,mapOnly,progress=false,details=null){if(S||!
    gl.bindFramebuffer(F,vf);gl.viewport(0,0,V,V);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1e9);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const q=P.gview;gl.useProgram(q.p);gl.uniform1f(q.u.uRadius,radius);bakeView(q,dn,details);gl.disable(gl.DEPTH_TEST);
    const a=P.gacc;gl.bindFramebuffer(F,B2.fbo);gl.viewport(0,0,br,br);gl.useProgram(a.p);bind(0,posT[bIdx],a.u.uP);bind(1,geoT[bIdx],a.u.uG);bind(2,nrmT[bIdx],a.u.uN);bind(3,dn?dn.tex:whiteT,a.u.uD);bind(4,A.tex,a.u.uPrev);bind(5,vt,a.u.uV);
    gl.uniform1i(a.u.uHasD,dn?1:0);gl.uniformMatrix4fv(a.u.uVP,false,VP);gl.uniform3fv(a.u.uEye,eye);gl.uniform3fv(a.u.uFwd,fwd);gl.uniform3fv(a.u.uX,x);gl.uniform3fv(a.u.uY,yy);gl.uniform1f(a.u.uRadius,radius);gl.uniform1f(a.u.uScale,R/br);gl.uniform1f(a.u.uRad,(+$('#genRad').value||6)*V/1536);gl.uniform1f(a.u.uFine,mapOptions.fine);gl.uniform1f(a.u.uReach,mapOptions.reach);full();const t=A;A=B2;B2=t;
-   if(progress&&i%16===15){
+   if(progress&&(i+1)%(mapOptions.interactive?4:16)===0){
     VP=sv[0];eye=sv[1];fwd=sv[2];gl.bindFramebuffer(F,null);gl.flush();
     if(yield (i+1)/K){stopped=true;break;}
    }
@@ -6249,6 +6266,8 @@ function* mapJob(kind,asMask,K,into,mapOnly,progress=false,details=null){if(S||!
   // Keep the same snapshot used for cavity/edge until the next successful bake.
   freeMaps([bakeMap.direction]);
   if(dn){bakeMap.direction=dn;dn=null;}else delete bakeMap.direction;
+  particleFields.delete(bakeMap.ao);
+  particleSources.set(bakeMap.ao,{kind:bakeMap.direction?(mapOptions.panNormal?'pan':'import'):'mesh',samples:mapOptions.samples});
   asMask=am;if(bakeMap.influence)bakeMap.influence.key=null;renderMix();
  }
  if(mapOnly){gl.bindFramebuffer(F,null);[A,B2,dn].forEach(o=>{if(o){gl.deleteFramebuffer(o.fbo);gl.deleteTexture(o.tex);}});depthDirty=dirty=true;return true;}
@@ -6889,7 +6908,16 @@ function projPass(o,q){q=q||P.proj;const trial=o.trial,primitive=trial?.primitiv
  gl.bindFramebuffer(F,trial?trial.fbo:ufbo);gl.viewport(0,0,trial?.size||R,trial?.size||R);gl.useProgram(q.p);bind(0,primitive?.position||posT[bIdx],q.u.uP);bind(1,primitive?.geometry||geoT[bIdx],q.u.uG);bind(2,o.s0||st0[sIdx],q.u.uS0);bind(3,o.s1||st1[sIdx],q.u.uS1);bind(4,trial?.depth||maskT,q.u.uDepth);bind(5,selected?sel.tex:whiteT,q.u.uSel);bind(6,primitive?.normal||nrmT[bIdx],q.u.uN2);bind(7,trial?.state||stateT,q.u.uState);
  gl.uniform1i(q.u.uRaw,o.raw?1:0);gl.uniform1i(q.u.uHasSel,selected?1:0);gl.uniformMatrix4fv(q.u.uVP,false,VP);gl.uniform3fv(q.u.uCam,eye);gl.uniform1i(q.u.uMode,grainKind(B)!==1||B.dualPer!=='dab'?B.dualMode:0);grainBind(q,'model',o.raw||o.plain,primitive?.size);gl.uniform1i(q.u.uSym,flat||o.all?0:OPT.sym);gl.uniform1i(q.u.uCull,!o.all&&!flat&&OPT.cull?1:0);gl.uniform1i(q.u.uOcc,!o.all&&!flat&&OPT.occ?1:0);if(q.u.uAll)gl.uniform1i(q.u.uAll,o.all?1:0);gl.uniform1f(q.u.uPx,(view.ortho?view.dist:1)*2*Math.tan(FOV/2)/(trial?.height||H));gl.uniform1i(q.u.uOrtho,view.ortho?1:0);gl.uniform3fv(q.u.uFwd,fwd);bindConditions(q,primitive||o.raw||o.plain,flat);
  if(q.u.uThrough){gl.uniform1i(q.u.uThrough,o.through?1:0);if(o.through){gl.uniform2f(q.u.uCanvas,W,H);gradientParams(q,o.through);}}
- studio.project(q,o);gl.uniform1f(q.u.uAmt,B.dualAmt);gl.uniform1f(q.u.uSoftP,(B.soft||0)*4.);patBind(q,o);
+ studio.project(q,o);
+ if(q===P.proj3&&S?.kind==='part'&&PT.cfg.field){
+  const k=PT.cfg.settings.effect;
+  if(k==='polvere'||k==='ghiaccio'){
+   bind(12,k==='polvere'?bakeMap.ao.tex:bakeMap.edge.tex,q.u.uInfluence);
+   if(k==='polvere')bind(14,bakeMap.cavity.tex,q.u.uCondCavity);
+   gl.uniform1i(q.u.uInfluenced,k==='polvere'?2:3);
+  }
+ }
+ gl.uniform1f(q.u.uAmt,B.dualAmt);gl.uniform1f(q.u.uSoftP,(B.soft||0)*4.);patBind(q,o);
  if(trial){
   bind(13,trial.base||whiteT,q.u.uBaseTrial);gl.uniform1i(q.u.uFirstTrial,trial.base?0:1);gl.uniform1f(q.u.uRatio,(primitive?.size||R)/trial.size);
   full();return;
@@ -7346,6 +7374,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
 }
 function drawScene0(toTex,blm,sampleVisible=false){pickBlock.valid=false;if(NB&&NB.show&&!toTex&&!noModel)nbTick();const nbOn=!!(NB&&NB.show&&NB.tex&&!toTex),cmOn=!!(nbOn&&CM&&CM.on),axV=toTex&&relView()&&layers[active]?.nrm&&!layers[active].ax&&!sampleVisible&&heightSource()?'height':toTex&&CM&&CM.on&&ax&&mesh&&!noModel?(sampleVisible&&CM.show!=='all'?'visible':lyMode()?.iso||layers[active]?.ax||''):'';if(cmOn||axV&&axV!=='height')cmTick();updateVP();shdDummy();const shM=nbOn&&!uvMode&&!noModel&&NB.light.sh?shadowPass(nbLight()):null;axesTick();gl.bindFramebuffer(F,toTex?scfbo:(blm&&BLM?BLM.ms:null));gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(STAGE[0],STAGE[1],STAGE[2],toTex?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!toTex)bgDraw();if(noModel){gl.disable(gl.DEPTH_TEST);return;}
  drawModel(toTex,nbOn,cmOn,axV,shM,null,toTex?scfbo:(blm&&BLM?BLM.ms:null));
+ if(!toTex&&S?.kind==='part')particleDustView();
  if(wire&&!toTex&&wireOn()){const w=P.line;if(!uvMode){gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);}gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.useProgram(w.p);bind(7,stateT,w.u.uState);gl.uniformMatrix4fv(w.u.uVP,false,VP);gl.uniform1f(w.u.uBias,uvMode?0:lineOffset);
   {const wc=wireCol();gl.uniform4f(w.u.uCol,wc[0],wc[1],wc[2],wc[3]);}gl.bindVertexArray(wire.vao);gl.drawElements(gl.LINES,wire.n,wire.type,0);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);}}
 // Un aggiornamento per cambio effettivo, nessuna riscrittura periodica a riposo.
@@ -7569,12 +7598,12 @@ function kWant(e){if(polygonLasso.enabled())return null;
  window.addEventListener('keyup',e=>{if(e.code!=='AltLeft')return;clearTimeout(tm);seq++;upT=e.timeStamp;set(false);},true);
  window.addEventListener('blur',()=>{clearTimeout(tm);seq++;set(false);});
 })();
-function kset(w,e){const m=pos(e);if(w==='ctrl')w=ctrlMode(m);if(w===mode)return;if(w==='orbit'){pickOrbit(m);cam.ry=cam.yaw;cam.rp=cam.pitch;}mode=w;lastM=m;panD=w==='pan'?grabDepth(m):0;pivDot.hidden=true;bsz=w==='bsize'?{x:e.clientX,y:e.clientY,s:B.size,m}:null;}
+function kset(w,e){const m=pos(e);if(w==='ctrl')w=ctrlMode(m);if(w===mode)return;if(w==='orbit'){pickOrbit(m);cam.ry=cam.yaw;cam.rp=cam.pitch;}mode=w;lastM=m;panD=w==='pan'?grabDepth(m):0;pivDot.hidden=true;bsz=w==='bsize'?{x:e.clientX,y:e.clientY,s:toolDiameter(),m}:null;}
 function kEnd(){kdrag=false;mode=null;bsz=null;pivDot.hidden=true;}
 window.addEventListener('keyup',e=>{if(kdrag&&!kWant(e))kEnd();},true);window.addEventListener('blur',()=>{if(kdrag)kEnd();});
 /* Alt da solo non deve attivare il menu di sistema della finestra */
 ['keydown','keyup'].forEach(t=>window.addEventListener(t,e=>{if(e.key==='Alt'){const g=e.target;if(!(g&&g.tagName==='INPUT'&&g.type==='text'&&!g.readOnly))e.preventDefault();}},true));
-var panD=0;function rset(e,m){const w0=navPick(e,rdrag&&rdrag.b!=null?rdrag.b:2),w=w0==='ctrl'?ctrlMode(m):w0;if(!w||w===mode)return;mode=w;lastM=m;panD=w==='pan'?grabDepth(m):0;cam.ry=cam.yaw;cam.rp=cam.pitch;if(w!=='orbit')pivDot.hidden=true;else pickOrbit(m);bsz=w==='bsize'?{x:e.clientX,y:e.clientY,s:B.size,m}:null;}
+var panD=0;function rset(e,m){const w0=navPick(e,rdrag&&rdrag.b!=null?rdrag.b:2),w=w0==='ctrl'?ctrlMode(m):w0;if(!w||w===mode)return;mode=w;lastM=m;panD=w==='pan'?grabDepth(m):0;cam.ry=cam.yaw;cam.rp=cam.pitch;if(w!=='orbit')pivDot.hidden=true;else pickOrbit(m);bsz=w==='bsize'?{x:e.clientX,y:e.clientY,s:toolDiameter(),m}:null;}
 function tipCursor(name){const t=tips[name];if(!t||!t.canvas)return '';if(t.cur)return t.cur;const w=t.canvas.width,h=t.canvas.height,k=Math.min(1,256/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const g=c.getContext('2d');g.drawImage(t.canvas,0,0,c.width,c.height);
  const im=g.getImageData(0,0,c.width,c.height),d=im.data,W=c.width,H=c.height,n=W*H,v=new Uint8Array(n);let mx=1;for(let i=0;i<n;i++){v[i]=d[i*4];if(v[i]>mx)mx=v[i];}const th=mx*.22,inn=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&v[y*W+x]>th,e=new Uint8Array(n);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(inn(x,y)&&!(inn(x-1,y)&&inn(x+1,y)&&inn(x,y-1)&&inn(x,y+1)))e[y*W+x]=1;
@@ -7620,7 +7649,13 @@ function canvasDown(e,buffered=false){if(S?.kind==='polygon'||(PT.down&&PT.point
  cam.ry=cam.yaw;cam.rp=cam.pitch;
  if(padMode&&e.button===0){mode=padMode;if(mode==='orbit')pickOrbit(m);panD=0;if(mode==='pick'){pickP=0;pick(m);}}else if(e.pointerType==='touch')startFreeMotion(motion.touch,e,m);else if(e.button===2||(e.buttons&2)){rdrag={id:e.pointerId,b:2,bit:2};mode=null;rset(e,m);}else if([0,1,3,4].includes(e.button)&&navPick(e,e.button)){rdrag={id:e.pointerId,b:e.button,bit:[1,4,2,8,16][e.button]};mode=null;rset(e,m);}else if(e.button===1)mode=null;
  else if(e.button===0){
-  if(!qk(e,'pick')&&!vHeld)pointSet(m);
+  if(!qk(e,'pick')&&!vHeld){
+   if(tool==='particles'&&scene.sets&&S?.kind==='part'&&!PT.down){
+    const t=triHit(m.gx,m.gy);
+    if(t>=0&&mesh.src[t*30+9]!==scene.cur)ptEnd();
+   }
+   pointSet(m);
+  }
   if((tool==='lasso'||(tool==='gradient'&&(uvMode||!$('#gradThrough').checked)))&&!hit(m))startFreeMotion(motion.empty,e,m);
   else if(tool==='lasso'){mode='lasso';lasso={id:e.pointerId,pts:[[m.x,m.y]],mode:selModeOf(e)};}
   else if(tool==='bucket'){if(qk(e,'pick')){mode='pick';pick(m);}else if(chooseBucketObject){mode=null;fillObjects(m);}else if(hit(m)){mode=null;if($('#bkArea').value==='poly')polygonStart(e,m);else bucketAt(m);}else startFreeMotion(motion.empty,e,m);}
@@ -7634,7 +7669,7 @@ function canvasMove(e,samples){if(PT.down&&PT.pointer!==e.pointerId)return;if(S?
   else if(kw&&!mode&&!rdrag){kdrag=true;kset(kw,e);}}
  if(!mode&&!rdrag&&(e.buttons&2)&&e.pointerType!=='touch'&&navMods(e)!==''&&navPick(e,2)){rdrag={id:e.pointerId,hover:true,b:2,bit:2};rset(e,pos(e));}
  if(rdrag){if((rdrag.hover||e.pointerId===rdrag.id)&&!(e.buttons&(rdrag.bit||2))){rdrag=null;mode=null;bsz=null;hud(e,false);return;}rset(e,pos(e));}
- if(mode==='bsize'&&bsz){hud(e,true);const size=Math.round(clamp(bsz.s+motionAxis('size',e.clientX-bsz.x,e.clientY-bsz.y)*motion.sizeSpeed*motionSign('sizeReverse'),1,600));if(B.size!==size){B.size=size;resizeBrushUI(bsz.m);}return;}const m=pos(e);hoverM=m;if(mode!=='paint')moveRing(m);if(vHeld&&!mode&&!S)pick(m);if(mode!=='paint'){readTilt(e);hud(e,e.buttons>0);}else queuedCursor={e,m,stroke:S};
+ if(mode==='bsize'&&bsz){hud(e,true);const size=Math.round(clamp(bsz.s+motionAxis('size',e.clientX-bsz.x,e.clientY-bsz.y)*motion.sizeSpeed*motionSign('sizeReverse'),1,600));setToolDiameter(size,bsz.m);return;}const m=pos(e);hoverM=m;if(mode!=='paint')moveRing(m);if(vHeld&&!mode&&!S)pick(m);if(mode!=='paint'){readTilt(e);hud(e,e.buttons>0);}else queuedCursor={e,m,stroke:S};
  if(mode==='paint'&&S){holdMove(m);if(S.shape)shapeDraw({x:m.gx,y:m.gy});else{let ev=samples||(e.getCoalescedEvents?e.getCoalescedEvents():[]);if(!ev.length)ev=[e];{let k=0;const n=ev.length;for(const c of ev){readTilt(c);const q=pos(c);addSample(q.gx,q.gy,press(c,k++,n),c.timeStamp);}}}}
  else if(mode==='stcap')stCapMove(m);else if(mode==='stmove')stMoveTo(m);
  else if(mode==='pick'){/* la penna che si stacca scivola di qualche pixel: quei campioni, a pressione in calo, non contano */if(isPen(e)){const pr=press(e);if(pr>pickP)pickP=pr;if(pr<pickP*.55){moveRing(m);return;}}pick(m);}
@@ -13669,20 +13704,27 @@ nbInit();
    Il moto è calcolato sui triangoli (ognuno conosce i suoi vicini), la scia è dipinta con il pennello "sulla superficie":
    per questo arriva anche dietro il modello e non dipende da dove guarda la vista. */
 var PT={down:false,parts:[],pend:[],m:null,pr:1,acc:0,last:0,raf:0,placed:0,adj:null,w0:0,g:[0,-1,0],cfg:null,B:null,hsv:null,bud:6,px:new Uint8Array(4),
- par:{preset:'colature',follow:false,relief:.7,area:44,width:5,rate:30,len:.9,grav:1,drive:0,wander:.15,colv:.12,sizev:.5,op:.85,dir:'model'}};
+ par:{preset:'colature',effect:'colature',follow:false,relief:.7,area:44,width:5,rate:30,len:.9,grav:1,drive:0,wander:.15,colv:.12,sizev:.5,op:.85,dir:'model'}};
 const PT_PRE={colature:{width:5,rate:30,len:.9,grav:1,drive:0,wander:.15,colv:.12,sizev:.5,op:.85},
- pioggia:{width:2.5,rate:80,len:.45,grav:1.6,drive:0,wander:.04,colv:.08,sizev:.3,op:.5},
- polvere:{width:3,rate:110,len:.22,grav:.45,drive:0,wander:.6,colv:.2,sizev:.6,op:.35},
+ pioggia:{width:2.5,rate:80,len:.62,grav:1.6,drive:.03,wander:.07,colv:.08,sizev:.48,op:.64},
+ crepe:{width:3.5,rate:8,len:.46,grav:0,drive:.87,wander:.53,colv:.04,sizev:.3,op:1},
+ getto:{width:5,rate:64,len:.74,grav:1.25,drive:1.17,wander:.09,colv:.1,sizev:.43,op:.68},
+ ghiaccio:{width:6,rate:56,len:.23,grav:0,drive:.38,wander:.93,colv:.09,sizev:.58,op:.84},
+ muschio:{width:8,rate:44,len:.14,grav:0,drive:.1,wander:1.05,colv:.28,sizev:.65,op:.88},
+ polvere:{width:5,rate:132,len:.29,grav:.08,drive:.32,wander:.97,colv:.2,sizev:.6,op:.76},
  venature:{width:3,rate:14,len:1.2,grav:0,drive:.6,wander:.8,colv:.1,sizev:.3,op:.9}};
 const particleKeys=Object.keys(PT_PRE.colature);
-let particleCustom={};
+let particleCustom={effect:'colature'};
 try{
  const v=JSON.parse(localStorage.getItem('pan-particelle')||'null');
  if(v&&typeof v==='object'){
   for(const k of Object.keys(PT.par))if(typeof v[k]===typeof PT.par[k])PT.par[k]=v[k];
   if(PT.par.dir!=='view')PT.par.dir='model';
+  if(Object.hasOwn(PT_PRE,v.preset))PT.par.effect=v.preset;
+  if(!Object.hasOwn(PT_PRE,PT.par.effect))PT.par.effect='colature';
   if(!Object.hasOwn(PT_PRE,PT.par.preset)||particleKeys.some(k=>PT.par[k]!==PT_PRE[PT.par.preset][k]))PT.par.preset='mio';
   const custom=PT.par.preset==='mio'?PT.par:v.custom;
+  if(Object.hasOwn(PT_PRE,custom?.effect))particleCustom.effect=custom.effect;
   for(const k of particleKeys)if(Number.isFinite(custom?.[k]))particleCustom[k]=custom[k];
  }
 }catch(err){}
@@ -13714,7 +13756,8 @@ function ptAdj(){const s=mesh.src;if(PT.adj&&PT.adj.src===s)return PT.adj;const 
  for(let t=0;t<nt;t++){const o=t*30,lo=[0,0,0],hi=[0,0,0];for(let k=0;k<3;k++){lo[k]=ci(Math.min(s[o+k],s[o+10+k],s[o+20+k]),k);hi[k]=ci(Math.max(s[o+k],s[o+10+k],s[o+20+k]),k);}
   if((hi[0]-lo[0]+1)*(hi[1]-lo[1]+1)*(hi[2]-lo[2]+1)>512){big.push(t);continue;}
   for(let x=lo[0];x<=hi[0];x++)for(let y=lo[1];y<=hi[1];y++)for(let z=lo[2];z<=hi[2];z++){const c=(x*g+y)*g+z;let l=cells.get(c);if(!l){l=[];cells.set(c,l);}l.push(t);}}
- return PT.adj={src:s,nt,nb,g,cs,mn,cells,big,ci,hid:null};}
+ return PT.adj={src:s,nt,nb,g,cs,mn,cells,big,ci};}
+function particleHidden(A,t){return A.objects[A.src[t*30+8]]||A.materials[A.src[t*30+9]];}
 function ptClosest(p,a,b,c){const{sub,add,mul,dot}=p3,ab=sub(b,a),ac=sub(c,a),ap=sub(p,a),d1=dot(ab,ap),d2=dot(ac,ap);if(d1<=0&&d2<=0)return a;const bp=sub(p,b),d3=dot(ab,bp),d4=dot(ac,bp);if(d3>=0&&d4<=d3)return b;
  const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0)return add(a,mul(ab,d1/(d1-d3)));const cp=sub(p,c),d5=dot(ab,cp),d6=dot(ac,cp);if(d6>=0&&d5<=d6)return c;
  const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0)return add(a,mul(ac,d2/(d2-d6)));const va=d3*d6-d5*d4;if(va<=0&&d4-d3>=0&&d5-d6>=0)return add(b,mul(sub(c,b),(d4-d3)/((d4-d3)+(d5-d6))));
@@ -13725,9 +13768,14 @@ function ptClosest(p,a,b,c){const{sub,add,mul,dot}=p3,ab=sub(b,a),ac=sub(c,a),ap
 const particleContact=1e-3;
 function ptNear(A,p){
  const s=A.src;
+ const marks=A.marks??=new Uint32Array(A.nt);
+ A.visit=((A.visit||0)+1)>>>0;
+ if(!A.visit){marks.fill(0);A.visit=1;}
  let best=Infinity,bt=-1,bq=null;
  const tryT=t=>{
-  if(A.hid&&A.hid[t])return;
+  if(marks[t]===A.visit)return;
+  marks[t]=A.visit;
+  if(particleHidden(A,t))return;
   const o=t*30;
   for(let k=0;k<3;k++){
    const a=s[o+k],b=s[o+10+k],c=s[o+20+k],v=p[k];
@@ -13752,22 +13800,24 @@ function ptNear(A,p){
 function ptRot(v,n1,n2){const k=p3.cross(n1,n2),s=p3.len(k),c=p3.dot(n1,n2);if(s<1e-7)return c>0?v:null;const kk=p3.mul(k,1/s),kv=p3.cross(kk,v),kd=p3.dot(kk,v)*(1-c);return[v[0]*c+kv[0]*s+kk[0]*kd,v[1]*c+kv[1]*s+kk[1]*kd,v[2]*c+kv[2]*s+kk[2]*kd];}
 /* sposta la goccia sul triangolo; se esce da un lato continua sul vicino. false = la goccia finisce qui (bordo della mesh, parte nascosta) */
 function ptMove(pa,d,A){const{sub,add,mul,dot,cross}=p3;
- for(let it=0;it<24;it++){const V=ptTri(pa.t),n=ptNrm(V);if(!n)return false;d=sub(d,mul(n,dot(d,n)));if(p3.len(d)<1e-14)return true;
-  let bt=2,be=-1;for(let e=0;e<3;e++){const Vi=V[e],E=sub(V[(e+1)%3],Vi),out=cross(E,n),dn=dot(d,out);if(dn<=1e-30)continue;const t=dot(sub(Vi,pa.p),out)/dn;if(t<bt){bt=t;be=e;}}
+ for(let it=0;it<24;it++){const face=particleFace(pa.t);if(!face)return false;const {V,n}=face;d=sub(d,mul(n,dot(d,n)));if(p3.len(d)<1e-14)return true;
+  let bt=2,be=-1;for(let e=0;e<3;e++){const Vi=V[e],out=face.out[e],dn=dot(d,out);if(dn<=1e-30)continue;const t=dot(sub(Vi,pa.p),out)/dn;if(t<bt){bt=t;be=e;}}
   if(be<0||bt>=1){pa.p=add(pa.p,d);return true;}
   bt=Math.max(bt,0);pa.p=add(pa.p,mul(d,bt));d=mul(d,1-bt);
-  const code=A.nb[pa.t*3+be];if(code<0)return false;const t2=code/3|0,e2=code%3;if(A.hid&&A.hid[t2])return false;const V2=ptTri(t2),n2=ptNrm(V2);if(!n2)return false;
+  const code=A.nb[pa.t*3+be];if(code<0)return false;const t2=code/3|0,e2=code%3;if(particleHidden(A,t2))return false;const next=particleFace(t2);if(!next)return false;const {V:V2,n:n2}=next;
   /* in una mesh ordinata il lato in comune è percorso nei due versi opposti: se non lo è, il vicino è "girato" */
-  const f2=dot(sub(V[(be+1)%3],V[be]),sub(V2[(e2+1)%3],V2[e2]))<0?pa.f:-pa.f,N1=mul(n,pa.f),N2=mul(n2,f2),dv=ptRot(d,N1,N2);if(!dv)return false;
+  const f2=dot(face.edges[be],next.edges[e2])<0?pa.f:-pa.f,N1=mul(n,pa.f),N2=mul(n2,f2),dv=ptRot(d,N1,N2);if(!dv)return false;
   pa.v=ptRot(pa.v,N1,N2);pa.h=ptRot(pa.h,N1,N2);d=dv;pa.t=t2;pa.f=f2;
   pa.p=add(pa.p,mul(sub([(V2[0][0]+V2[1][0]+V2[2][0])/3,(V2[0][1]+V2[1][1]+V2[2][1])/3,(V2[0][2]+V2[1][2]+V2[2][2])/3],pa.p),1e-4));}
  return true;}
 /* quanto è grande, sul modello, un pixel della texture in questo triangolo: una scia più sottile di così verrebbe a puntini */
-function ptTexel(t){if(PT.tx&&PT.tx.t===t)return PT.tx.v;const s=mesh.src,o=t*30,V=ptTri(t),a3=p3.len(p3.cross(p3.sub(V[1],V[0]),p3.sub(V[2],V[0]))),au=Math.abs((s[o+16]-s[o+6])*(s[o+27]-s[o+7])-(s[o+26]-s[o+6])*(s[o+17]-s[o+7])),v=au>1e-14?Math.sqrt(a3/au)/tileOf(s[o+9]|0).r:0;PT.tx={t,v};return v;}
-function ptDab(pa,k){const V=ptTri(pa.t),n=ptNrm(V);if(!n)return;const N=p3.mul(n,pa.f),fr=clamp(pa.trav/pa.L,0,1),grow=Math.min(1,.45+.55*pa.trav/(pa.w*1.5));let sz=pa.w*grow*(1-.7*fr*fr)*(k||1),thin=1;
- {const mnW=ptTexel(pa.t)*2.4;if(mnW>0&&sz<mnW){thin=Math.max(sz/mnW,.25);sz=mnW;}}
+function ptTexel(t){const face=particleFace(t);if(face.texel!=null)return face.texel;const s=mesh.src,o=t*30,V=ptTri(t),a3=p3.len(p3.cross(p3.sub(V[1],V[0]),p3.sub(V[2],V[0]))),au=Math.abs((s[o+16]-s[o+6])*(s[o+27]-s[o+7])-(s[o+26]-s[o+6])*(s[o+17]-s[o+7])),v=au>1e-14?Math.sqrt(a3/au)/tileOf(s[o+9]|0).r:0;face.texel=v;return v;}
+function ptDab(pa,k){const n=particleFace(pa.t)?.n;if(!n)return;const N=p3.mul(n,pa.f),fr=clamp(pa.trav/pa.L,0,1),grow=Math.min(1,.45+.55*pa.trav/(pa.w*1.5));const weight=particleDeposit(pa,N,fr);
+ if(!weight){pa.sp=Math.max(pa.w*.55,PT.w0);return;}
+ let sz=pa.w*grow*(1-.7*fr*fr)*(k||1)*pa.spread,thin=1;
+ {const mnW=ptTexel(pa.t)*2.4;if(mnW>0&&sz<mnW){thin=Math.max(sz/mnW,PT.cfg.settings.effect==='crepe'?.48:.25);sz=mnW;}}
  let T=p3.len(pa.v)>1e-9?pa.v:pa.h;T=p3.norm(p3.sub(T,p3.mul(N,p3.dot(T,N))))||p3.norm(p3.cross(N,Math.abs(N[1])<.9?[0,1,0]:[1,0,0]));
- PT.pend.push({x:0,y:0,size:sz/PT.w0,ang:0,flow:.85*thin,cap:PT.cfg.op*(1-.6*fr*fr*fr)*(k?.8:1)*thin,c:pa.c,dx:0,dy:0,dfx:1,dfy:1,fx:1,fy:1,P3:pa.p.slice(),N3:N,T3:T,w:sz});pa.sp=Math.max(sz*.33,pa.w*.05);}
+ PT.pend.push({x:0,y:0,size:sz/PT.w0,ang:0,flow:.92,cap:PT.cfg.op*(1-.6*fr*fr*fr)*(k?.8:1)*thin*weight,c:pa.c,dx:0,dy:0,dfx:1,dfy:1,fx:1,fy:1,P3:pa.p.slice(),N3:N,T3:T,w:sz});pa.sp=Math.max(sz*(PT.cfg.settings.effect==='polvere'?1.25:.39),pa.w*.08);}
 // La normal map modifica le forze. Movimento, attraversamento dei bordi e
 // contatto della punta restano sul triangolo reale, anche sulle UV specchiate.
 const particleImages=new WeakMap();
@@ -13785,7 +13835,7 @@ function particleMap(image){
 function particleBasis(t){
  const s=mesh.src,o=30*t,material=s[o+9]|0;
  const frozen=PT.cfg.snapshot?.maps[material],img=scene.materials[material]?.nimg;
- if(!frozen&&!img)return null;
+ if(!frozen&&!img&&!PT.cfg.field)return null;
  const {sub,mul,add,cross,dot,norm}=p3;
  const [a,b,c]=ptTri(t),ab=sub(b,a),ac=sub(c,a);
  const uvs=i=>{
@@ -13801,19 +13851,12 @@ function particleBasis(t){
  const B=norm(mul(cross(n,T),Math.sign(det)));
  if(!B)return null;
  const db=mul(cross(ac,n),1/nn),dc=mul(cross(n,ab),1/nn);
- return {a,u,v,T,B,U:add(mul(db,du),mul(dc,eu)),V:add(mul(db,dv),mul(dc,ev)),map:frozen||particleMap(img)};
+ return {a,u,v,T,B,U:add(mul(db,du),mul(dc,eu)),V:add(mul(db,dv),mul(dc,ev)),map:frozen||(img&&PT.cfg.relief?particleMap(img):null)};
 }
 function particleForce(pa,force,N,strength){
  if(!strength)return null;
  if(pa.face!==pa.t){
-  // Condividi il calcolo delle direzioni UV fra gocce sulla stessa faccia.
-  // La memoria resta limitata anche su mesh fitte con emissioni prolungate.
-  const cache=PT.cfg.bases||(PT.cfg.bases=new Map());
-  if(!cache.has(pa.t)){
-   if(cache.size>=512)cache.clear();
-   cache.set(pa.t,particleBasis(pa.t));
-  }
-  pa.face=pa.t;pa.basis=cache.get(pa.t);
+  pa.face=pa.t;pa.basis=particleFace(pa.t)?.basis;
  }
  const f=pa.basis;if(!f?.map)return null;
  const {add,sub,mul,dot,norm}=p3,d=sub(pa.p,f.a),{data,side}=f.map;
@@ -13853,7 +13896,7 @@ function readParticleRelief(){
   const data=new Uint8Array(4*pitch*pitch);
   gl.readPixels(0,0,pitch,pitch,gl.RGBA,gl.UNSIGNED_BYTE,data);
   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL');
-  const maps=scene.materials.map((_,i)=>({data,side,pitch,bottomUp:true,offset:scene.sets?0:4*side*((i%G)+Math.floor(i/G)*pitch)}));
+  const maps=scene.materials.map((_,i)=>scene.sets&&i!==scene.cur?null:{data,side,pitch,bottomUp:true,offset:scene.sets?0:4*side*((i%G)+Math.floor(i/G)*pitch)});
   return {maps};
  }finally{
   gl.bindFramebuffer(F,null);if(fb)gl.deleteFramebuffer(fb);gl.deleteTexture(tex);
@@ -13883,6 +13926,7 @@ function particleSettingsChanged(){
 }
 function particleControls(){
  const busy=PT.down||PT.capturing;
+ $('#ptRebake').disabled=busy||noModel||uvMode||tilMode();
  $('#ptCapture').disabled=busy||noModel||uvMode||tilMode();
  $('#ptResetSource').disabled=busy;
  $('#ptFollow').disabled=busy;
@@ -13890,10 +13934,32 @@ function particleControls(){
 }
 function particleLabels(){
  const row=$('#ptNormalRow');if(!row)return;
- const it=LANG==='it',enabled=PT.par.follow,frozen=!!PT.snapshot,available=frozen||!!nmapT;
+ const kind=PT.par.effect,impact=kind==='crepe',staticGrowth=impact||kind==='ghiaccio'||kind==='muschio';
+ const it=LANG==='it',enabled=PT.par.follow&&!staticGrowth,frozen=!!PT.snapshot,available=frozen||!!nmapT;
+ $('#ptFollow').parentElement.hidden=staticGrowth;
  const active=S?.kind==='part',tip=$('#ptTip');
  tip.classList.toggle('running',active);
- tip.textContent=active?(it?'Scie in movimento · Esc ferma':'Trails moving · Esc stops'):(it?'Clic per una goccia. Tieni premuto per un flusso continuo.':'Click for one drop. Hold for a steady flow.');
+ const source=particleSources.get(bakeMap.ao),ready=particleMapsReady();
+ const normal=source?.kind==='pan'?(it?'Finali di PAN':'PAN final'):source?.kind==='import'?(it?'Importate':'Imported'):(it?'Mesh':'Mesh');
+ $('#ptBakeStatus').textContent=ready?(it?'Mappe · ':'Maps · ')+normal:(it?'Bake automatico · Finali di PAN':'Auto bake · PAN final');
+ const bake=$('#ptRebake');
+ bake.textContent=ready?(it?'Ricalcola':'Rebake'):(it?'Calcola':'Bake');
+ bake.title=it?'Usa le normali finali di PAN e la qualità scelta in Mappe.':'Use PAN final normals and the quality selected in Maps.';
+ const hints={
+  crepe:['Clic per un impatto. Trascina per ripetere le spaccature.','Click for an impact. Drag to repeat fractures.'],
+  getto:['Trascina per dirigere il getto. Da fermo parte verso l’alto.','Drag to aim the jet. It starts upwards when stationary.'],
+  pioggia:['La pioggia scorre e si raccoglie negli incavi rivolti in alto.','Rain runs downhill and pools in upward-facing recesses.'],
+  polvere:['Il pulviscolo si posa solo nelle zone riparate.','Dust drifts and settles only in sheltered areas.'],
+  ghiaccio:['Passa sugli spigoli per far crescere i cristalli.','Brush over edges to grow frost crystals.'],
+  muschio:['Parti da un incavo e lascia crescere il muschio verso l’esterno.','Start in a cavity and let the moss spread outwards.']
+ };
+ const rate=$('#pt_rate');
+ rate.parentNode.querySelector('label').textContent=impact?(it?'Raggi':'Rays'):(it?'Quantità':'Amount');
+ for(const k of ['#pt_grav','#ptDir']){
+  const input=$(k);if(input)input.parentElement.hidden=staticGrowth;
+ }
+ const help=hints[PT.par.effect]||['Clic per una goccia. Tieni premuto per un flusso continuo.','Click for one drop. Hold for a steady flow.'];
+ tip.textContent=active?(it?'Scie in movimento · Esc ferma':'Trails moving · Esc stops'):help[it?0:1];
  $('#ptNormalLabel').textContent=it?'Segui normal map':'Follow normal maps';
  const capture=$('#ptCapture'),reset=$('#ptResetSource');
  capture.hidden=!enabled;particleControls();
@@ -13903,7 +13969,8 @@ function particleLabels(){
  const hint=$('#ptNormalHint');hint.hidden=!enabled;
  hint.textContent=uvMode||tilMode()?(it?'Passa alla vista 3D con UV non ripetute.':'Switch to 3D with non-repeating UVs.'):frozen?(it?'Rilievo PAN fissato. Aggiornalo per includere i nuovi tratti.':'PAN relief frozen. Refresh to include new strokes.'):
   nmapT?(it?'Normal map importate':'Imported normal maps'):
-  (it?'Solo mesh. Importa una normal map o campiona il rilievo.':'Mesh only. Import normals or sample relief.');
+  source?.kind==='pan'?(it?'Uso le normali del bake. Campiona per fissare il rilievo corrente.':'Using baked normals. Sample to freeze the current relief.'):
+  (it?'Puoi anche importare una normal map o campionare il rilievo.':'You can also import normals or sample the relief.');
  row.hidden=!enabled||!available;
  row.querySelector('label').textContent=it?'Influenza':'Strength';
 }
@@ -13926,13 +13993,22 @@ function particleDepth(radius){
 function particleBurst(count,radius){
  if(count<=0)return;
  const cache=particleDepth(radius);
+ // Larger brushes and high-DPI screens can span several depth tiles.
+ // Gather all random samples in one GPU pass instead of a read per drop.
+ const batch=PT.batch??=new Float32Array(MAXP*4);
+ let n=0;
  for(let i=0;i<count;i++){
   const a=Math.random()*6.2832,r=Math.sqrt(Math.random())*radius;
   const x=Math.floor(PT.m.gx+Math.cos(a)*r),y=Math.floor(PT.m.gy+Math.sin(a)*r);
   if(x<0||y<0||x>=W||y>=H)continue;
-  if(!cache){ptEmit(x,y);continue;}
+  if(!cache){batch[n*4]=x+.5;batch[n*4+1]=y+.5;n++;continue;}
   const depth=cache.pixels[(y-cache.y)*cache.w+x-cache.x];
   if(depth>0)ptSpawn(unprojectDepth(x+.5,y+.5,depth));
+ }
+ if(n){
+  sampleDepthBatch(batch,n,false);
+  gl.readPixels(0,0,n,1,gl.RGBA,gl.FLOAT,dd3);
+  for(let i=0;i<n*4;i+=4)if(dd3[i]>0)ptSpawn(unprojectDepth(batch[i],batch[i+1],dd3[i]));
  }
 }
 
@@ -13967,22 +14043,344 @@ function particleSubmit(start){
  PT.bud=ms>26?Math.max(2,PT.bud-2):ms<12?Math.min(12,PT.bud+1):PT.bud;
 }
 
-function ptStep(pa,dt,A){const{sub,add,mul,dot,cross}=p3,C=PT.cfg;pa.age+=dt;if(pa.age>C.maxAge)return false;const n=ptNrm(ptTri(pa.t));if(!n)return false;const N=mul(n,pa.f);
- if(C.G>0&&dot(N,PT.g)>.55)return false;                                   /* sotto uno strapiombo la goccia si stacca */
+// The four baked scalar maps and the final world normal share a single
+// bounded readback per material. The GPU still masks deposits at full size.
+const particleSources=new WeakMap(),particleFields=new WeakMap();
+function particleMapsReady(){
+ const ready=m=>m?.ao&&m.curv&&m.cavity&&m.edge&&m.mix;
+ return !!ready(bakeMap)&&(!scene.sets||scene.sets.every((p,i)=>
+  i===scene.cur||!scene.materials[i].visible||ready(p.bakes)));
+}
+const FS_PARTICLE_FIELD=HEAD+`
+uniform sampler2D uAO,uCurve,uCavity,uEdge,uDirection;
+uniform float uSide;
+uniform int uDetail;
+out vec4 o;
+void main(){
+ vec2 uv=gl_FragCoord.xy/uSide;
+ if(uv.x>=1.){
+  uv.x-=1.;
+  o=uDetail==1?texture(uDirection,uv):vec4(0.);
+ }else{
+  vec4 a=texture(uAO,uv);
+  o=a.a>.2?vec4(1.-a.r,texture(uCurve,uv).r,texture(uCavity,uv).r,texture(uEdge,uv).r):vec4(0.,.5,0.,0.);
+ }
+}`;
+function particleField(){
+ const m=bakeMap;
+ if(!m.ao||!m.edge||!m.curv||!m.cavity)return null;
+ const old=particleFields.get(m.ao);
+ if(old&&old.direction===m.direction)return old;
+ const side=Math.min(R,scene.sets?512:Math.min(1024,512*G));
+ const q=P.particleField??=prog(VS_FULL,FS_PARTICLE_FIELD);
+ const tex=mkTex(side*2,side,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),fb=mkFbo([tex]);
+ try{
+  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);
+  gl.bindFramebuffer(F,fb);gl.viewport(0,0,side*2,side);gl.useProgram(q.p);
+  bind(0,m.ao.tex,q.u.uAO);bind(1,m.curv.tex,q.u.uCurve);
+  bind(2,m.cavity.tex,q.u.uCavity);bind(3,m.edge.tex,q.u.uEdge);
+  bind(4,m.direction?.tex||whiteT,q.u.uDirection);
+  gl.uniform1i(q.u.uDetail,m.direction?1:0);gl.uniform1f(q.u.uSide,side);
+  full();
+  const data=new Uint8Array(side*side*8);
+  gl.readPixels(0,0,side*2,side,gl.RGBA,gl.UNSIGNED_BYTE,data);
+  if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Particle map readback failed');
+  const field={data,side,direction:m.direction};
+  particleFields.set(m.ao,field);
+  return field;
+ }finally{gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fb);gl.deleteTexture(tex);}
+}
+// Reuse triangle planes, tangent frames and inward edge tests instead of
+// rebuilding vector arrays for every stamp along a trail.
+function particleFace(t){
+ const cache=PT.cfg.faces;
+ let a=cache.get(t);
+ if(a)return a;
+ const V=ptTri(t),n=ptNrm(V);if(!n)return null;
+ const edges=V.map((v,e)=>p3.sub(V[(e+1)%3],v));
+ const basis=particleBasis(t),tile=tileOf(mesh.src[t*30+9]|0);
+ a={V,n,edges,out:edges.map(e=>p3.cross(e,n)),basis,tile};
+ if(cache.size>=2048)cache.clear();
+ cache.set(t,a);return a;
+}
+function particleSample(pa,N){
+ const f=PT.cfg.field,face=particleFace(pa.t),b=face?.basis;
+ const m=pa.sample??={shade:0,cavity:0,edge:0,curve:0,up:0,normal:N};
+ m.up=-p3.dot(N,PT.g);m.normal=N;
+ if(!f||!b){m.shade=m.cavity=m.edge=m.curve=0;return m;}
+ const {side,data}=f,{x,y,r}=face.tile;
+ const dx=pa.p[0]-b.a[0],dy=pa.p[1]-b.a[1],dz=pa.p[2]-b.a[2];
+ const a=b.U,c=b.V;
+ const u=clamp(b.u+dx*a[0]+dy*a[1]+dz*a[2],.5/r,1-.5/r);
+ const v=clamp(b.v+dx*c[0]+dy*c[1]+dz*c[2],.5/r,1-.5/r);
+ const ix=clamp(Math.floor((x+u*r)*side/R),0,side-1),iy=clamp(Math.floor((y+v*r)*side/R),0,side-1);
+ const j=(iy*side*2+ix)*4,k=j+side*4;
+ m.shade=data[j]/255;m.curve=data[j+1]/127.5-1;
+ m.cavity=Math.max(data[j+2]/255,-m.curve);m.edge=Math.max(data[j+3]/255,m.curve);
+ if(data[k+3]>127){
+  const n=p3.norm([data[k]/127.5-1,data[k+1]/127.5-1,data[k+2]/127.5-1]);
+  if(n&&p3.dot(N,n)>.1){m.normal=n;m.up=Math.min(m.up,-p3.dot(n,PT.g));}
+ }
+ return m;
+}
+// Keep the first press, including a quick pen tap, across the modal bake.
+// A cancelled bake never leaves a gesture or a partially committed layer.
+async function particleFirstPress(e,m){
+ if(PT.waiting||PT.capturing||uvMode||tilMode()||!canPaint())return;
+ const doc=scene,held={id:e.pointerId,down:true,last:m,cancel:false};
+ PT.waiting=held;
+ const up=ev=>{
+  if((ev.type==='blur'&&ev.target===window)||ev.pointerId===held.id){
+   held.down=false;held.cancel=ev.type!=='pointerup';
+  }
+ };
+ const move=ev=>{if(ev.pointerId===held.id&&held.down)held.last=pos(ev);};
+ for(const k of ['pointerup','pointercancel','blur'])window.addEventListener(k,up,true);
+ window.addEventListener('pointermove',move,true);
+ try{
+  if(!await prepareParticleMaps()||held.cancel||scene!==doc||tool!=='particles'||S||noModel)return;
+  if(!ptDown(e,m,true))return;
+  particleAim(held.last);
+  if(!held.down){PT.down=false;particleControls();}
+ }finally{
+  PT.waiting=null;
+  for(const k of ['pointerup','pointercancel','blur'])window.removeEventListener(k,up,true);
+  window.removeEventListener('pointermove',move,true);
+ }
+}
+
+// The brush directs a small jet in screen space. Project the vector onto
+// the local triangle so the stream wraps around the actual mesh.
+function particleAim(m){
+ const last=PT.m;
+ if(last&&m){
+  const x=m.x-last.x,y=last.y-m.y;
+  if(x*x+y*y>=1){
+   const aim=p3.norm(p3.add(p3.mul(camX,x),p3.mul(camY,y)));
+   if(aim){
+    PT.aim=aim;
+    if(PT.cfg.settings.effect==='getto'){
+     for(const pa of PT.parts){
+      if(pa.age>.05||pa.pool)continue;
+      const n=p3.mul(particleFace(pa.t).n,pa.f);
+      const h=p3.norm(p3.sub(aim,p3.mul(n,p3.dot(aim,n))));
+      if(h){pa.h=h;pa.v=p3.mul(h,p3.len(pa.v));}
+     }
+    }
+   }
+  }
+ }
+ PT.m=m;
+}
+function particleTurn(v,n,r){
+ const side=p3.cross(n,v),a=Math.cos(r),b=Math.sin(r);
+ return [a*v[0]+b*side[0],a*v[1]+b*side[1],a*v[2]+b*side[2]];
+}
+function particleRays(rate){return clamp(Math.round(rate),2,24);}
+function particleSeed(pa,N){
+ const C=PT.cfg,kind=C.settings.effect,m=particleSample(pa,N);
+ const {norm,sub,add,dot,mul}=p3;
+ if(kind==='crepe'){
+  // One impact origin with unevenly spaced radial faults. Subsequent
+  // impacts only start after the brush has moved, never on a timer.
+  const count=particleRays(C.settings.rate);
+  const phase=Math.random()*Math.PI*2;
+  for(let i=0;i<count&&PT.parts.length<200;i++){
+   const h=particleTurn(pa.h,N,phase+(i+Math.random()*.5)*Math.PI*2/count);
+   const child={...pa,h,v:h,w:pa.w*(.58+.6*Math.random()),L:pa.L*(.4+.65*Math.random()),sample:null,branch:0,next:0};
+   ptDab(child);PT.parts.push(child);
+  }
+  return true;
+ }
+ if(kind==='muschio'&&m.cavity<.055)return false;
+ if(kind==='getto'){
+  const a=PT.aim||camY,h=norm(sub(a,mul(N,dot(a,N))))||pa.h;
+  pa.h=particleTurn(h,N,(Math.random()-.5)*.24);
+  pa.v=mul(pa.h,C.D*(1.55+Math.random()*.35));
+ }
+ if(kind==='pioggia'){
+  const slope=sub(PT.g,mul(N,dot(N,PT.g)));
+  pa.v=add(mul(slope,.35*C.R),mul(pa.h,.045*C.R));
+ }
+ if(kind==='muschio'||kind==='ghiaccio'){
+  pa.v=mul(pa.h,C.D);pa.next=0;
+ }
+ ptDab(pa);PT.parts.push(pa);return true;
+}
+// Deposition is independent from motion. Exposed dust and ice between
+// ridges can still travel without leaving a line behind.
+function particleDeposit(pa,N,fr){
+ const kind=PT.cfg.settings.effect,m=particleSample(pa,N);
+ pa.spread=1;
+ switch(kind){
+  case 'polvere':{
+   const shelter=Math.max(m.shade,m.cavity*.88);
+   if(shelter<.047)return 0;
+   pa.spread=.55+Math.random()*.8;
+   return (.58+.42*Math.random())*Math.min(1,.58+shelter*2);
+  }
+  case 'ghiaccio':
+   pa.spread=.5+Math.random()*(.65+m.edge);
+   return m.edge<.035?0:Math.min(1,m.edge*3.5);
+  case 'muschio':
+   pa.spread=.48+Math.random()*(.5+.7*m.cavity);
+   return (.45+.55*Math.random())*Math.min(1,.24+m.cavity*2+.38*m.shade)*(1-.55*fr);
+  case 'crepe':
+   pa.spread=(1-.45*fr)*(.78+m.cavity*.6+.22*Math.random());
+   return Math.min(1,.85+.3*m.shade+.25*m.edge);
+  case 'pioggia':case 'getto':
+   pa.spread=pa.pool?1+pa.pool*2.7:1+.45*m.cavity;
+   return Math.min(1,(kind==='getto'?.81:.59)+.39*m.cavity+(pa.pool||0));
+  default:return 1;
+ }
+}
+function particleBranch(pa,n,angle,scale){
+ if(PT.parts.length>=200||pa.branch>=2)return;
+ const h=particleTurn(pa.h,n,angle);
+ PT.parts.push({...pa,h,v:h,p:pa.p.slice(),sample:null,branch:(pa.branch||0)+1,
+  w:pa.w*.59,L:(pa.L-pa.trav)*scale,age:0,trav:0,acc:0,next:0,sp:pa.sp*.7});
+}
+function particleCrack(pa,dt,A){
+ const C=PT.cfg;
+ let left=dt*C.D*2;
+ for(let j=0;j<36&&left>0;j++){
+  const face=particleFace(pa.t);if(!face)return false;
+  const n=p3.mul(face.n,pa.f);
+  if(pa.next<=0){
+   const m=particleSample(pa,n);
+   const sign=Math.random()<.5?-1:1;
+   const rough=C.settings.wander*(.42+Math.random()*1.04+m.cavity*.46);
+   pa.h=particleTurn(pa.h,n,sign*rough);
+   pa.v=pa.h;
+   pa.next=Math.max(Math.min(C.R*.018,pa.L*.055),pa.w)*(1+Math.random()*2.2)/(1+.8*m.edge);
+   if(pa.trav>pa.w*2&&pa.trav<pa.L*.75&&Math.random()<.17+.28*m.cavity)
+    particleBranch(pa,n,-sign*(.55+Math.random()*.58),.48);
+  }
+  const step=Math.min(left,pa.next,Math.max(1e-8,pa.sp-pa.acc));
+  const ok=ptMove(pa,p3.mul(pa.h,step),A);
+  pa.next-=step;pa.acc+=step;pa.trav+=step;left-=step;
+  if(pa.acc>=pa.sp-1e-8||!ok){ptDab(pa);pa.acc=0;}
+  if(!ok||pa.trav>=pa.L)return false;
+ }
+ return true;
+}
+// Sample nearby candidate directions on the tangent plane. A trial point
+// crosses the same triangle boundaries as the real particle, never UV space.
+function particleGrow(pa,dt,A,N){
+ const C=PT.cfg,ice=C.settings.effect==='ghiaccio';
+ const step=Math.max(pa.w*.36,Math.min(C.R*.012,pa.w));
+ if((pa.next-=C.D*dt)>0)return true;
+ pa.next=step;
+ let best=-Infinity,choice=null;
+ for(let i=0;i<5;i++){
+  const angle=(i-2)*(ice?Math.PI/6:.54+Math.random()*.34)*C.settings.wander;
+  const h=particleTurn(pa.h,N,angle);
+  const probe={t:pa.t,f:pa.f,p:pa.p,h,v:h};
+  if(!ptMove(probe,p3.mul(h,step),A))continue;
+  const m=particleSample(probe,p3.mul(particleFace(probe.t).n,probe.f));
+  // Moss starts inside cracks. Attraction to a cavity decays as it matures.
+  const score=ice?m.edge*2+.25*Math.max(0,m.curve):
+   m.cavity*Math.max(.04,1-pa.age*.85)+m.shade*.32;
+  const priority=score+.33*Math.random()-.018*Math.abs(i-2);
+  if(priority>best){best=priority;choice=probe;}
+ }
+ if(!choice)return false;
+ Object.assign(pa,choice);pa.trav+=step;
+ const n=p3.mul(particleFace(pa.t).n,pa.f),m=particleSample(pa,n);
+ if(ice&&m.edge<.035)pa.still+=step;else pa.still=0;
+ if(pa.still>pa.w*5)return false;
+ if(pa.trav<pa.L*.63&&Math.random()<(ice?.085:.14))
+  particleBranch(pa,n,(Math.random()<.5?-1:1)*(ice?1.047:.65+Math.random()),.65);
+ ptDab(pa);return pa.trav<pa.L;
+}
+function particleBasin(m){
+ // Let occlusion reinforce shallow hollows in a low-sample bake. Neither
+ // a dark flat plane nor relief painted onto a wall can hold a pool.
+ return m.up>.46&&m.cavity>.075&&m.cavity+.8*m.shade>.105;
+}
+function particleWater(pa,dt,m){
+ const C=PT.cfg;
+ // A recess on a vertical wall slows a stream. Only a supported hollow
+ // facing against gravity can retain a puddle.
+ if(!pa.pool&&C.G>0&&particleBasin(m)&&p3.len(pa.v)<C.R*(.35+.6*m.cavity)){
+  pa.pool=.01;pa.v=[0,0,0];
+ }
+ if(!pa.pool)return false;
+ const old=pa.pool;pa.pool=Math.min(1,old+dt*(1.1+m.cavity));
+ if(Math.floor(old*12)!==Math.floor(pa.pool*12))ptDab(pa);
+ return true;
+}
+
+// Transient airborne specks share the viewport depth buffer. One draw call,
+// no texture reads on the CPU and no marks on the page until a particle lands.
+function particleDustView(){
+ if(!PT.parts.length||PT.cfg.settings.effect!=='polvere')return;
+ const q=P.dustView??=prog(HEAD+`
+ uniform vec4 uDots[200];
+ uniform mat4 uVP;
+ uniform float uScale;
+ out float vFade;
+ void main(){
+  vec4 a=uDots[gl_VertexID];
+  gl_Position=uVP*vec4(a.xyz,1.);
+  gl_PointSize=(1.9+1.6*a.w)*uScale;
+  vFade=a.w;
+ }`,HEAD+`
+ in float vFade;
+ uniform vec3 uInk;
+ out vec4 o;
+ void main(){
+  float r=length(gl_PointCoord-.5);
+  o=vec4(uInk,(1.-smoothstep(.10,.50,r))*vFade*.74);
+ }`);
+ const dots=PT.dots??=new Float32Array(200*4);
+ let n=0;
+ for(const pa of PT.parts){
+  const N=particleFace(pa.t)?.n;if(!N)continue;
+  const fade=1-clamp(pa.trav/pa.L,0,1);
+  const height=pa.w*pa.f*(.35+1.3*(1+Math.sin(pa.age*10+pa.phase)))*fade;
+  for(let j=0;j<3;j++)dots[n++]=pa.p[j]+N[j]*height;
+  dots[n++]=fade;
+ }
+ gl.useProgram(q.p);gl.uniformMatrix4fv(q.u.uVP,false,VP);
+ gl.uniform4fv(q.u.uDots,dots);gl.uniform1f(q.u.uScale,dpr);
+ gl.uniform3fv(q.u.uInk,PT.parts[0].c);
+ gl.enable(gl.DEPTH_TEST);gl.depthMask(false);gl.enable(gl.BLEND);
+ gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+ gl.bindVertexArray(emptyVao);gl.drawArrays(gl.POINTS,0,n/4);
+ gl.disable(gl.BLEND);gl.depthMask(true);gl.disable(gl.DEPTH_TEST);
+}
+
+function ptStep(pa,dt,A){const{sub,add,mul,dot,cross}=p3,C=PT.cfg;pa.age+=dt;if(pa.age>C.maxAge)return false;const n=particleFace(pa.t)?.n;if(!n)return false;const N=mul(n,pa.f);
+ const kind=C.settings.effect;
+ if(kind==='crepe')return particleCrack(pa,dt,A);
+ if(kind==='ghiaccio'||kind==='muschio')return particleGrow(pa,dt,A,N);
+ const wet=kind==='pioggia'||kind==='getto'||kind==='colature',dust=kind==='polvere';
+ const m=particleSample(pa,N);
+ if(wet&&particleWater(pa,dt,m))return pa.pool<1;
+ if(!dust&&C.G>0&&dot(N,PT.g)>.55)return false;                                   /* sotto uno strapiombo la goccia si stacca */
  let h=p3.norm(sub(pa.h,mul(N,dot(pa.h,N))))||pa.h;
  /* deviazione: la direzione gira un po' a caso, la gravità la riporta verso il basso */
- pa.wn=(pa.wn+(Math.random()-.5)*dt*14)*Math.pow(.2,dt);const th=pa.wn*C.W*dt,cs=Math.cos(th),sn=Math.sin(th),turn=x=>{const c=cross(N,x);return[x[0]*cs+c[0]*sn,x[1]*cs+c[1]*sn,x[2]*cs+c[2]*sn];};
+ pa.wn=(pa.wn+(Math.random()-.5)*dt*14)*Math.pow(.2,dt);const th=(pa.wn*C.W+(dust?Math.sin(pa.age*14+pa.phase)*6:0))*dt,cs=Math.cos(th),sn=Math.sin(th),turn=x=>{const c=cross(N,x);return[x[0]*cs+c[0]*sn,x[1]*cs+c[1]*sn,x[2]*cs+c[2]*sn];};
  h=turn(h);pa.h=h;let v=turn(sub(pa.v,mul(N,dot(pa.v,N))));
  const gT=sub(PT.g,mul(N,dot(PT.g,N)));
- const force=C.relief?particleForce(pa,add(mul(PT.g,C.G),mul(h,C.D*C.k)),N,C.relief):null;
- v=[0,1,2].map(i=>v[i]+((force?force[i]:gT[i]*C.G+h[i]*C.D*C.k)-v[i]*C.k)*dt);pa.v=v;
+ const drive=C.D*C.k*(kind==='getto'?Math.exp(-pa.age*3.1):1);
+ const push=add(mul(PT.g,C.G),mul(h,drive));
+ let force=C.relief?particleForce(pa,push,N,C.relief):null;
+ if(!force&&m.normal!==N){
+  const slide=sub(push,mul(m.normal,dot(push,m.normal)));
+  force=sub(slide,mul(N,dot(slide,N)));
+ }
+ const drag=C.k*(1+(wet?m.cavity*2.7:dust?m.shade*2:0));
+ for(let i=0;i<3;i++)v[i]+=((force?force[i]:gT[i]*C.G+h[i]*drive)-v[i]*drag)*dt;
+ pa.v=v;
  let rem=p3.len(v)*dt;
  for(let it=0;it<90&&rem>1e-12;it++){const dir=p3.norm(pa.v);if(!dir)break;const step=Math.min(rem,Math.max(pa.sp-pa.acc,1e-9));const ok=ptMove(pa,mul(dir,step),A);pa.trav+=step;pa.acc+=step;rem-=step;
   if(pa.acc>=pa.sp-1e-12){ptDab(pa);pa.acc=0;}if(!ok||pa.trav>=pa.L)return false;}
- if(p3.len(pa.v)<C.vmin){pa.still+=dt;if(pa.still>.3){ptDab(pa,1.5);return false;}}else pa.still=0;   /* ferma: lascia un piccolo deposito */
+ if(p3.len(pa.v)<C.vmin){pa.still+=dt;if(pa.still>.3){if(!wet||C.G>0&&particleBasin(m))ptDab(pa,1.5);return false;}}else pa.still=0;   /* ferma: lascia un piccolo deposito */
  return true;}
 function ptEmit(gx,gy){return ptSpawn(pointAt({gx:Math.floor(gx)+.5,gy:Math.floor(gy)+.5}));}
-function ptSpawn(p){if(!p)return false;const A=ptAdj(),hitT=ptNear(A,p);if(!hitT||p3.len(p3.sub(hitT.q,p))>particleContact)return false;const s=mesh.src,V=ptTri(hitT.t),n=ptNrm(V);if(!n)return false;const o=hitT.t*30,C=PT.cfg,par=C.settings;
+function ptSpawn(p){if(!p)return false;const A=ptAdj(),hitT=ptNear(A,p);if(!hitT||p3.len(p3.sub(hitT.q,p))>particleContact)return false;const s=mesh.src,face=particleFace(hitT.t);if(!face)return false;const {V,n}=face;const o=hitT.t*30,C=PT.cfg,par=C.settings;
  const f=n[0]*(s[o+3]+s[o+13]+s[o+23])+n[1]*(s[o+4]+s[o+14]+s[o+24])+n[2]*(s[o+5]+s[o+15]+s[o+25])<0?-1:1,N=p3.mul(n,f);
  const D=p3.dot(p3.sub(p,eye),fwd),wpp=2*(cam.ortho?cam.dist:D)*Math.tan(FOV/2)/H;if(!PT.w0)PT.w0=wpp;
  const r=()=>Math.random()*2-1,w=Math.max(par.width*dpr*wpp*(1+r()*par.sizev*.8),PT.w0*.75);
@@ -13990,7 +14388,11 @@ function ptSpawn(p){if(!p)return false;const A=ptAdj(),hitT=ptNear(A,p);if(!hitT
  const c=hsv2rgb(((PT.hsv.h+r()*par.colv*40)%360+360)%360,clamp(PT.hsv.s*(1+r()*par.colv*.9)+r()*par.colv*.06,0,1),clamp(PT.hsv.v*(1+r()*par.colv*.9),0,1));
  const cen=[(V[0][0]+V[1][0]+V[2][0])/3,(V[0][1]+V[1][1]+V[2][1])/3,(V[0][2]+V[1][2]+V[2][2])/3];
  const pa={t:hitT.t,f,p:p3.add(hitT.q,p3.mul(p3.sub(cen,hitT.q),1e-4)),v:p3.mul(h,C.D+C.vref*.12*Math.random()),h,w,L:Math.max(par.len*C.R*2*(.55+Math.random()*.9),w*2),trav:0,acc:0,sp:w*.2,age:0,still:0,wn:r()*.5,c};
- ptDab(pa);PT.parts.push(pa);if(!PT.placed&&PT.pend.length===1)syncButtons();return true;}
+ pa.phase=pa.wn*12;
+ if(par.effect==='crepe')pa.L=Math.max(w*2,wpp*dpr*par.area*.6*par.len/PT_PRE.crepe.len);
+ const added=particleSeed(pa,N);
+ if(!PT.placed&&PT.pend.length)syncButtons();
+ return added;}
 function ptPass(list){const keep=B;B=PT.B;try{dabPass3(list,[],bs=>{list.forEach((d,i)=>{uC3.set([d.P3[0],d.P3[1],d.P3[2],1/PT.w0],i*4);uN3.set([d.N3[0],d.N3[1],d.N3[2],Math.max(d.w*2,PT.w0*4)],i*4);uT3.set(d.T3,i*3);uB3.set(p3.cross(d.N3,d.T3),i*3);bs.push([d.P3[0],d.P3[1],d.P3[2],d.w*1.1]);});});}finally{B=keep;}PT.placed+=list.length;}
 function ptShow(){
  // ptPass registra già i riquadri attraversati dalle gocce. Riutilizzali
@@ -14005,13 +14407,33 @@ function ptShow(){
  }finally{TR=prior;B=keep;}
 }
 function ptBegin(){if(PT.capturing||!canPaint())return false;if(uvMode||tilMode()){say('Le particelle si usano nella vista 3D, su una texture non ripetuta.',5000);return false;}
- const A=ptAdj();PT.tx=null;A.hid=null;{const ov=scene.objects.map(q=>q.visible===false||q.locked||(isolated&&isolated!==q)),mv=scene.materials.map(q=>q.visible===false||q.locked);if(ov.includes(true)||mv.includes(true)){const s=mesh.src;A.hid=new Uint8Array(A.nt);for(let t=0;t<A.nt;t++)if(ov[s[t*30+8]]||mv[s[t*30+9]])A.hid[t]=1;}}
- if(!condReady())return false;if(depthDirty)renderDepth();clearStroke();ensure3();pushRecent();const bb=meshBounds(),R0=bb?bb.r:1,par=PT.par;
- PT.cfg={settings:{...par},snapshot:PT.snapshot,relief:par.follow&&(nmapT||PT.snapshot)?par.relief:0,R:R0,G:par.grav*R0*3.2,k:4,D:par.drive*R0*.9,W:par.wander*5,vref:R0*.8,vmin:R0*.02,maxAge:9,op:par.op};
+ const A=ptAdj();
+ // Check only triangles visited during the gesture, even on large multi-material meshes.
+ A.objects=scene.objects.map(q=>q.visible===false||q.locked||(isolated&&isolated!==q));
+ A.materials=scene.materials.map((q,i)=>q.visible===false||q.locked||!!scene.sets&&i!==scene.cur);
+ if(!condReady())return false;
+ controlHistory.finish();
+ let field;
+ try{field=particleField();}catch(err){
+  say(LANG==='it'?'Lettura mappe non riuscita. Ricalcola le mappe.':'Could not read the maps. Try rebaking.',5000);
+  return false;
+ }
+ if(depthDirty)renderDepth();clearStroke();ensure3();pushRecent();const bb=meshBounds(),R0=bb?bb.r:1,par=PT.par;
+ PT.cursor=0;PT.aim=null;PT.cfg={field,faces:new Map(),settings:{...par},snapshot:PT.snapshot,relief:par.follow&&(nmapT||PT.snapshot)?par.relief:0,R:R0,G:par.grav*R0*3.2,k:4,D:par.drive*R0*.9,W:par.wander*5,vref:R0*.8,vmin:R0*.02,maxAge:9,op:par.op};
  PT.g=par.dir==='view'?p3.mul(camY,-1):[0,-1,0];PT.hsv={h:hsv.h,s:hsv.s,v:hsv.v};PT.w0=0;PT.placed=0;PT.parts=[];PT.pend=[];PT.acc=0;
  PT.B=Object.assign({},DEF,{tip:paintB.tip||null,hard:paintB.tip?paintB.hard:Math.max(paintB.hard,.5),soft:paintB.soft||0,dual:false,dualTip:null,mix:0,blur:false,size:8});
+ if(par.effect==='crepe')Object.assign(PT.B,{tip:null,hard:.86,soft:0});
  S={kind:'part',paintLayer:layers[active]};syncButtons();particleLabels();PT.elapsed=0;PT.last=performance.now();if(!PT.raf)PT.raf=requestAnimationFrame(ptTick);return true;}
-function ptEnd(){particleReleaseFence();if(PT.raf)cancelAnimationFrame(PT.raf);PT.raf=0;PT.down=false;PT.depth=null;PT.cfg.snapshot=PT.cfg.bases=null;PT.parts=[];const pending=PT.pend.length;while(PT.pend.length)ptPass(PT.pend.splice(0,MAXP));if(PT.placed){if(pending)ptShow();commitStroke();}else{S=null;clearStroke();}syncButtons();particleLabels();dirty=true;window.dispatchEvent(new CustomEvent('lab-particles',{detail:PT.placed}));}
+function ptEnd(){particleReleaseFence();if(PT.raf)cancelAnimationFrame(PT.raf);PT.raf=0;PT.down=false;PT.depth=null;PT.parts=[];const pending=ptFlush(PT.pend.length);
+ if(PT.placed){if(pending)ptShow();commitStroke();}else{S=null;clearStroke();}
+ PT.cfg.snapshot=PT.cfg.faces=PT.cfg.field=null;
+ syncButtons();particleLabels();dirty=true;window.dispatchEvent(new CustomEvent('lab-particles',{detail:PT.placed}));}
+function ptFlush(limit){
+ const n=Math.min(PT.pend.length,limit);
+ for(let i=0;i<n;i+=MAXP)ptPass(PT.pend.slice(i,Math.min(i+MAXP,n)));
+ if(n)PT.pend.splice(0,n);
+ return n;
+}
 function ptTick(t){
  PT.raf=0;
  if(!S||S.kind!=='part'){particleReleaseFence();return;}
@@ -14023,23 +14445,45 @@ function ptTick(t){
  const dt=PT.step||Math.min(.034,PT.elapsed);
  PT.elapsed=PT.step?0:PT.elapsed-dt;
  const A=ptAdj(),par=PT.cfg.settings;
+ if(par.effect==='polvere')dirty=true;
  /* se la scheda grafica è indietro con la pittura, il moto aspetta: le gocce non corrono mai più avanti della loro scia */
- if(PT.pend.length<PT.bud*MAXP*3){if(PT.down&&PT.m){PT.acc+=par.rate*PT.pr*dt;let n=Math.min(PT.acc|0,10);PT.acc-=PT.acc|0;const rad=par.area*.5*dpr;
+ if(PT.pend.length<PT.bud*MAXP*3){if(PT.down&&PT.m&&par.effect!=='crepe'){PT.acc+=par.rate*PT.pr*dt;let n=Math.min(PT.acc|0,10);PT.acc-=PT.acc|0;const rad=par.area*.5*dpr;
    particleBurst(Math.min(n,200-PT.parts.length),rad);}
-  for(let i=PT.parts.length-1;i>=0;i--)if(!ptStep(PT.parts[i],dt,A))PT.parts.splice(i,1);}
- let did=false;const t1=performance.now();for(let k=0;k<PT.bud&&PT.pend.length;k++){ptPass(PT.pend.splice(0,MAXP));did=true;}
- if(did){ptShow();particleSubmit(t1);}
+  // Resume at the next particle if a frame runs out of projection budget.
+  // Children created by branching wait for the next frame.
+  const count=PT.parts.length;
+  let i=PT.cursor<count?PT.cursor:0,done=0;
+  while(done<count&&PT.pend.length<PT.bud*MAXP*3){
+   if(!ptStep(PT.parts[i],dt,A))PT.parts[i]=null;
+   i=(i+1)%count;done++;
+  }
+  let size=0;
+  for(let j=0;j<PT.parts.length;j++){
+   if(j===i)PT.cursor=size;
+   if(PT.parts[j])PT.parts[size++]=PT.parts[j];
+  }
+  PT.parts.length=size;
+ }
+ const t1=performance.now();
+ if(ptFlush(PT.bud*MAXP)){ptShow();particleSubmit(t1);}
  if(!PT.down&&!PT.parts.length&&!PT.pend.length){ptEnd();return;}PT.raf=requestAnimationFrame(ptTick);}
-function ptDown(e,m){
+function ptDown(e,m,ready=false){
  if(PT.down&&PT.pointer!==e.pointerId)return false;
+ if(!ready&&!S&&!uvMode&&!tilMode()&&!particleMapsReady()){
+  particleFirstPress(e,m);return false;
+ }
  // Una nuova emissione con colore o impostazioni diversi avvia un gesto
  // autonomo. A parità di parametri le scie possono continuare insieme.
  if(S?.kind==='part'&&!PT.down&&particleSettingsChanged())ptEnd();
  if(!S&&!ptBegin())return false;
  if(!S||S.kind!=='part')return false;
  PT.pointer=e.pointerId;PT.down=true;particleControls();
- PT.m=m;PT.pr=isPen(e)?clamp(press(e)*1.4,.05,1.4):1;if(PT.parts.length<200)ptEmit(m.gx,m.gy);if(!PT.raf)PT.raf=requestAnimationFrame(ptTick);return true;}
-canvas.addEventListener('pointermove',e=>{if(!PT.down||e.pointerId!==PT.pointer)return;PT.m=pos(e);if(isPen(e))PT.pr=clamp(press(e)*1.4,.05,1.4);});
+ PT.m=m;PT.impact=m;PT.pr=isPen(e)?clamp(press(e)*1.4,.05,1.4):1;if(PT.parts.length<200)ptEmit(m.gx,m.gy);if(!PT.raf)PT.raf=requestAnimationFrame(ptTick);return true;}
+canvas.addEventListener('pointermove',e=>{if(!PT.down||e.pointerId!==PT.pointer)return;const m=pos(e);particleAim(m);
+ if(PT.cfg.settings.effect==='crepe'&&PT.parts.length<140&&Math.hypot(m.x-PT.impact.x,m.y-PT.impact.y)>Math.max(14,PT.par.area)){
+  PT.impact=m;ptEmit(m.gx,m.gy);
+ }
+ if(isPen(e))PT.pr=clamp(press(e)*1.4,.05,1.4);});
 {const up=e=>{if(PT.down&&(e.type==='blur'||e.pointerId===PT.pointer)){PT.down=false;particleControls();}};canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);
 window.addEventListener("blur",up);}
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&S.kind==='part'){e.preventDefault();ptEnd();}});
@@ -14052,12 +14496,21 @@ function ptInit(){/* strumento, icona, scorciatoia */
  const tip=elx('p','hint');tip.id='ptTip';box.appendChild(tip);
  const keep=()=>{
   // Conserva l'ultima ricetta personale anche passando ai tipi predefiniti.
-  if(PT.par.preset==='mio')for(const k of particleKeys)particleCustom[k]=PT.par[k];
+  if(PT.par.preset==='mio'){particleCustom.effect=PT.par.effect;for(const k of particleKeys)particleCustom[k]=PT.par[k];}
   try{localStorage.setItem('pan-particelle',JSON.stringify({...PT.par,custom:particleCustom}));}catch(err){}
  },outs={};
- const pr=elx('div','row pttype'),pl=elx('label','','Tipo'),ps=elx('select');ps.id='ptPreset';pl.htmlFor='ptPreset';[['colature','Colature'],['pioggia','Pioggia'],['polvere','Polvere che si posa'],['venature','Venature'],['mio','Personalizzato']].forEach(([v,t])=>{const o=elx('option','',t);o.value=v;ps.appendChild(o);});pr.append(pl,ps);box.appendChild(pr);
+ const pr=elx('div','row pttype'),pl=elx('label','','Tipo'),ps=elx('select');ps.id='ptPreset';pl.htmlFor='ptPreset';[['colature','Colature'],['pioggia','Pioggia'],['crepe','Crepe da impatto'],['getto','Getto d’acqua'],['polvere','Polvere al riparo'],['ghiaccio','Ghiaccio sui bordi'],['muschio','Muschio'],['venature','Venature'],['mio','Personalizzato']].forEach(([v,t])=>{const o=elx('option','',t);o.value=v;ps.appendChild(o);});pr.append(pl,ps);box.appendChild(pr);
+ const bake=elx('div','ptBake'),status=elx('span'),rebake=elx('button','btn');
+ status.id='ptBakeStatus';rebake.id='ptRebake';rebake.type='button';
+ rebake.onclick=async()=>{
+  if(PT.down||PT.waiting||PT.capturing)return;
+  if(S?.kind==='part')ptEnd();
+  if(!S&&!uvMode&&!noModel)await prepareParticleMaps(true);
+ };
+ bake.append(status,rebake);box.append(bake,tip);
  const sl=(root,key,label,min,max,step,fmt)=>{const r=elx('div','row'),lb=elx('label','',label),rg=elx('input'),out=elx('output','num');rg.type='range';rg.id='pt_'+key;rg.min=min;rg.max=max;rg.step=step;lb.htmlFor=rg.id;out.htmlFor=rg.id;
   const show=()=>{
+   if(key==='rate')rg.max=PT.par.effect==='crepe'?24:200;
    rg.value=PT.par[key];PT.par[key]=+rg.value;
    out.textContent=fmt(PT.par[key]);
   };
@@ -14077,7 +14530,10 @@ function ptInit(){/* strumento, icona, scorciatoia */
    if(PT.par.preset==='mio'&&particleKeys.includes(key))particleCustom[key]=PT.par[key];
    saveControl(keep);if(key==='area'&&hoverM)moveRing(hoverM);});r.append(lb,rg,out);root.appendChild(r);};
  const pc=v=>Math.round(v*100)+'%',px=v=>(Math.round(v*10)/10)+' px';
- sl(box,'area','Area',6,300,1,v=>Math.round(v)+' px');sl(box,'rate','Quantità',2,200,1,v=>Math.round(v)+'/s');sl(box,'width','Spessore',1,40,.5,px);sl(box,'len','Lunghezza',.05,2.5,.01,pc);sl(box,'op','Opacità',.05,1,.01,pc);
+ PT.resize=(value,m)=>{
+  PT.par.area=value;outs.area();if(m)moveRing(m);saveControl(keep);
+ };
+ sl(box,'area','Area',1,600,1,v=>Math.round(v)+' px');sl(box,'rate','Quantità',2,200,1,v=>PT.par.effect==='crepe'?String(particleRays(v)):Math.round(v)+'/s');sl(box,'width','Spessore',1,40,.5,px);sl(box,'len','Lunghezza',.05,2.5,.01,pc);sl(box,'op','Opacità',.05,1,.01,pc);
  const follow=elx('label','chk'),check=elx('input'),label=elx('span'),hint=elx('p','hint');
  check.type='checkbox';check.id='ptFollow';check.checked=PT.par.follow;
  label.id='ptNormalLabel';hint.id='ptNormalHint';follow.append(check,label);box.append(follow,hint);
@@ -14093,10 +14549,10 @@ function ptInit(){/* strumento, icona, scorciatoia */
  const variation=elx('div','ptvariation','Variazione casuale');variation.id='ptVariation';more.appendChild(variation);
  sl(more,'colv','Colore',0,1,.01,pc);sl(more,'sizev','Spessore',0,1,.01,pc);
  for(const key of ['colv','sizev'])$('#pt_'+key).setAttribute('aria-describedby',variation.id);
- const dr=elx('div','row sel'),dl=elx('label','','Il basso'),ds=elx('select');ds.id='ptDir';dl.htmlFor='ptDir';[['model','del modello'],['view','dello schermo']].forEach(([v,t])=>{const o=elx('option','',t);o.value=v;ds.appendChild(o);});ds.value=PT.par.dir;ds.addEventListener('change',()=>{PT.par.dir=ds.value;keep();});dr.append(dl,ds);more.insertBefore(dr,variation);
- ps.value=PT_PRE[PT.par.preset]?PT.par.preset:'mio';ps.addEventListener('change',()=>{PT.par.preset=ps.value;const v=ps.value==='mio'?particleCustom:PT_PRE[ps.value];if(v){Object.assign(PT.par,v);Object.keys(v).forEach(k=>outs[k]&&outs[k]());}keep();});
+ const dr=elx('div','row sel'),dl=elx('label','','Il basso'),ds=elx('select');ds.id='ptDir';dl.htmlFor='ptDir';[['model','del modello'],['view','dello schermo']].forEach(([v,t])=>{const o=elx('option','',t);o.value=v;ds.appendChild(o);});ds.value=PT.par.dir;ds.addEventListener('change',()=>{PT.par.dir=ds.value;keep();});dr.append(dl,ds);more.insertBefore(dr,variation);particleLabels();
+ ps.value=PT_PRE[PT.par.preset]?PT.par.preset:'mio';ps.addEventListener('change',()=>{PT.par.preset=ps.value;const v=ps.value==='mio'?particleCustom:PT_PRE[ps.value];if(v){Object.assign(PT.par,v);PT.par.effect=ps.value==='mio'?particleCustom.effect:ps.value;Object.keys(v).forEach(k=>outs[k]&&outs[k]());}keep();particleLabels();});
  const st0=setTool;setTool=function(t){st0(t);if(tool!==t)return;const on=t==='particles';box.hidden=!on;if(on){particleLabels();canvas.style.cursor='none';if(hoverM)moveRing(hoverM);}};
- window.__part={get par(){return PT.par;},get alive(){return PT.parts.length;},get pend(){return PT.pend.length;},get placed(){return PT.placed;},get active(){return!!(S&&S.kind==='part');},get budget(){return PT.bud;},adj:ptAdj,set step(v){PT.step=v;},
+ window.__part={prepare:()=>prepareParticleMaps(),get source(){return particleSources.get(bakeMap.ao);},get par(){return PT.par;},get alive(){return PT.parts.length;},get pend(){return PT.pend.length;},get placed(){return PT.placed;},get active(){return!!(S&&S.kind==='part');},get budget(){return PT.bud;},get pools(){return PT.parts.filter(p=>p.pool).length;},adj:ptAdj,set step(v){PT.step=v;},
   emit(gx,gy,n){if(!S&&!ptBegin())return 0;let k=0;for(let i=0;i<(n||1);i++)if(ptEmit(gx,gy))k++;if(!PT.raf)PT.raf=requestAnimationFrame(ptTick);return k;},
   run(frames){for(let i=0;i<frames&&S&&S.kind==='part';i++){if(PT.raf){cancelAnimationFrame(PT.raf);PT.raf=0;}ptTick(performance.now());}return{alive:PT.parts.length,placed:PT.placed};},
   get list(){return PT.parts.map(p=>({p:p.p.slice(),t:p.t,trav:p.trav,L:p.L,w:p.w,v:p.v.slice()}));},stop:()=>{if(S&&S.kind==='part')ptEnd();}};}
@@ -15810,8 +16266,8 @@ const GUIDE=[
   b:{it:['**Proiezione** ({k:tStencil}) riporta sul modello un’immagine: un pezzo di ciò che vedi, oppure un’immagine dal disco.','- **Dal modello**: disegna un riquadro (o un lazo) sulla zona da prendere; può partire dal vuoto.','- **Da un file**: **Carica un’immagine…** nel pannello dello strumento; con lo strumento attivo puoi anche incollarla con Ctrl V. Arriva al centro della vista, pronta da sistemare; un PNG con trasparenza la mantiene.','- L’immagine resta sospesa sopra la vista: con le maniglie la sposti, la **ruoti** e la **scali**; nel pannello la specchi in orizzontale o in verticale e ne regoli visibilità e bordo morbido.','- Ruota il modello sotto e dipingi dove vuoi riportarla.','! **Esc** chiude lo strumento e torna al pennello; l’immagine resta pronta per quando riapri la Proiezione, **Togli** la elimina.'],
   en:['**Projection** ({k:tStencil}) transfers an image onto the model: a piece of what you see, or an image from disk.','- **From the model**: draw a box (or a lasso) over the area to take; it may start on the empty area.','- **From a file**: **Load an image…** in the tool panel; with the tool active you can also paste one with Ctrl V. It lands at the centre of the view, ready to be placed; a PNG keeps its transparency.','- The image floats over the view: with the handles you move, **rotate** and **scale** it; in the panel you flip it horizontally or vertically and set its visibility and soft edge.','- Rotate the model underneath and paint where you want to transfer it.','! **Esc** closes the tool and returns to the brush; the image stays ready for when you reopen Projection, **Remove** deletes it.']}},
  {id:'part',t:{it:'Particelle',en:'Particles'},k:'gocce colature scia drips leaks trail',show:{sel:'#tool_particles'},
-  b:{it:['**Particelle** ({k:tPart}): tieni premuto sul modello e dal cerchio nascono gocce che scorrono lungo la superficie lasciando una scia, come colature o sporco. Colore e punta sono quelli del pennello scelto; nel pannello regoli tipo, quantità, spessore, lunghezza, gravità e deviazione delle gocce. Se cambi tipo, scegli **Personalizzato** per recuperare le ultime regolazioni manuali anche dopo il riavvio. In **Come si muovono** trovi la variazione casuale di colore e spessore. Attiva **Segui normal map** per far deviare le scie sui dettagli della mappa importata di ogni materiale. Regola **Influenza** prima del gesto. Dopo il rilascio, cambia strumento per fermare e conservare le scie. Se cambi colore o parametri, il prossimo clic avvia una scia annullabile separatamente. **Annulla** le rimuove anche mentre scorrono, **Ripeti** le ripristina. Con **Campiona rilievo PAN** fissi la normal map finale della pittura. **Aggiorna rilievo** include i tratti successivi. Il campione temporaneo si perde cambiando geometria, risoluzione o mappe importate. Senza mappa le gocce seguono la mesh.'],
-  en:['**Particles** ({k:tPart}): hold down on the model and drops spawn under the circle, run along the surface and leave a trail, like drips or dirt. Colour and tip are those of the chosen brush; the panel sets the type, amount, thickness, length, gravity and deviation of the drops. Choose **Custom** to recall your last manual settings after switching types or restarting. Under **How they move** you can vary colour and thickness at random. Enable **Follow normal maps** to steer trails using each material’s imported normals. Set **Strength** before painting. After release, switch tools to stop and keep the trails. Change colour or settings to start a separately undoable trail on your next click. **Undo** removes even moving trails and **Redo** restores them. **Sample PAN relief** freezes the final normal map. **Refresh relief** includes later strokes. Changing geometry, resolution or imported maps clears the sample. Materials without a map use the mesh.']}}]},
+  b:{it:['Seleziona **Particelle** ({k:tPart}) e regola **Area** con lo stesso gesto usato per il pennello. Al primo tocco PAN riusa le mappe disponibili oppure esegue un bake rapido con **Finali di PAN**. Dopo aver modificato il rilievo usa **Ricalcola** per aggiornare le mappe alla qualità scelta in Mappe. Fai clic per le crepe da impatto, trascina per orientare il getto o tieni premuto per la pioggia. Negli incavi rivolti in alto può raccogliersi acqua. La polvere si posa al riparo, il ghiaccio cresce sugli spigoli e il muschio si espande dagli incavi. Le particelle dipingono sul materiale toccato. Per passare a un altro materiale indipendente rilascia e premi di nuovo. Se cambi tipo, scegli **Personalizzato** per recuperare le ultime regolazioni manuali anche dopo il riavvio. In **Come si muovono** trovi la variazione casuale di colore e spessore. Attiva **Segui normal map** per far deviare le scie sui dettagli della mappa importata di ogni materiale. Regola **Influenza** prima del gesto. Dopo il rilascio, cambia strumento per fermare e conservare le scie. Se cambi colore o parametri, il prossimo clic avvia una scia annullabile separatamente. **Annulla** le rimuove anche mentre scorrono, **Ripeti** le ripristina. Con **Campiona rilievo PAN** fissi la normal map finale della pittura. **Aggiorna rilievo** include i tratti successivi. Il campione temporaneo si perde cambiando geometria, risoluzione o mappe importate. Senza mappa le gocce seguono la mesh.'],
+  en:['Select **Particles** ({k:tPart}) and resize the area with the brush size gesture. The first touch reuses existing maps or starts a quick bake with **PAN final** normals. After changing the relief, use **Rebake** at the quality selected in Maps. Click for impact cracks, drag to aim the jet or hold for rain. Water can pool in upward-facing recesses. Dust settles in sheltered areas, ice grows on ridges and moss spreads from cavities. Release and press again to paint on another independent material. Choose **Custom** to recall your last manual settings after switching types or restarting. Under **How they move** you can vary colour and thickness at random. Enable **Follow normal maps** to steer trails using each material’s imported normals. Set **Strength** before painting. After release, switch tools to stop and keep the trails. Change colour or settings to start a separately undoable trail on your next click. **Undo** removes even moving trails and **Redo** restores them. **Sample PAN relief** freezes the final normal map. **Refresh relief** includes later strokes. Changing geometry, resolution or imported maps clears the sample. Materials without a map use the mesh.']}}]},
 {id:'layersCh',t:{it:'Livelli',en:'Layers'},topics:[
  {id:'layers',t:{it:'Livelli di pittura',en:'Paint layers'},k:'nuovo duplica unisci elimina gruppo blocca metodo fusione opacità trascina merge group blend mode lock rinomina rename occhio eye alt isola solo',show:{dock:'layers'},
   b:{it:['Il pannello **Livelli** funziona come in Photoshop: il livello in alto copre quelli sotto. In testa ci sono Metodo di fusione e Opacità del livello scelto.',
@@ -16398,8 +16854,8 @@ async function openUpdates(){
   const msg=elx('div','updateStatus'),note=elx('div','hint'),changes=elx('div','releaseNote');
   msg.setAttribute('role','status');msg.textContent=status.ready;
   changes.append(elx('b','',tr('In questa versione','In this release')),elx('div','',tr(
-   'Altre accanto a Compose apre le mappe del bake. File → Apri un progetto mostra i recenti e la copia automatica. Offset si aggiorna su tutti i materiali anche quando il progetto combina mappe importate e generate dalla pittura.',
-   'More next to Compose opens the baked map views. File → Open a project shows recent projects and the latest automatic copy. Offset now updates across all materials even when a project mixes imported and paint-generated maps.')));
+   'Particelle prepara le mappe con le normali finali di PAN. Pioggia, getto direzionabile, crepe da impatto, polvere, ghiaccio e muschio reagiscono al rilievo. Ridimensiona l’area come il pennello.',
+   'Particles bakes missing maps with PAN final normals. Rain, a directional jet, impact cracks, dust, ice and moss respond to the surface. Resize the spray just like the brush.')));
   api.body.append(head,changes);
   if(!info.blender)api.body.append(elx('p','hint',tr('Installa una volta PAN Studio 1.0.10 per ricevere i prossimi plugin Blender con gli aggiornamenti.','Install PAN Studio 1.0.10 once to receive future Blender add-ons with updates.')));
   else{
@@ -20454,8 +20910,9 @@ function initBridge(){
    if(['orbit','pan','pick'].includes(k))padMode=padMode===k?'':k;
    else if(['brush','eraser','smudge','paint'].includes(k)){padMode='';setTool(k==='paint'?'brush':k);}
    else if(k==='smaller'||k==='larger'){
-     B.size=clamp(Math.round(B.size+(k==='larger'?1:-1)*Math.max(1,B.size*.12)),2,600);
-     resizeBrushUI(hoverM);say(B.size+' px',700);
+     const size=toolDiameter();
+     setToolDiameter(clamp(Math.round(size+(k==='larger'?1:-1)*Math.max(1,size*.12)),2,600),hoverM);
+     say(toolDiameter()+' px',700);
    }else if(k==='near'||k==='far'){camSnap();zoomBy(k==='near'?.82:1/.82,null);}
    else if(k==='fit')fitView();
    else if(k==='wire')toggleWire();
@@ -20923,7 +21380,15 @@ renderMix=function(all=false){
   if(uvMode){say(tr('Calcola le mappe in vista 3D prima di dipingere.','Bake the maps in 3D view before painting.'));return false;}
   return generate(null);
  };
- async function generate(n){
+ // A quick first bake uses final PAN normals, including painted height.
+ // Never change the quality, normal source or pending edits in the Maps panel.
+ prepareParticleMaps=async(force=false)=>{
+  if(!force&&particleMapsReady())return true;
+  const opts={...mapOptions,panNormal:true,normals:true,interactive:true,
+   normalStrength:mapOptions.normalStrength||1,samples:force?mapOptions.samples:96};
+  return generate(null,opts);
+ };
+ async function generate(n,options=mapOptions){
   if(bakingScene||projectLoading||fileBusy)return false;
   if(S||noModel||!mesh){say(tr('Apri prima un modello','Open a model first'));return;}
   const busy=row('dialog','isl mapBusy','',document.body);
@@ -20946,11 +21411,11 @@ renderMix=function(all=false){
    await turn();
    if(uvMode)setUvMode(false);
    if(depthDirty)renderDepth();
-   if(scene.sets&&mapOptions.normals&&mapOptions.normalStrength>0){
+   if(scene.sets&&options.normals&&options.normalStrength>0){
     for(const i of ids){
      if(cancel||doc!==scene)return false;
      select(i);
-     const d=bakeDetail();if(d)details.set(i,d);
+     const d=bakeDetail(options);if(d)details.set(i,d);
      title.textContent=tr('Preparazione normali','Preparing normals')+' · '+scene.materials[i].name;
      await turn();
     }
@@ -20961,7 +21426,7 @@ renderMix=function(all=false){
     const model=mesh;
     // Keep the previous complete result until the entire bake succeeds.
     old.set(i,bakeMap);bakeMap={};staged.set(i,bakeMap);
-    const job=mapJob('ao',false,0,null,true,true,scene.sets?details:null);
+    const job=mapJob('ao',false,0,null,true,true,scene.sets?details:null,options);
     let part=job.next();
     while(!part.done){
      bar.value=(index+part.value)/ids.length;
@@ -20970,7 +21435,8 @@ renderMix=function(all=false){
     }
     if(!part.value)return false;
    }
-   success=true;pending=false;
+   success=true;
+   if(!options.interactive)pending=false;
    return true;
   }catch(e){console.error(e);say('Calcolo interrotto. Prova con qualità inferiore.');return false;}
   finally{
@@ -20992,7 +21458,7 @@ renderMix=function(all=false){
     if(!success)for(const [i,d] of details)if(staged.get(i)?.direction!==d)freeMaps([d]);
    }finally{
     stackBusy--;bakingScene=false;window.removeEventListener('keydown',stopKeys,true);
-    busy.close();busy.remove();sync();
+    busy.close();busy.remove();sync();particleLabels();
    }
   }
  }

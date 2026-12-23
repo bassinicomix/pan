@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 162,
+ "version": 163,
  "file": "index.html",
- "sha256": "787ed90046d494b83c3efa64534457dfbf6f31c200d4d7f3fedbf89dbfda3b9f",
- "note": "Altre accanto a Compose apre le mappe del bake. File → Apri un progetto mostra i recenti e la copia automatica. Offset si aggiorna su tutti i materiali anche quando il progetto combina mappe importate e generate dalla pittura."
+ "sha256": "ca560c8df820d4b129250d28dd4522d42c9ddbbd7d1b8441a73386ae76b3258a",
+ "note": "Particelle prepara le mappe con le normali finali di PAN. Pioggia, getto direzionabile, crepe da impatto, polvere, ghiaccio e muschio reagiscono al rilievo. Ridimensiona l’area come il pennello."
 }
