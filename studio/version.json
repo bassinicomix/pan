@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 153,
+ "version": 154,
  "file": "index.html",
- "sha256": "eb91979edcda918d65dcb425170c2e10749348810eecd06ae4b14e52cc4c2e92",
- "note": "In Compose e Normali, apri Luci 3D per spostare Light e Rim con le frecce o ruotarle con gli anelli. Ogni luce può seguire la camera o restare fissa sul modello. Corretti i riflessi in vista ortografica."
+ "sha256": "22b985905eab3264ec308fbd8f10e96d2eb9ffa6efe5dd98eb4a33c1fc1c6dae",
+ "note": "I livelli sono condivisi da tutti i materiali del progetto. Puoi dipingere sullo stesso livello passando da una superficie all’altra ed esportare le texture di uno, più materiali o tutti. Bridge evita di coprire la pittura con mappe invariate. Se Blender è aperto, salvalo e riaprilo per usare il plugin 1.5.2."
 }
