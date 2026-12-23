@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="156">
+<meta name="lab-version" content="157">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -146,6 +146,13 @@ button{cursor:pointer}
 .mi.more::after{content:"";margin-left:auto;border:4px solid transparent;border-left-color:currentColor;border-right-width:0}
 #ctx{position:fixed;top:0;left:0;z-index:60}
 body:has(.dlgw) #restore{display:none}
+#projectLoading{position:fixed;inset:0;margin:auto;padding:21px 24px;width:min(380px,80vw);border:1px solid #494950;border-radius:12px;background:#28282e;color:#f6f5f3;box-shadow:0 12px 50px #0007;font:inherit;display:grid;grid-template-columns:1fr auto;gap:12px}
+#projectLoading::backdrop{background:#12121699}
+#projectLoading progress{grid-column:1/-1;width:100%;height:6px;appearance:none;border:0;border-radius:5px;overflow:hidden}
+#projectLoading progress::-webkit-progress-bar{background:#494950}
+#projectLoading progress::-webkit-progress-value{background:var(--accent,#f32ba7)}
+#projectLoading span{grid-column:1/-1;color:#c5c4c9}
+#projectLoading output{font-variant-numeric:tabular-nums;color:#f7acd9}
 .dlgw{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
 .dlg{width:min(var(--w,520px),calc(100vw - 40px));max-height:calc(100vh - 60px);background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column}
 .dlg>header{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 18px;border-bottom:1px solid var(--line);flex:none}
@@ -524,7 +531,7 @@ legend{padding:0 0 8px}
         <div class="row"><label for="selLine">Linea</label><select id="selLine"><option value="1">Tratteggiata</option><option value="2">Continua</option><option value="0">Nessuna linea</option></select></div>
         <div class="row"><label for="selDim">Scurisci fuori</label><input id="selDim" type="range" min="0" max="80" step="1" value="18"><output class="num" id="selDimOut" for="selDim">18%</output></div>
       </details>
-      <p class="hint" id="selKeys">Maiusc aggiunge, Alt sottrae.</p>
+      <p class="hint" id="selKeys">Maiusc aggiunge, Ctrl o Alt sottrae.</p>
     </div>
     <div class="box topt" id="optBucket" hidden>
       <div id="bkQuick"><span>Riempi</span><button type="button" class="btn" id="bkObject" aria-pressed="false">Per oggetto</button><button type="button" class="btn" id="bkAll" title="Riempi tutti i modelli visibili e sbloccati">Tutti</button></div>
@@ -2566,7 +2573,7 @@ function kFilter(e){if(document.querySelector('.stDialog[open]'))return;if(e.__p
  if(kDef.has(combo)){e.stopImmediatePropagation();e.preventDefault();}}
 window.addEventListener('keydown',kFilter,true);window.addEventListener('keyup',kFilter,true);
 /* ---------- lingua: l'italiano è il testo originale, l'inglese lo sostituisce a schermo ---------- */
-const I18N_EN=Object.assign(Object.create(null),{"Ruota sotto il pennello":"Orbit under brush","Aggiorna da un file…":"Update from a file…","Aggiungi":"Add","Aggiungi un modello alla scena…":"Add a model to the scene…","Aggiungi una maschera":"Add a mask","Aiuto":"Help","Alt + tasto destro, trascina":"Alt + right button, drag","Alt + tasto laterale, penna":"Alt + side button, pen","Alto e basso (Y)":"Top and bottom (Y)","Ampia":"Wide","Annulla":"Undo","Apri un modello (OBJ o FBX)…":"Open a model (OBJ or FBX)…","Apri un progetto…":"Open a project…","Aspetto del programma…":"Appearance…","Attiva":"Enabled","Azzera":"Reset","Bacchetta magica":"Magic wand","Bacchetta magica (M)":"Magic wand (M)","Bianco":"White","Bilanciamento colore":"Color balance","Blocca la trasparenza":"Lock transparency","Blocca la trasparenza: dipingi solo dove c’è già colore":"Lock transparency: paint only where there is already color","Blocca o sblocca il livello":"Lock or unlock the layer","Cambiarla azzera la pittura":"Changing it clears the painting","Cerca aggiornamenti…":"Check for updates…","Chiudi":"Close","Colore":"Color","Colore con la luce":"Lit color","Colore e livelli":"Color and layers","Colore esadecimale":"Hex color","Colore primario":"Primary color","Colore secondario: clic o X per scambiarlo con il primario":"Secondary color: click or X to swap it with the primary","Colori":"Colors","Colori recenti":"Recent colors","Come maschera del livello attivo":"As a mask on the active layer","Come nuovo livello":"As a new layer","Copia":"Copy","Cosa mostra il modello":"What the model shows","Ctrl + tasto destro, trascina":"Ctrl + right button, drag","Ctrl Alt, muovi":"Ctrl Alt, move","Ctrl Maiusc G":"Ctrl Shift G","Ctrl Maiusc I":"Ctrl Shift I","Ctrl Maiusc S":"Ctrl Shift S","Ctrl Maiusc Z":"Ctrl Shift Z","Ctrl mentre dipingi":"Ctrl while painting","Cubo":"Cube","Curvatura":"Curvature","Curvatura (bordi e incavi)":"Curvature (edges and cavities)","Curvatura di questo livello":"Curvature of this layer","Curve":"Curves","Dal basso":"Bottom","Dal colore al trasparente":"Color to transparent","Dal primario al secondario":"Primary to secondary","Dall’alto":"Top","Davanti e dietro (Z)":"Front and back (Z)","Deseleziona":"Deselect","Destra":"Right","Diagnostica della penna":"Pen diagnostics","Diagnostica della penna…":"Pen diagnostics…","Dipingi solo":"Paint only","Dove arriva il colore":"Where the color lands","Duplica":"Duplicate","Duplica il livello":"Duplicate the layer","Elimina":"Delete","Elimina il livello":"Delete the layer","Elimina la maschera":"Delete the mask","Esporta":"Export","Esporta le texture…":"Export textures…","Fermo a fine tratto":"Hold still at the end of a stroke","Finestra iniziale…":"Start window…","Fondi se":"Blend If","Fondi se (anche con doppio clic sul livello)":"Blend If (also by double-clicking the layer)","Fondi se…":"Blend If…","Forma":"Shape","Frontale":"Front","Genera dal modello":"Generate from model","Genera un livello":"Generate a layer","Genera una maschera":"Generate a mask","Gomma":"Eraser","Gomma (E)":"Eraser (E)","Gradiente per altezza":"Height gradient","Ignora":"Ignore","Ignora le facce posteriori":"Ignore back faces","Ignora le parti nascoste":"Ignore hidden parts","Immagine fissa…":"Fixed image…","Importa per il materiale selezionato…":"Import for the selected material…","Importa un file .abr…":"Import an .abr file…","Importa una texture come livello…":"Import a texture as a layer…","Intensità":"Strength","Inverti":"Invert","Inverti i colori":"Invert colors","Inverti la maschera":"Invert the mask","Inverti la selezione":"Invert the selection","Larghezza del bordo":"Edge width","Lazo":"Lasso","Lazo (L)":"Lasso (L)","Lineare":"Linear","Livelli":"Layers","Livello":"Layer","Livello sottostante":"Underlying layer","Mai":"Never","Maiusc 1–5":"Shift 1–5","Maiusc Alt, muovi":"Shift Alt, move","Maiusc aggiunge, Alt sottrae.":"Shift adds, Alt subtracts.","Maiusc mentre dipingi":"Shift while painting","Maiusc mentre ruoti":"Shift while rotating","Maschera":"Mask","Maschera attiva":"Mask enabled","Maschera di ritaglio sul livello sotto":"Clipping mask on the layer below","Maschera di ritaglio: il livello si vede solo dove quello sotto ha colore":"Clipping mask: the layer shows only where the one below has color","Materiali":"Materials","Metodo":"Blend","Miscelatore canale":"Channel mixer","Modello":"Model","Modello da dipingere":"Model to paint","Modello di prova":"Sample model","Modifica":"Edit","Modo":"Mode","Mostra o nascondi i pannelli":"Show or hide the panels","Negli incavi":"In cavities","Nero":"Black","Nessuna":"None","Normal map DirectX":"DirectX normal map","Normale":"Normal","Nuova prova":"New test","Nuova regolazione":"New adjustment","Nuova selezione":"New selection","Nuovo livello":"New layer","Nuovo progetto…":"New project…","Occlusione ambientale":"Ambient occlusion","Oggetti":"Objects","Ogni 10 minuti":"Every 10 minutes","Ogni 2 minuti":"Every 2 minutes","Ogni 5 minuti":"Every 5 minutes","Opacità":"Opacity","Opzioni del pennello":"Brush options","Opzioni del pennello…":"Brush options…","Ortogonale":"Orthographic","Ovunque":"Everywhere","Parti del modello":"Parts of the model","Pennelli":"Brushes","Pennelli di Photoshop":"Photoshop brushes","Pennello":"Brush","Pennello (B)":"Brush (B)","Pennello sulla superficie (3D)":"Surface brush (3D)","Pittura":"Paint","Posteriore":"Back","Profondità del pennello":"Brush depth","Proiezione":"Projection","Prospettica":"Perspective","Quanto il colore può allontanarsi dalla superficie sotto il centro del pennello":"How far the color may go from the surface under the brush centre","Questo livello":"This layer","Radiale":"Radial","Raggruppa i livelli selezionati":"Group the selected layers","Raggruppa i livelli selezionati (Ctrl G)":"Group the selected layers (Ctrl G)","Registra quello che penna, mouse e tastiera mandano al programma. Premi Nuova prova prima di ogni gesto, fallo sul modello tenendolo un paio di secondi, poi Copia e incolla il testo in chat.":"Records what the pen, mouse and keyboard send to the program. Press New test before each gesture, do it on the model holding it for a couple of seconds, then Copy and paste the text in the chat.","Regolazione":"Adjustment","Ricalcola":"Recalculate","Riempi con il colore":"Fill with color","Riempi, Svuota e Inverti i colori agiscono solo dentro la selezione.":"Fill, Clear and Invert colors act only inside the selection.","Ripeti":"Redo","Ripetizioni":"Repeats","Riporta il modello al centro":"Bring the model back to the centre","Riprendi":"Resume","Ripristina questo pennello":"Reset this brush","Risoluzione":"Resolution","Risoluzione per materiale":"Resolution per material","Ritaglia sul livello sotto":"Clip to the layer below","Roccia":"Rock","Rotella":"Wheel","Ruota attorno all’ultimo tratto":"Rotate around the last stroke","Salva":"Save","Salva il progetto":"Save project","Salva il progetto con nome…":"Save project as…","Salvataggio automatico sul file":"Autosave to the file","Scambia colore primario e secondario":"Swap primary and secondary color","Sciogli il gruppo":"Ungroup","Scorciatoie":"Shortcuts","Scorciatoie…":"Shortcuts…","Selezione":"Selection","Selezione attiva":"Active selection","Senza limite: colora tutto ciò che il pennello copre":"No limit: colors everything the brush covers","Sfera":"Sphere","Sfumatura":"Gradient","Sfumatura (G)":"Gradient (G)","Sfumino":"Smudge","Sfumino (S)":"Smudge (S)","Simmetria":"Symmetry","Sinistra":"Left","Sinistra e destra (X)":"Left and right (X)","Solo il colore dipinto":"Painted color only","Solo zone contigue":"Contiguous areas only","Sottrai":"Subtract","Sposta giù":"Move down","Sposta il livello giù":"Move the layer down","Sposta il livello su":"Move the layer up","Sposta su":"Move up","Stretta":"Narrow","Strumenti":"Tools","Strumenti e pennelli":"Tools and brushes","Su ciò che guarda in alto":"On what faces up","Su ciò che guarda in basso":"On what faces down","Sui bordi":"On edges","Svuota":"Clear","Tasto centrale":"Middle button","Tasto destro su un livello":"Right-click on a layer","Tela piatta":"Flat canvas","Togli":"Remove","Togli dal materiale selezionato":"Remove from the selected material","Togli i pennelli importati":"Remove imported brushes","Tolleranza":"Tolerance","Tonalità":"Hue","Tonalità e saturazione":"Hue and saturation","Trascina i cursori per nascondere il livello dove i toni sono troppo scuri o troppo chiari. Con Alt il cursore si divide in due e il passaggio diventa sfumato; un doppio clic lo riunisce.":"Drag the sliders to hide the layer where the tones are too dark or too light. With Alt the slider splits in two and the transition becomes soft; a double click joins it again.","Trascina sul modello: la sfumatura segue il tratto, dal punto di partenza a quello di arrivo.":"Drag on the model: the gradient follows the stroke, from the start point to the end point.","Trascina sul vuoto":"Drag on empty space","Tratto":"Stroke","Unisci con il livello sotto":"Merge with the layer below","Unisci con quello sotto":"Merge down","Versione":"Version","Vista":"View","Vista UV 2D":"2D UV view","Vista del modello":"Model view","Viste":"Views","aggancia la vista (frontale, lato, alto…)":"snaps the view (front, side, top…)","annulla (con Maiusc: ripeti)":"undo (with Shift: redo)","cosa mostra il modello":"what the model shows","dimensione del pennello":"brush size","in attesa della penna":"waiting for the pen","inverte i colori del livello (con Maiusc: la selezione)":"inverts the layer colors (with Shift: the selection)","lazo, bacchetta magica, sfumatura":"lasso, magic wand, gradient","lo stesso, senza premere né appoggiare la penna":"the same, without pressing or touching the pen down","menu con maschera, inverti, blocca, raggruppa":"menu with mask, invert, lock, group","mostra o nasconde i pannelli":"shows or hides the panels","pennello, sfumino, gomma":"brush, smudge, eraser","preleva il colore sotto il cursore (anche Alt e clic)":"picks the color under the cursor (also Alt and click)","raddrizza la linea o la forma":"straightens the line or shape","raggruppa i livelli scelti (con Maiusc: scioglie)":"groups the chosen layers (with Shift: ungroups)","ruota il modello (anche con il tasto destro)":"rotates the model (also with the right button)","salva il progetto (con Maiusc: con nome)":"saves the project (with Shift: save as)","scambia primario e secondario; nero e bianco":"swaps primary and secondary; black and white","scelta del pennello":"brush choice","sfuma":"smudges","sposta la vista":"pans the view","sposta la vista muovendo la penna, anche sollevata":"pans the view by moving the pen, even lifted","sposta la vista, senza premere né appoggiare la penna":"pans the view, without pressing or touching the pen down","sul modello: dimensione del pennello; sul vuoto: zoom":"on the model: brush size; on empty space: zoom","wireframe; vista UV; prospettica o ortogonale":"wireframe; UV view; perspective or orthographic","cancella":"erases","È in formato DirectX (verde invertito)":"It is in DirectX format (inverted green)","colore con la luce":"lit color","solo il colore dipinto":"painted color only","occlusione ambientale":"ambient occlusion","curvatura":"curvature","Nessuna normal map caricata: File → Importa una normal map.":"No normal map loaded: File → Normal map → Import for the selected material.","Questa UV ha un’immagine fissa: toglila per dipingerci.":"This UV has a fixed image: remove it to paint on it.","Fondo":"Background","Livello 1":"Layer 1","Oggetto":"Object","Materiale":"Material","Nel file non ho trovato facce.":"No faces found in the file.","Il modello non ha coordinate UV: per dipingerlo servono le UV.":"The model has no UV coordinates: UVs are needed to paint it.","Il livello è bloccato: togli il lucchetto per cambiargli la maschera.":"The layer is locked: unlock it to change its mask.","Calcolo in corso…":"Calculating…","Il calcolo non è riuscito.":"The calculation failed.","Tondo base":"Basic round","Spatola":"Palette knife","Tondo morbido":"Soft round","punta rotonda":"round tip","larga e stretta":"wide and narrow","da Photoshop":"from Photoshop","sfumature":"soft shading","trascina il colore":"drags the color","Il livello attivo è nascosto: rendilo visibile per dipingerci.":"The active layer is hidden: show it to paint on it.","Il livello è bloccato: togli il lucchetto per dipingerci.":"The layer is locked: unlock it to paint on it.","Questa regolazione non ha una maschera: aggiungila per dipingerci.":"This adjustment has no mask: add one to paint on it.","mouse (penna non ancora rilevata)":"mouse (pen not detected yet)","penna":"pen","dito":"finger","destro":"right","gomma":"eraser","centrale":"middle","La rotazione segue l’ultimo tratto: dipingi e poi ruota.":"Rotation follows the last stroke: paint, then rotate.","La rotazione torna attorno al centro della vista.":"Rotation is back around the centre of the view.","Vista UV":"UV view","Dimensione":"Size","Flusso":"Flow","Spaziatura":"Spacing","Durezza":"Hardness","Stabilizzazione":"Stabilization","Pressione della penna":"Pen pressure","Minimo":"Minimum","Curva":"Curve","morbida":"soft","dura":"hard","lineare":"linear","Angolo della punta":"Tip angle","Orientamento":"Orientation","Fisso":"Fixed","Inclinazione della penna":"Pen tilt","Segue il tratto":"Follows the stroke","Direzione iniziale":"Initial direction","Angolo":"Angle","Variazione":"Jitter","Seconda punta":"Dual tip","Moltiplica":"Multiply","Scurisci":"Darken","Brucia lineare":"Linear Burn","Miscela dura":"Hard Mix","Colore brucia":"Color Burn","Sovrapponi":"Overlay","Scala":"Scale","Dispersione":"Scatter","Variazione del colore":"Color jitter","Saturazione":"Saturation","Luminosità":"Lightness","Clic su un colore del modello: vengono selezionate le zone di colore simile.":"Click a color on the model: areas of similar color are selected.","Disegna un contorno partendo dal modello: viene selezionato ciò che vedi al suo interno.":"Draw an outline starting on the model: what you see inside it is selected.","Scolora":"Screen","Luce soffusa":"Soft Light","Scherma colore":"Color Dodge","Scherma lineare":"Linear Dodge","Brucia colore":"Color Burn","Schiarisci":"Lighten","Saturaz.":"Saturation","Mezzitoni":"Midtones","Uscita nero":"Output black","Uscita bianco":"Output white","Ombre":"Shadows","Luci":"Highlights","Toni":"Tones","Ciano–Rosso":"Cyan–Red","Magenta–Verde":"Magenta–Green","Giallo–Blu":"Yellow–Blue","Mantieni la luminosità":"Preserve luminosity","Grigio":"Gray","Rosso":"Red","Verde":"Green","Blu":"Blue","Uscita":"Output","Costante":"Constant","Monocromatico":"Monochrome","Curva: trascina i punti, clic per aggiungerne, doppio clic per toglierli":"Curve: drag the points, click to add one, double-click to remove it","Azzera curva":"Reset curve","Stai dipingendo sulla maschera: il bianco mostra, il nero nasconde.":"You are painting on the mask: white shows, black hides.","Maschera del livello: clic sulla sua miniatura per dipingerla.":"Layer mask: click its thumbnail to paint on it.","Apri il gruppo":"Open the group","Chiudi il gruppo":"Close the group","Colore del gruppo: clic per cambiarlo":"Group color: click to change it","Nascondi il gruppo":"Hide the group","Mostra il gruppo":"Show the group","Nome del gruppo":"Group name","Sblocca il gruppo":"Unlock the group","Blocca il gruppo":"Lock the group","Nome del livello":"Layer name","Nascondi il livello":"Hide the layer","Mostra il livello":"Show the layer","Fondi se attivo":"Blend If active","Maschera: clic per dipingerci. Il nero nasconde, il bianco mostra":"Mask: click to paint on it. Black hides, white shows","Sblocca il livello":"Unlock the layer","Blocca il livello: non ci si può dipingere":"Lock the layer: it cannot be painted on","Stai dipingendo su questa UV":"You are painting on this UV","Dipingi su questa UV":"Paint on this UV","Colore di questa UV: clic per cambiarlo":"Color of this UV: click to change it","Immagine fissa":"Fixed image","Ha i suoi livelli: clicca la matita per tornarci":"It has its own layers: click the pencil to go back to it","Porta sopra":"Bring above","Porta sotto":"Send below","Normal map caricata: la usano occlusione e curvatura":"Normal map loaded: occlusion and curvature use it","Questo modello ha una sola UV: l’immagine fissa va su una UV diversa da quella che dipingi.":"This model has only one UV: the fixed image goes on a UV other than the one you paint.","Su questa UV stai dipingendo: seleziona un’altra riga per l’immagine fissa.":"You are painting on this UV: select another row for the fixed image.","Questa UV ha già dei livelli dipinti: l’immagine fissa va su una UV non dipinta.":"This UV already has painted layers: the fixed image goes on an unpainted UV.","Non riesco a leggere questa immagine.":"I can't read this image.","Almeno un livello deve restare.":"At least one layer must remain.","Per ora si uniscono solo due livelli di pittura, e quello sotto non deve avere una maschera.":"For now only two paint layers can be merged, and the one below must not have a mask.","Il livello sotto è bloccato.":"The layer below is locked.","Una regolazione non ha colori da invertire.":"An adjustment has no colors to invert.","Pennello sulla superficie: ogni colpo segue la forma del modello.":"Surface brush: each dab follows the shape of the model.","Pennello proiettato dalla vista, come prima.":"Brush projected from the view, as before.","Il pennello resta sulla superficie sotto il suo centro.":"The brush stays on the surface under its centre.","Il pennello colora tutto ciò che copre, come prima.":"The brush colors everything it covers, as before.","Questo FBX è in formato testo: esportalo in binario, che è il formato normale di Blender.":"This FBX is in text format: export it as binary, Blender's normal format.","Non sembra un file FBX.":"This doesn't look like an FBX file.","FBX: contenuto che non so leggere.":"FBX: content I can't read.","Nel file FBX non ho trovato oggetti.":"No objects found in the FBX file.","Senza materiale":"No material","Nel file FBX non ho trovato mesh con facce.":"No meshes with faces found in the FBX file.","non riesco a leggere questo file.":"I can't read this file.","Questo .abr è in un formato vecchio: salvalo di nuovo da una versione recente di Photoshop.":"This .abr is in an old format: save it again from a recent version of Photoshop.","Nel file non ho trovato pennelli.":"No brushes found in the file.","Nel file c’è un dato che non so leggere.":"The file contains data I can't read.","Nel file non ho trovato pennelli che so usare.":"No brushes I can use were found in the file.","Pennelli importati, ma non sono riuscito a tenerli per la prossima apertura.":"Brushes imported, but I couldn't keep them for the next start.","Non riesco a leggere questo file .abr.":"I can't read this .abr file.","Non ci sono pennelli importati.":"There are no imported brushes.","Pennelli importati tolti.":"Imported brushes removed.","Dove dipinge il pennello":"Where the brush paints","ovunque":"everywhere","su ciò che guarda in alto":"on what faces up","su ciò che guarda in basso":"on what faces down","negli incavi":"in cavities","sui bordi":"on edges","Ampiezza":"Range","Contrasto":"Contrast","Preparo la mappa del modello…":"Preparing the model map…","Aspetto del programma":"Appearance","Colore principale":"Main color","Sfondo della vista 3D":"3D view background","Tono dei pannelli":"Panel tone","Scuro":"Dark","Grigio medio":"Medium gray","Ripristina":"Reset","Testo copiato: incollalo in chat.":"Text copied: paste it in the chat.","Ultima copia automatica":"Latest automatic copy","Progetti recenti":"Recent projects","Ancora nessuno. I progetti compaiono qui dopo il primo salvataggio su file.":"None yet. Projects appear here after the first save to a file.","Qui dentro Claude i progetti si aprono dal loro file .zip.":"Inside Claude, projects are opened from their .zip file.","Mostra all’avvio":"Show at startup","Ripreso il lavoro salvato in automatico.":"Resumed the automatically saved work.","Non sono riuscito a riaprire la copia automatica.":"I couldn't reopen the automatic copy.","Nuovo progetto":"New project","Scegli un file OBJ o FBX…":"Choose an OBJ or FBX file…","Nessun file scelto: uso il modello di prova qui sotto.":"No file chosen: using the sample model below.","Scegli un’immagine…":"Choose an image…","Facoltativa. Diventa il primo livello e decide la risoluzione.":"Optional. It becomes the first layer and sets the resolution.","Texture di partenza":"Starting texture","Per ogni materiale. Più è alta, più dettaglio e più memoria.":"For each material. The higher it is, the more detail and memory.","Presa dalla texture.":"Taken from the texture.","Crea il progetto":"Create project","Nome del file":"File name","Salvataggio automatico":"Autosave","Dopo aver scelto dove salvarlo, Ctrl S e il salvataggio automatico scrivono sempre su questo file.":"Once you choose where to save it, Ctrl S and autosave always write to this file.","Scegli dove salvare…":"Choose where to save…","Esporta le texture":"Export textures","Formato":"Format","PSD a livelli":"Layered PSD","Cosa esportare: ogni voce diventa un file separato":"What to export: each item becomes a separate file","Il PNG contiene la pittura così come la vedi. Il PSD tiene i livelli separati; l’effetto delle regolazioni resta solo nell’immagine unita.":"The PNG contains the painting as you see it. The PSD keeps the layers separate; the effect of adjustments stays only in the merged image.","Questo lavoro non è salvato in un file. Resta nella copia automatica e lo ritrovi alla prossima apertura, ma conviene salvarlo.":"This work is not saved to a file. It stays in the automatic copy and you will find it at the next start, but it is best to save it.","Chiudere PAN?":"Close PAN?","Esci senza salvare":"Quit without saving","Salva ed esci":"Save and quit","Esci":"Quit","Salva il progetto…":"Save project…","Illuminato":"Lit","Normali":"Normals","Reticolo":"Wireframe","Reticolo (W)":"Wireframe (W)","Non sono riuscito a salvare.":"I couldn't save.","Salvato uno zip con una PNG per materiale.":"Saved a zip with one PNG per material.","Non sono riuscito a salvare il file.":"I couldn't save the file.","Salvato uno zip con un PSD per materiale.":"Saved a zip with one PSD per material.","Non sono riuscito a salvare il PSD.":"I couldn't save the PSD.","Progetto di PAN":"PAN project","Questo file non è un progetto salvato da qui, oppure è danneggiato.":"This file is not a project saved from here, or it is damaged.","Salvataggio automatico sul file spento.":"Autosave to the file is off.","Non sono riuscito a salvare il progetto.":"I couldn't save the project.","Non sono riuscito a caricare le punte dei pennelli.":"I couldn't load the brush tips.","oggi":"today","ieri":"yesterday","modello":"model","linea":"line","spezzata":"polyline","sotto":"below","sopra":"above","progetto":"project"," alle ":" at "," copia":" copy","Livello ":"Layer ","Gruppo ":"Group ","incl. ":"tilt "," · tasto ":" · button ","Illuminato (1)":"Lit (1)","Colore (2)":"Color (2)","Normali (3)":"Normals (3)","oggetto":"object","materiale":"material","deseleziona":"deselects","Il livello Fondo qui nasce nascosto, per lasciar vedere quello che c’è sotto.":"The Background layer starts hidden here, to let you see what is underneath.","Ho nascosto il livello Fondo, che la copriva.":"I hid the Background layer, which was covering it."}),I18N_FR=[[" regolazioni non sono nel file come livelli: il loro effetto resta solo nell’immagine unita."," adjustments are not in the file as layers: their effect stays only in the merged image."],["» è la base che si ripete: caricane la texture con Immagine fissa nella scheda UV","» is the repeating base: load its texture with Fixed image in the UV tab"],[" Il livello Fondo qui nasce nascosto, per lasciar vedere quello che c’è sotto."," The Background layer starts hidden here, to let you see what is underneath."],[". Se scegli un altro posto, i salvataggi successivi andranno lì.",". If you choose another place, later saves will go there."],["Mappa pronta: ora il pennello dipinge solo negli incavi.","Map ready: the brush now paints only in cavities."],[": è stato spostato o cancellato. L’ho tolto dai recenti."," any more: it was moved or deleted. I removed it from the recent list."],["Mappa pronta: ora il pennello dipinge solo sui bordi.","Map ready: the brush now paints only on edges."],["» non ha coordinate UV: per dipingerla servono le UV.","» has no UV coordinates: UVs are needed to paint it."],["La texture è più grande del massimo: verrà ridotta a ","The texture is larger than the maximum: it will be reduced to "],[" Ho nascosto il livello Fondo, che la copriva."," I hid the Background layer, which was covering it."],[" da qui. Aprilo con File → Apri un progetto…"," from here. Open it with File → Open a project…"],["Ci sono modifiche non ancora salvate in ","There are unsaved changes in "],[": parte dopo il primo Salva il progetto.",": it starts after the first Save project."],[". Ho riconosciuto due UV: dipingi su «",". I recognised two UVs: paint on «"],["»: disponibile per Mappe e Particelle.","»: occlusion and curvature will use it."],["Salvataggio automatico sul file ogni ","Autosave to the file every "],["C’è un lavoro salvato in automatico (","There is automatically saved work ("],[" · aggiornata dopo l’installazione"," · updated after installation"],["Errore di avvio della grafica: ","Graphics failed to start: "],["Simmetria (clic per attivarla)","Symmetry (click to turn it on)"],["Immagine fissa caricata su «","Fixed image loaded on «"],["»: si vede sotto la pittura.","»: it shows under the painting."],["La più vicina alla texture (","The closest to the texture ("],[": non ci si può dipingere",": it cannot be painted on"],["Normal map caricata per «","Normal map loaded for «"],["Il progetto è salvato in ","The project is saved in "],[" (salvataggio automatico)"," (autosave)"],[": maschera del livello «",": mask on layer «"],[", copia automatica alle ",", automatic copy at "],["» non ha una normal map.","» has no normal map."],[". I salvataggi vanno in ",". Saves go to "],["Non riesco a riaprire ","I can't reopen "],["Non riesco a scrivere ","I can't write "],["Aggiunto alla scena: ","Added to the scene: "],[" triangoli in tutto, "," triangles in total, "],["Salvato uno zip con ","Saved a zip with "],["Progetto salvato in ","Project saved to "],[", con le normal map",", using the normal maps"],["Simmetria X: attiva","Symmetry X: on"],["Simmetria Y: attiva","Symmetry Y: on"],["Simmetria Z: attiva","Symmetry Z: on"],["Modello caricato: ","Model loaded: "],["copia automatica, ","automatic copy, "],["Progetto aperto: ","Project opened: "],["PSD salvato. Le ","PSD saved. The "],[": nuovo livello",": new layer"],[" file separati."," separate files."],[" materiali da "," materials at "],[" salvato alle "," saved at "],["Il materiale «","The material «"],["Non trovo più ","I can't find "],["File attuale: ","Current file: "],["Maschera di ","Mask of "],["», mentre «","», while «"],["Texture di ","Texture of "],[" pennelli: "," brushes: "],[" oggetti, "," objects, "],["Importati ","Imported "],["Fondi se: ","Blend If: "],[", texture ",", texture "],["La mesh «","The mesh «"],["Salva in ","Save to "],["Opzioni: ","Options: "],["Versione ","Version "],["versione ","version "],["Colore #","Color #"],["Totale ","Total "],["Maiusc+","Shift+"],[", file ",", file "]],I18N_SHORT=[[' minuti',' minutes'],[' materiali',' materials'],[' oggetti',' objects'],[' alle ',' at ']];
+const I18N_EN=Object.assign(Object.create(null),{"Ruota sotto il pennello":"Orbit under brush","Aggiorna da un file…":"Update from a file…","Aggiungi":"Add","Aggiungi un modello alla scena…":"Add a model to the scene…","Aggiungi una maschera":"Add a mask","Aiuto":"Help","Alt + tasto destro, trascina":"Alt + right button, drag","Alt + tasto laterale, penna":"Alt + side button, pen","Alto e basso (Y)":"Top and bottom (Y)","Ampia":"Wide","Annulla":"Undo","Apri un modello (OBJ o FBX)…":"Open a model (OBJ or FBX)…","Apri un progetto…":"Open a project…","Aspetto del programma…":"Appearance…","Attiva":"Enabled","Azzera":"Reset","Bacchetta magica":"Magic wand","Bacchetta magica (M)":"Magic wand (M)","Bianco":"White","Bilanciamento colore":"Color balance","Blocca la trasparenza":"Lock transparency","Blocca la trasparenza: dipingi solo dove c’è già colore":"Lock transparency: paint only where there is already color","Blocca o sblocca il livello":"Lock or unlock the layer","Cambiarla azzera la pittura":"Changing it clears the painting","Cerca aggiornamenti…":"Check for updates…","Chiudi":"Close","Colore":"Color","Colore con la luce":"Lit color","Colore e livelli":"Color and layers","Colore esadecimale":"Hex color","Colore primario":"Primary color","Colore secondario: clic o X per scambiarlo con il primario":"Secondary color: click or X to swap it with the primary","Colori":"Colors","Colori recenti":"Recent colors","Come maschera del livello attivo":"As a mask on the active layer","Come nuovo livello":"As a new layer","Copia":"Copy","Cosa mostra il modello":"What the model shows","Ctrl + tasto destro, trascina":"Ctrl + right button, drag","Ctrl Alt, muovi":"Ctrl Alt, move","Ctrl Maiusc G":"Ctrl Shift G","Ctrl Maiusc I":"Ctrl Shift I","Ctrl Maiusc S":"Ctrl Shift S","Ctrl Maiusc Z":"Ctrl Shift Z","Ctrl mentre dipingi":"Ctrl while painting","Cubo":"Cube","Curvatura":"Curvature","Curvatura (bordi e incavi)":"Curvature (edges and cavities)","Curvatura di questo livello":"Curvature of this layer","Curve":"Curves","Dal basso":"Bottom","Dal colore al trasparente":"Color to transparent","Dal primario al secondario":"Primary to secondary","Dall’alto":"Top","Davanti e dietro (Z)":"Front and back (Z)","Deseleziona":"Deselect","Destra":"Right","Diagnostica della penna":"Pen diagnostics","Diagnostica della penna…":"Pen diagnostics…","Dipingi solo":"Paint only","Dove arriva il colore":"Where the color lands","Duplica":"Duplicate","Duplica il livello":"Duplicate the layer","Elimina":"Delete","Elimina il livello":"Delete the layer","Elimina la maschera":"Delete the mask","Esporta":"Export","Esporta le texture…":"Export textures…","Fermo a fine tratto":"Hold still at the end of a stroke","Finestra iniziale…":"Start window…","Fondi se":"Blend If","Fondi se (anche con doppio clic sul livello)":"Blend If (also by double-clicking the layer)","Fondi se…":"Blend If…","Forma":"Shape","Frontale":"Front","Genera dal modello":"Generate from model","Genera un livello":"Generate a layer","Genera una maschera":"Generate a mask","Gomma":"Eraser","Gomma (E)":"Eraser (E)","Gradiente per altezza":"Height gradient","Ignora":"Ignore","Ignora le facce posteriori":"Ignore back faces","Ignora le parti nascoste":"Ignore hidden parts","Immagine fissa…":"Fixed image…","Importa per il materiale selezionato…":"Import for the selected material…","Importa un file .abr…":"Import an .abr file…","Importa una texture come livello…":"Import a texture as a layer…","Intensità":"Strength","Inverti":"Invert","Inverti i colori":"Invert colors","Inverti la maschera":"Invert the mask","Inverti la selezione":"Invert the selection","Larghezza del bordo":"Edge width","Lazo":"Lasso","Lazo (L)":"Lasso (L)","Lineare":"Linear","Livelli":"Layers","Livello":"Layer","Livello sottostante":"Underlying layer","Mai":"Never","Maiusc 1–5":"Shift 1–5","Maiusc Alt, muovi":"Shift Alt, move","Maiusc aggiunge, Ctrl o Alt sottrae.":"Shift adds, Ctrl or Alt subtracts.","Maiusc mentre dipingi":"Shift while painting","Maiusc mentre ruoti":"Shift while rotating","Maschera":"Mask","Maschera attiva":"Mask enabled","Maschera di ritaglio sul livello sotto":"Clipping mask on the layer below","Maschera di ritaglio: il livello si vede solo dove quello sotto ha colore":"Clipping mask: the layer shows only where the one below has color","Materiali":"Materials","Metodo":"Blend","Miscelatore canale":"Channel mixer","Modello":"Model","Modello da dipingere":"Model to paint","Modello di prova":"Sample model","Modifica":"Edit","Modo":"Mode","Mostra o nascondi i pannelli":"Show or hide the panels","Negli incavi":"In cavities","Nero":"Black","Nessuna":"None","Normal map DirectX":"DirectX normal map","Normale":"Normal","Nuova prova":"New test","Nuova regolazione":"New adjustment","Nuova selezione":"New selection","Nuovo livello":"New layer","Nuovo progetto…":"New project…","Occlusione ambientale":"Ambient occlusion","Oggetti":"Objects","Ogni 10 minuti":"Every 10 minutes","Ogni 2 minuti":"Every 2 minutes","Ogni 5 minuti":"Every 5 minutes","Opacità":"Opacity","Opzioni del pennello":"Brush options","Opzioni del pennello…":"Brush options…","Ortogonale":"Orthographic","Ovunque":"Everywhere","Parti del modello":"Parts of the model","Pennelli":"Brushes","Pennelli di Photoshop":"Photoshop brushes","Pennello":"Brush","Pennello (B)":"Brush (B)","Pennello sulla superficie (3D)":"Surface brush (3D)","Pittura":"Paint","Posteriore":"Back","Profondità del pennello":"Brush depth","Proiezione":"Projection","Prospettica":"Perspective","Quanto il colore può allontanarsi dalla superficie sotto il centro del pennello":"How far the color may go from the surface under the brush centre","Questo livello":"This layer","Radiale":"Radial","Raggruppa i livelli selezionati":"Group the selected layers","Raggruppa i livelli selezionati (Ctrl G)":"Group the selected layers (Ctrl G)","Registra quello che penna, mouse e tastiera mandano al programma. Premi Nuova prova prima di ogni gesto, fallo sul modello tenendolo un paio di secondi, poi Copia e incolla il testo in chat.":"Records what the pen, mouse and keyboard send to the program. Press New test before each gesture, do it on the model holding it for a couple of seconds, then Copy and paste the text in the chat.","Regolazione":"Adjustment","Ricalcola":"Recalculate","Riempi con il colore":"Fill with color","Riempi, Svuota e Inverti i colori agiscono solo dentro la selezione.":"Fill, Clear and Invert colors act only inside the selection.","Ripeti":"Redo","Ripetizioni":"Repeats","Riporta il modello al centro":"Bring the model back to the centre","Riprendi":"Resume","Ripristina questo pennello":"Reset this brush","Risoluzione":"Resolution","Risoluzione per materiale":"Resolution per material","Ritaglia sul livello sotto":"Clip to the layer below","Roccia":"Rock","Rotella":"Wheel","Ruota attorno all’ultimo tratto":"Rotate around the last stroke","Salva":"Save","Salva il progetto":"Save project","Salva il progetto con nome…":"Save project as…","Salvataggio automatico sul file":"Autosave to the file","Scambia colore primario e secondario":"Swap primary and secondary color","Sciogli il gruppo":"Ungroup","Scorciatoie":"Shortcuts","Scorciatoie…":"Shortcuts…","Selezione":"Selection","Selezione attiva":"Active selection","Senza limite: colora tutto ciò che il pennello copre":"No limit: colors everything the brush covers","Sfera":"Sphere","Sfumatura":"Gradient","Sfumatura (G)":"Gradient (G)","Sfumino":"Smudge","Sfumino (S)":"Smudge (S)","Simmetria":"Symmetry","Sinistra":"Left","Sinistra e destra (X)":"Left and right (X)","Solo il colore dipinto":"Painted color only","Solo zone contigue":"Contiguous areas only","Sottrai":"Subtract","Sposta giù":"Move down","Sposta il livello giù":"Move the layer down","Sposta il livello su":"Move the layer up","Sposta su":"Move up","Stretta":"Narrow","Strumenti":"Tools","Strumenti e pennelli":"Tools and brushes","Su ciò che guarda in alto":"On what faces up","Su ciò che guarda in basso":"On what faces down","Sui bordi":"On edges","Svuota":"Clear","Tasto centrale":"Middle button","Tasto destro su un livello":"Right-click on a layer","Tela piatta":"Flat canvas","Togli":"Remove","Togli dal materiale selezionato":"Remove from the selected material","Togli i pennelli importati":"Remove imported brushes","Tolleranza":"Tolerance","Tonalità":"Hue","Tonalità e saturazione":"Hue and saturation","Trascina i cursori per nascondere il livello dove i toni sono troppo scuri o troppo chiari. Con Alt il cursore si divide in due e il passaggio diventa sfumato; un doppio clic lo riunisce.":"Drag the sliders to hide the layer where the tones are too dark or too light. With Alt the slider splits in two and the transition becomes soft; a double click joins it again.","Trascina sul modello: la sfumatura segue il tratto, dal punto di partenza a quello di arrivo.":"Drag on the model: the gradient follows the stroke, from the start point to the end point.","Trascina sul vuoto":"Drag on empty space","Tratto":"Stroke","Unisci con il livello sotto":"Merge with the layer below","Unisci con quello sotto":"Merge down","Versione":"Version","Vista":"View","Vista UV 2D":"2D UV view","Vista del modello":"Model view","Viste":"Views","aggancia la vista (frontale, lato, alto…)":"snaps the view (front, side, top…)","annulla (con Maiusc: ripeti)":"undo (with Shift: redo)","cosa mostra il modello":"what the model shows","dimensione del pennello":"brush size","in attesa della penna":"waiting for the pen","inverte i colori del livello (con Maiusc: la selezione)":"inverts the layer colors (with Shift: the selection)","lazo, bacchetta magica, sfumatura":"lasso, magic wand, gradient","lo stesso, senza premere né appoggiare la penna":"the same, without pressing or touching the pen down","menu con maschera, inverti, blocca, raggruppa":"menu with mask, invert, lock, group","mostra o nasconde i pannelli":"shows or hides the panels","pennello, sfumino, gomma":"brush, smudge, eraser","preleva il colore sotto il cursore (anche Alt e clic)":"picks the color under the cursor (also Alt and click)","raddrizza la linea o la forma":"straightens the line or shape","raggruppa i livelli scelti (con Maiusc: scioglie)":"groups the chosen layers (with Shift: ungroups)","ruota il modello (anche con il tasto destro)":"rotates the model (also with the right button)","salva il progetto (con Maiusc: con nome)":"saves the project (with Shift: save as)","scambia primario e secondario; nero e bianco":"swaps primary and secondary; black and white","scelta del pennello":"brush choice","sfuma":"smudges","sposta la vista":"pans the view","sposta la vista muovendo la penna, anche sollevata":"pans the view by moving the pen, even lifted","sposta la vista, senza premere né appoggiare la penna":"pans the view, without pressing or touching the pen down","sul modello: dimensione del pennello; sul vuoto: zoom":"on the model: brush size; on empty space: zoom","wireframe; vista UV; prospettica o ortogonale":"wireframe; UV view; perspective or orthographic","cancella":"erases","È in formato DirectX (verde invertito)":"It is in DirectX format (inverted green)","colore con la luce":"lit color","solo il colore dipinto":"painted color only","occlusione ambientale":"ambient occlusion","curvatura":"curvature","Nessuna normal map caricata: File → Importa una normal map.":"No normal map loaded: File → Normal map → Import for the selected material.","Questa UV ha un’immagine fissa: toglila per dipingerci.":"This UV has a fixed image: remove it to paint on it.","Fondo":"Background","Livello 1":"Layer 1","Oggetto":"Object","Materiale":"Material","Nel file non ho trovato facce.":"No faces found in the file.","Il modello non ha coordinate UV: per dipingerlo servono le UV.":"The model has no UV coordinates: UVs are needed to paint it.","Il livello è bloccato: togli il lucchetto per cambiargli la maschera.":"The layer is locked: unlock it to change its mask.","Calcolo in corso…":"Calculating…","Il calcolo non è riuscito.":"The calculation failed.","Tondo base":"Basic round","Spatola":"Palette knife","Tondo morbido":"Soft round","punta rotonda":"round tip","larga e stretta":"wide and narrow","da Photoshop":"from Photoshop","sfumature":"soft shading","trascina il colore":"drags the color","Il livello attivo è nascosto: rendilo visibile per dipingerci.":"The active layer is hidden: show it to paint on it.","Il livello è bloccato: togli il lucchetto per dipingerci.":"The layer is locked: unlock it to paint on it.","Questa regolazione non ha una maschera: aggiungila per dipingerci.":"This adjustment has no mask: add one to paint on it.","mouse (penna non ancora rilevata)":"mouse (pen not detected yet)","penna":"pen","dito":"finger","destro":"right","gomma":"eraser","centrale":"middle","La rotazione segue l’ultimo tratto: dipingi e poi ruota.":"Rotation follows the last stroke: paint, then rotate.","La rotazione torna attorno al centro della vista.":"Rotation is back around the centre of the view.","Vista UV":"UV view","Dimensione":"Size","Flusso":"Flow","Spaziatura":"Spacing","Durezza":"Hardness","Stabilizzazione":"Stabilization","Pressione della penna":"Pen pressure","Minimo":"Minimum","Curva":"Curve","morbida":"soft","dura":"hard","lineare":"linear","Angolo della punta":"Tip angle","Orientamento":"Orientation","Fisso":"Fixed","Inclinazione della penna":"Pen tilt","Segue il tratto":"Follows the stroke","Direzione iniziale":"Initial direction","Angolo":"Angle","Variazione":"Jitter","Seconda punta":"Dual tip","Moltiplica":"Multiply","Scurisci":"Darken","Brucia lineare":"Linear Burn","Miscela dura":"Hard Mix","Colore brucia":"Color Burn","Sovrapponi":"Overlay","Scala":"Scale","Dispersione":"Scatter","Variazione del colore":"Color jitter","Saturazione":"Saturation","Luminosità":"Lightness","Clic su un colore del modello: vengono selezionate le zone di colore simile.":"Click a color on the model: areas of similar color are selected.","Disegna un contorno partendo dal modello: viene selezionato ciò che vedi al suo interno.":"Draw an outline starting on the model: what you see inside it is selected.","Scolora":"Screen","Luce soffusa":"Soft Light","Scherma colore":"Color Dodge","Scherma lineare":"Linear Dodge","Brucia colore":"Color Burn","Schiarisci":"Lighten","Saturaz.":"Saturation","Mezzitoni":"Midtones","Uscita nero":"Output black","Uscita bianco":"Output white","Ombre":"Shadows","Luci":"Highlights","Toni":"Tones","Ciano–Rosso":"Cyan–Red","Magenta–Verde":"Magenta–Green","Giallo–Blu":"Yellow–Blue","Mantieni la luminosità":"Preserve luminosity","Grigio":"Gray","Rosso":"Red","Verde":"Green","Blu":"Blue","Uscita":"Output","Costante":"Constant","Monocromatico":"Monochrome","Curva: trascina i punti, clic per aggiungerne, doppio clic per toglierli":"Curve: drag the points, click to add one, double-click to remove it","Azzera curva":"Reset curve","Stai dipingendo sulla maschera: il bianco mostra, il nero nasconde.":"You are painting on the mask: white shows, black hides.","Maschera del livello: clic sulla sua miniatura per dipingerla.":"Layer mask: click its thumbnail to paint on it.","Apri il gruppo":"Open the group","Chiudi il gruppo":"Close the group","Colore del gruppo: clic per cambiarlo":"Group color: click to change it","Nascondi il gruppo":"Hide the group","Mostra il gruppo":"Show the group","Nome del gruppo":"Group name","Sblocca il gruppo":"Unlock the group","Blocca il gruppo":"Lock the group","Nome del livello":"Layer name","Nascondi il livello":"Hide the layer","Mostra il livello":"Show the layer","Fondi se attivo":"Blend If active","Maschera: clic per dipingerci. Il nero nasconde, il bianco mostra":"Mask: click to paint on it. Black hides, white shows","Sblocca il livello":"Unlock the layer","Blocca il livello: non ci si può dipingere":"Lock the layer: it cannot be painted on","Stai dipingendo su questa UV":"You are painting on this UV","Dipingi su questa UV":"Paint on this UV","Colore di questa UV: clic per cambiarlo":"Color of this UV: click to change it","Immagine fissa":"Fixed image","Ha i suoi livelli: clicca la matita per tornarci":"It has its own layers: click the pencil to go back to it","Porta sopra":"Bring above","Porta sotto":"Send below","Normal map caricata: la usano occlusione e curvatura":"Normal map loaded: occlusion and curvature use it","Questo modello ha una sola UV: l’immagine fissa va su una UV diversa da quella che dipingi.":"This model has only one UV: the fixed image goes on a UV other than the one you paint.","Su questa UV stai dipingendo: seleziona un’altra riga per l’immagine fissa.":"You are painting on this UV: select another row for the fixed image.","Questa UV ha già dei livelli dipinti: l’immagine fissa va su una UV non dipinta.":"This UV already has painted layers: the fixed image goes on an unpainted UV.","Non riesco a leggere questa immagine.":"I can't read this image.","Almeno un livello deve restare.":"At least one layer must remain.","Per ora si uniscono solo due livelli di pittura, e quello sotto non deve avere una maschera.":"For now only two paint layers can be merged, and the one below must not have a mask.","Il livello sotto è bloccato.":"The layer below is locked.","Una regolazione non ha colori da invertire.":"An adjustment has no colors to invert.","Pennello sulla superficie: ogni colpo segue la forma del modello.":"Surface brush: each dab follows the shape of the model.","Pennello proiettato dalla vista, come prima.":"Brush projected from the view, as before.","Il pennello resta sulla superficie sotto il suo centro.":"The brush stays on the surface under its centre.","Il pennello colora tutto ciò che copre, come prima.":"The brush colors everything it covers, as before.","Questo FBX è in formato testo: esportalo in binario, che è il formato normale di Blender.":"This FBX is in text format: export it as binary, Blender's normal format.","Non sembra un file FBX.":"This doesn't look like an FBX file.","FBX: contenuto che non so leggere.":"FBX: content I can't read.","Nel file FBX non ho trovato oggetti.":"No objects found in the FBX file.","Senza materiale":"No material","Nel file FBX non ho trovato mesh con facce.":"No meshes with faces found in the FBX file.","non riesco a leggere questo file.":"I can't read this file.","Questo .abr è in un formato vecchio: salvalo di nuovo da una versione recente di Photoshop.":"This .abr is in an old format: save it again from a recent version of Photoshop.","Nel file non ho trovato pennelli.":"No brushes found in the file.","Nel file c’è un dato che non so leggere.":"The file contains data I can't read.","Nel file non ho trovato pennelli che so usare.":"No brushes I can use were found in the file.","Pennelli importati, ma non sono riuscito a tenerli per la prossima apertura.":"Brushes imported, but I couldn't keep them for the next start.","Non riesco a leggere questo file .abr.":"I can't read this .abr file.","Non ci sono pennelli importati.":"There are no imported brushes.","Pennelli importati tolti.":"Imported brushes removed.","Dove dipinge il pennello":"Where the brush paints","ovunque":"everywhere","su ciò che guarda in alto":"on what faces up","su ciò che guarda in basso":"on what faces down","negli incavi":"in cavities","sui bordi":"on edges","Ampiezza":"Range","Contrasto":"Contrast","Preparo la mappa del modello…":"Preparing the model map…","Aspetto del programma":"Appearance","Colore principale":"Main color","Sfondo della vista 3D":"3D view background","Tono dei pannelli":"Panel tone","Scuro":"Dark","Grigio medio":"Medium gray","Ripristina":"Reset","Testo copiato: incollalo in chat.":"Text copied: paste it in the chat.","Ultima copia automatica":"Latest automatic copy","Progetti recenti":"Recent projects","Ancora nessuno. I progetti compaiono qui dopo il primo salvataggio su file.":"None yet. Projects appear here after the first save to a file.","Qui dentro Claude i progetti si aprono dal loro file .zip.":"Inside Claude, projects are opened from their .zip file.","Mostra all’avvio":"Show at startup","Ripreso il lavoro salvato in automatico.":"Resumed the automatically saved work.","Non sono riuscito a riaprire la copia automatica.":"I couldn't reopen the automatic copy.","Nuovo progetto":"New project","Scegli un file OBJ o FBX…":"Choose an OBJ or FBX file…","Nessun file scelto: uso il modello di prova qui sotto.":"No file chosen: using the sample model below.","Scegli un’immagine…":"Choose an image…","Facoltativa. Diventa il primo livello e decide la risoluzione.":"Optional. It becomes the first layer and sets the resolution.","Texture di partenza":"Starting texture","Per ogni materiale. Più è alta, più dettaglio e più memoria.":"For each material. The higher it is, the more detail and memory.","Presa dalla texture.":"Taken from the texture.","Crea il progetto":"Create project","Nome del file":"File name","Salvataggio automatico":"Autosave","Dopo aver scelto dove salvarlo, Ctrl S e il salvataggio automatico scrivono sempre su questo file.":"Once you choose where to save it, Ctrl S and autosave always write to this file.","Scegli dove salvare…":"Choose where to save…","Esporta le texture":"Export textures","Formato":"Format","PSD a livelli":"Layered PSD","Cosa esportare: ogni voce diventa un file separato":"What to export: each item becomes a separate file","Il PNG contiene la pittura così come la vedi. Il PSD tiene i livelli separati; l’effetto delle regolazioni resta solo nell’immagine unita.":"The PNG contains the painting as you see it. The PSD keeps the layers separate; the effect of adjustments stays only in the merged image.","Questo lavoro non è salvato in un file. Resta nella copia automatica e lo ritrovi alla prossima apertura, ma conviene salvarlo.":"This work is not saved to a file. It stays in the automatic copy and you will find it at the next start, but it is best to save it.","Chiudere PAN?":"Close PAN?","Esci senza salvare":"Quit without saving","Salva ed esci":"Save and quit","Esci":"Quit","Salva il progetto…":"Save project…","Illuminato":"Lit","Normali":"Normals","Reticolo":"Wireframe","Reticolo (W)":"Wireframe (W)","Non sono riuscito a salvare.":"I couldn't save.","Salvato uno zip con una PNG per materiale.":"Saved a zip with one PNG per material.","Non sono riuscito a salvare il file.":"I couldn't save the file.","Salvato uno zip con un PSD per materiale.":"Saved a zip with one PSD per material.","Non sono riuscito a salvare il PSD.":"I couldn't save the PSD.","Progetto di PAN":"PAN project","Questo file non è un progetto salvato da qui, oppure è danneggiato.":"This file is not a project saved from here, or it is damaged.","Salvataggio automatico sul file spento.":"Autosave to the file is off.","Non sono riuscito a salvare il progetto.":"I couldn't save the project.","Non sono riuscito a caricare le punte dei pennelli.":"I couldn't load the brush tips.","oggi":"today","ieri":"yesterday","modello":"model","linea":"line","spezzata":"polyline","sotto":"below","sopra":"above","progetto":"project"," alle ":" at "," copia":" copy","Livello ":"Layer ","Gruppo ":"Group ","incl. ":"tilt "," · tasto ":" · button ","Illuminato (1)":"Lit (1)","Colore (2)":"Color (2)","Normali (3)":"Normals (3)","oggetto":"object","materiale":"material","deseleziona":"deselects","Il livello Fondo qui nasce nascosto, per lasciar vedere quello che c’è sotto.":"The Background layer starts hidden here, to let you see what is underneath.","Ho nascosto il livello Fondo, che la copriva.":"I hid the Background layer, which was covering it."}),I18N_FR=[[" regolazioni non sono nel file come livelli: il loro effetto resta solo nell’immagine unita."," adjustments are not in the file as layers: their effect stays only in the merged image."],["» è la base che si ripete: caricane la texture con Immagine fissa nella scheda UV","» is the repeating base: load its texture with Fixed image in the UV tab"],[" Il livello Fondo qui nasce nascosto, per lasciar vedere quello che c’è sotto."," The Background layer starts hidden here, to let you see what is underneath."],[". Se scegli un altro posto, i salvataggi successivi andranno lì.",". If you choose another place, later saves will go there."],["Mappa pronta: ora il pennello dipinge solo negli incavi.","Map ready: the brush now paints only in cavities."],[": è stato spostato o cancellato. L’ho tolto dai recenti."," any more: it was moved or deleted. I removed it from the recent list."],["Mappa pronta: ora il pennello dipinge solo sui bordi.","Map ready: the brush now paints only on edges."],["» non ha coordinate UV: per dipingerla servono le UV.","» has no UV coordinates: UVs are needed to paint it."],["La texture è più grande del massimo: verrà ridotta a ","The texture is larger than the maximum: it will be reduced to "],[" Ho nascosto il livello Fondo, che la copriva."," I hid the Background layer, which was covering it."],[" da qui. Aprilo con File → Apri un progetto…"," from here. Open it with File → Open a project…"],["Ci sono modifiche non ancora salvate in ","There are unsaved changes in "],[": parte dopo il primo Salva il progetto.",": it starts after the first Save project."],[". Ho riconosciuto due UV: dipingi su «",". I recognised two UVs: paint on «"],["»: disponibile per Mappe e Particelle.","»: occlusion and curvature will use it."],["Salvataggio automatico sul file ogni ","Autosave to the file every "],["C’è un lavoro salvato in automatico (","There is automatically saved work ("],[" · aggiornata dopo l’installazione"," · updated after installation"],["Errore di avvio della grafica: ","Graphics failed to start: "],["Simmetria (clic per attivarla)","Symmetry (click to turn it on)"],["Immagine fissa caricata su «","Fixed image loaded on «"],["»: si vede sotto la pittura.","»: it shows under the painting."],["La più vicina alla texture (","The closest to the texture ("],[": non ci si può dipingere",": it cannot be painted on"],["Normal map caricata per «","Normal map loaded for «"],["Il progetto è salvato in ","The project is saved in "],[" (salvataggio automatico)"," (autosave)"],[": maschera del livello «",": mask on layer «"],[", copia automatica alle ",", automatic copy at "],["» non ha una normal map.","» has no normal map."],[". I salvataggi vanno in ",". Saves go to "],["Non riesco a riaprire ","I can't reopen "],["Non riesco a scrivere ","I can't write "],["Aggiunto alla scena: ","Added to the scene: "],[" triangoli in tutto, "," triangles in total, "],["Salvato uno zip con ","Saved a zip with "],["Progetto salvato in ","Project saved to "],[", con le normal map",", using the normal maps"],["Simmetria X: attiva","Symmetry X: on"],["Simmetria Y: attiva","Symmetry Y: on"],["Simmetria Z: attiva","Symmetry Z: on"],["Modello caricato: ","Model loaded: "],["copia automatica, ","automatic copy, "],["Progetto aperto: ","Project opened: "],["PSD salvato. Le ","PSD saved. The "],[": nuovo livello",": new layer"],[" file separati."," separate files."],[" materiali da "," materials at "],[" salvato alle "," saved at "],["Il materiale «","The material «"],["Non trovo più ","I can't find "],["File attuale: ","Current file: "],["Maschera di ","Mask of "],["», mentre «","», while «"],["Texture di ","Texture of "],[" pennelli: "," brushes: "],[" oggetti, "," objects, "],["Importati ","Imported "],["Fondi se: ","Blend If: "],[", texture ",", texture "],["La mesh «","The mesh «"],["Salva in ","Save to "],["Opzioni: ","Options: "],["Versione ","Version "],["versione ","version "],["Colore #","Color #"],["Totale ","Total "],["Maiusc+","Shift+"],[", file ",", file "]],I18N_SHORT=[[' minuti',' minutes'],[' materiali',' materials'],[' oggetti',' objects'],[' alle ',' at ']];
 Object.assign(I18N_EN,{
  'Interseca':'Intersect',
  'Trascina per sfumare. Maiusc vincola a 45°. Esc annulla.':'Drag to apply a gradient. Shift snaps to 45°. Esc cancels.',
@@ -2653,7 +2660,7 @@ const VS_SCENE=MESH_IN+'layout(location=6)in vec4 aJoin0;layout(location=7)in ve
 const GL_VIS='uniform sampler2D uState;in vec2 vId;bool hid(){return texelFetch(uState,ivec2(int(vId.x+.5),0),0).r<.5||texelFetch(uState,ivec2(int(vId.y+.5),1),0).r<.5;}\n';
 const FS_SCENE=HEAD+GL_VIS+`uniform int uPeel;
 uniform highp sampler2D uPriorZ,uPriorColor;
-uniform sampler2D uLayer,uNm,uMap,uOther;uniform int uView,uHasNm,uOtherOn,uOtherPm;uniform float uRep;uniform vec3 uL,uBase,uLc,uLc2;uniform vec4 uEyeF;uniform vec4 uLk;uniform sampler2D uBl,uAx;uniform int uCm;uniform vec4 uCmA,uCmE,uAxOn,uCmT;uniform vec3 uCmR,uCmG,uCmB;uniform vec3 uL2,uP2,uRim;uniform vec2 uP2k;uniform highp sampler2DShadow uShd;uniform mat4 uLVP;uniform vec4 uShP;centroid in vec2 vSurface;in vec2 vUv;in vec2 vUv2;in vec3 vN;in vec3 vP;out vec4 o;
+uniform sampler2D uLayer,uNm,uMap,uOther;uniform int uView,uHasNm,uOtherOn,uOtherPm;uniform float uRep;uniform vec3 uL,uBase,uLc,uLc2;uniform vec4 uEyeF;uniform vec4 uLk;uniform sampler2D uBl,uAx;uniform int uCm;uniform vec4 uCmA,uCmE,uAxOn,uCmT;uniform vec3 uCmR,uCmG,uCmB,uToneR,uToneG,uToneB;uniform vec3 uL2,uP2,uRim;uniform vec2 uP2k;uniform highp sampler2DShadow uShd;uniform mat4 uLVP;uniform vec4 uShP;centroid in vec2 vSurface;in vec2 vUv;in vec2 vUv2;in vec3 vN;in vec3 vP;out vec4 o;
 float shadowF(vec3 Ng,vec3 Ln,float shift){if(uShP.x<.5)return 1.;float nl=dot(Ng,Ln);if(nl<=0.)return 1.;vec4 q=uLVP*vec4(vP+Ng*uShP.z+cross(Ng,Ln)*shift*uShP.z*16.,1.);vec3 s=q.xyz*.5+.5;if(any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.))))return 1.;float a=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)a+=texture(uShd,vec3(s.xy+vec2(float(i),float(j))*uShP.y*1.5,s.z-.0008));return mix(1.,a/9.,smoothstep(0.,.15,nl));}
 float cmV(vec3 p,float L){return clamp(p.x+(p.y-p.x)*pow(max(L,0.),p.z),0.,1.);}
 // Evaluate direct and hemispherical light in linear space. Offset is signed.
@@ -2888,6 +2895,7 @@ void main(){surfaceFootprint();if(hid())discard;vec4 cc=viewportColour();if(uOth
  vec3 c=cc.a>0.?cc.rgb/cc.a:uBase;
  vec4 t=uHasNm==1?surfaceSample(uNm):vec4(0.);
  vec4 mm=vec4(.5,0.,1.,1.);if(uCm>0){float Lc=(max(max(c.r,c.g),c.b)+min(min(c.r,c.g),c.b))*.5;vec2 bw=texture(uBl,vSurface).rg;float bl=bw.g>.002?bw.r/bw.g:Lc;mm=vec4(clamp(.5+uCmA.x*(bl-Lc),0.,1.),cmV(uCmR,Lc),cmV(uCmG,Lc),cmV(uCmB,Lc));if(uAxOn.x+uAxOn.y+uAxOn.z+uAxOn.w>.5){vec4 av=surfaceSample(uAx);if(uAxOn.x>.5)mm.y=av.r;if(uAxOn.y>.5)mm.z=av.g;if(uAxOn.z>.5)mm.w=av.b;if(uAxOn.w>.5)mm.x=av.a;}
+  mm.yzw=vec3(cmV(uToneR,mm.y),cmV(uToneG,mm.z),cmV(uToneB,mm.w));
   if(uCmT.x<.5)mm.x=.5;if(uCmT.y<.5)mm.y=0.;if(uCmT.z<.5)mm.z=1.;if(uCmT.w<.5)mm.w=0.;}
  if(uView==1){vec3 N=normalize(vN);if(t.a>.5){vec3 d1=dFdx(vP),d2=dFdy(vP);vec2 u1=dFdx(vUv),u2=dFdy(vUv);vec3 p2=cross(d2,N),p1=cross(N,d1),T=p2*u1.x+p1*u2.x,B=p2*u1.y+p1*u2.y;float m=max(dot(T,T),dot(B,B));
    if(m>1e-30){vec3 Tt=cross(B,N);if(dot(Tt,T)<0.)Tt=-Tt;float tl=dot(Tt,Tt);if(tl>1e-30){Tt*=inversesqrt(tl);vec3 Bt=cross(N,Tt);if(dot(Bt,B)<0.)Bt=-Bt;vec3 q=t.xyz*2.-1.;N=normalize(Tt*q.x+Bt*q.y+N*max(q.z,.05));}}}
@@ -3249,18 +3257,30 @@ const FS_MERGE=HEAD+'uniform sampler2D uPrev,uL,uMask,uProc;uniform int uMode,uH
  'void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 Lw=texelFetch(uPrev,ip,0),U=texelFetch(uL,ip,0);float a=U.a*uOp*texture(uProc,(vec2(ip)+.5)/vec2(textureSize(uPrev,0))).r*(uHasMask==1?texelFetch(uMask,ip,0).r:1.)*(uClip==1?Lw.a:1.);vec3 c=mix(U.rgb,bm(Lw.rgb,U.rgb,uMode),Lw.a);float oa=a+Lw.a*(1.-a);o=oa>0.?vec4((c*a+Lw.rgb*Lw.a*(1.-a))/oa,oa):vec4(0.);}';
 
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function bakePriority(fragment){
+ return fragment.replace('void main(){',`uniform sampler2D uVisible;
+ uniform mat4 uCamera;uniform vec3 uLook,uOrigin;uniform float uSpan;
+ void main(){
+  vec4 projected=uCamera*vec4(vPos,1.);
+  vec2 uv=projected.xy/max(1e-8,projected.w)*.5+.5;
+  float depth=dot(vPos-uOrigin,uLook);
+  float nearZ=texture(uVisible,uv).r;
+  bool seen=projected.w>0.&&all(greaterThanEqual(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))&&nearZ>0.&&abs(depth-nearZ)<.012*uSpan;
+  gl_FragDepth=(seen?.25:.75)+.2*clamp(dot(vNrm,uLook),-1.,1.);
+ `);
+}
 const FS_GDN=HEAD+`in vec3 vPos;in vec3 vNrm;uniform sampler2D uNm;uniform float uDetail;out vec4 o;
 void main(){vec3 N=normalize(vNrm);vec4 t=texelFetch(uNm,ivec2(gl_FragCoord.xy),0);o=vec4(0.);if(t.a<.5)return;vec3 T=dFdx(vPos),B=dFdy(vPos);T-=N*dot(N,T);B-=N*dot(N,B);if(dot(T,T)<1e-24||dot(B,B)<1e-24)return;
  T=normalize(T);B-=T*dot(T,B);if(dot(B,B)<1e-24)return;vec3 m=t.xyz*2.-1.;m.xy*=uDetail;o=vec4(normalize(T*m.x+normalize(B)*m.y+N*max(m.z,.05))*.5+.5,1.);}`;
-const VS_GVIEW=MESH_IN+'uniform mat4 uVP;uniform vec3 uEye,uFwd;out vec3 vN;out vec3 vF;out vec2 vUv;out vec2 vId;out float vW;void main(){vF=aFn;vN=aNrm;vUv=aUv;vId=aId;gl_Position=uVP*vec4(aPos,1.);vW=dot(aPos-uEye,uFwd);}';
+const VS_GVIEW=MESH_IN+'uniform float uRadius;uniform mat4 uVP;uniform vec3 uEye,uFwd;out vec3 vN;out vec3 vF;out vec2 vUv;out vec2 vId;out float vW;void main(){vF=aFn;vN=aNrm;vUv=aUv;vId=aId;gl_Position=uVP*vec4(aPos,1.);vW=dot(aPos-uEye,uFwd)/uRadius;}';
 const FS_GVIEW=HEAD+GL_VIS+'uniform sampler2D uD;uniform int uHasD;uniform vec3 uFwd;in vec3 vN;in vec3 vF;in vec2 vUv;in float vW;out vec4 o;void main(){vec3 N=normalize(vN);if(hid()||dot(N,uFwd)>.12)discard;if(uHasD==1){vec4 d=texture(uD,vUv);if(d.a>.5)N=normalize(d.xyz*2.-1.);}o=vec4(N,vW);}';
-const FS_GACC=HEAD+`uniform sampler2D uP,uG,uN,uD,uPrev;uniform highp sampler2D uV;uniform mat4 uVP;uniform vec3 uEye,uFwd,uX,uY;uniform float uScale,uRad,uFine,uReach;uniform int uHasD;out vec4 o;
+const FS_GACC=HEAD+`uniform sampler2D uP,uG,uN,uD,uPrev;uniform highp sampler2D uV;uniform mat4 uVP;uniform vec3 uEye,uFwd,uX,uY;uniform float uScale,uRad,uFine,uReach,uRadius;uniform int uHasD;out vec4 o;
 void main(){o=texelFetch(uPrev,ivec2(gl_FragCoord.xy),0);ivec2 ip=ivec2(gl_FragCoord.xy*uScale);vec4 P=texelFetch(uP,ip,0);if(P.a<=0.)return;
  vec3 Ng=normalize(texelFetch(uG,ip,0).xyz),d=-uFwd;if(dot(Ng,texelFetch(uN,ip,0).xyz)<0.)Ng=-Ng;float cg=dot(Ng,d);if(cg<=.12)return;
  vec3 N=normalize(texelFetch(uN,ip,0).xyz);if(uHasD==1){vec4 q=texelFetch(uD,ip,0);if(q.a>.5)N=normalize(q.xyz*2.-1.);}
  // Confronto di profondità corretto per la pendenza del piano ricevente.
  float w=max(dot(N,d),0.);vec2 uv=(uVP*vec4(P.xyz,1.)).xy*.5+.5;
- float mine=dot(P.xyz-uEye,uFwd);vec4 v0=texture(uV,uv);
+ float mine=dot(P.xyz-uEye,uFwd)/uRadius;vec4 v0=texture(uV,uv);
  vec2 dims=vec2(textureSize(uV,0)),grid=uv*dims-.5,frac=fract(grid);
  vec2 slope=vec2(dot(Ng,uX),dot(Ng,uY))/cg;
  float lit=0.;
@@ -3288,13 +3308,13 @@ void main(){o=texelFetch(uPrev,ivec2(gl_FragCoord.xy),0);ivec2 ip=ivec2(gl_FragC
   if(n>0.){o.z+=k/n*cg*cg;o.w+=cg*cg;}
  }
 }`;
-const FS_GFIN=HEAD+`uniform sampler2D uA,uP;uniform int uKind,uMask,uAlpha;uniform vec2 uYr;uniform float uGain,uStrength;uniform int uSoft;out vec4 o;
+const FS_GFIN=HEAD+`uniform sampler2D uA,uP;uniform int uKind,uMask,uAlpha;uniform vec2 uYr;uniform float uGain,uStrength,uRadius;uniform int uSoft;out vec4 o;
 void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec4 P=texelFetch(uP,ip,0);vec2 uv=gl_FragCoord.xy/vec2(textureSize(uP,0)),px=1./vec2(textureSize(uA,0));float v=1.;
  if(uKind!=2){
   vec4 s=vec4(0.);int r=uSoft;
   for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++){
    vec2 t=uv+vec2(x,y)*px;
-   vec3 delta=texture(uP,t).xyz-P.xyz;
+   vec3 delta=(texture(uP,t).xyz-P.xyz)/uRadius;
    float spatial=1./(1.+float(x*x+y*y));
    s+=texture(uA,t)*spatial/(1.+dot(delta,delta)*2400.);
   }
@@ -3736,6 +3756,7 @@ function parkSet(defer=false){
  nbDrop();NB.dn=NB.stale=true;
  p.colour={tex:comp[cIdx],fbo:cfbo[cIdx]};comp[cIdx]=cfbo[cIdx]=null;
  p.coverage=coverageTex;coverageTex=null;p.nmap=nmapT;nmapT=null;
+ p.normalSource=scene.materials[scene.cur].nimg;p.normalSize=R;
  p.snapshot=scene.other?.snap?scene.other.tex:null;if(p.snapshot)scene.other=null;
  p.sel=hasSel?sel:null;if(p.sel)sel=null;
  bakeMap={};hasSel=false;
@@ -3771,7 +3792,7 @@ function activateBake(b,keepRelief=false){
  prepareTileBounds();
 }
 function useSet(i,painting=false){
- const p=scene.sets[i],old=scene.cur,prior=mesh;
+ const p=scene.sets[i],old=scene.cur,prior=mesh,priorView=viewMode;
  scene.cur=i;p.blank=false;
  if(p.uv!=null&&p.uv!==scene.uvPaint&&scene.uvs[p.uv]){
   scene.uvPaint=p.uv;
@@ -3801,7 +3822,13 @@ function useSet(i,painting=false){
  }
  for(const key of ['colour','packed','blur','normal'])if(p[key]){freeSurf(p[key]);p[key]=null;}
  if(p.snapshot){gl.deleteTexture(p.snapshot);p.snapshot=null;}
- if(p.nmap){gl.deleteTexture(p.nmap);p.nmap=null;}
+ // A parked normal belongs to this material. Only an import, removal
+ // or resize needs another canvas conversion and a full GPU upload.
+ const image=scene.materials[i].nimg;
+ const reuseNormal=p.nmap&&image&&p.normalSource===image&&p.normalSize===R;
+ if(p.nmap&&!reuseNormal)gl.deleteTexture(p.nmap);
+ nmapT=reuseNormal?p.nmap:null;
+ p.nmap=p.normalSource=null;
  coverageTex=p.coverage||null;coverageSize=R;p.coverage=null;
  if(p.sel){if(sel)freeSurf(sel);sel=p.sel;p.sel=null;hasSel=true;}
  else{
@@ -3809,7 +3836,12 @@ function useSet(i,painting=false){
   selClear();
  }
  if(uvMode)setMesh(mesh.src);
- uploadNormals();activateBake(cached);bakeMap=p.bakes;
+ if(!reuseNormal)uploadNormals();
+ else{resetParticleRelief();queueMicrotask(particleLabels);dropBakes();dirty=true;}
+ activateBake(cached);bakeMap=p.bakes;
+ if(priorView>4&&bakeMap[MAP_KEYS[priorView-5]]){
+  viewMode=priorView;$('#viewSel').value=String(viewMode);
+ }
  if(!layers.length){
   stackBusy++;
   try{resetLayers();stackBlank();stackPaint(layers[active]);compose();}finally{stackBusy--;}
@@ -3884,8 +3916,8 @@ function pointSet(m){
   if(id<255||scene.sets.length<256){
    // Leggi anche la fascia coperta dalla punta prima di iniziare la
    // proiezione. Sui display Retina può attraversare due confini per asse.
-   if((R>=2048||id-1!==scene.cur)&&$('#optAcross').checked){
-    const r=Math.min(dabSide-1,B.size*dpr*tipK()+(R>=2048?96:8));
+   if((is3()||R>=2048||id-1!==scene.cur)&&$('#optAcross').checked){
+    const r=Math.min(dabSide-1,B.size*dpr*tipK()+(is3()||R>=2048?96:8));
     const x0=Math.floor(Math.max(0,m.gx-r)/dabSide)*dabSide;
     const y0=Math.floor(Math.max(0,m.gy-r)/dabSide)*dabSide;
     const x1=Math.min(W-1,m.gx+r),y1=Math.min(H-1,m.gy+r),depth=is3();
@@ -4320,24 +4352,102 @@ function readScreenDepth(x,y,w,h,out){
  gl.readPixels(x,y,w,h,gl.RGBA,gl.FLOAT,depthReadback);
  for(let i=0;i<w*h;i++)out[i]=depthReadback[i*4];
 }
-function dabBlock(x,y,depth){
+function syncDabView(){
  if(dabRevision!==viewDepthRevision){dabBlocks.forEach(recycleDabBlock);dabBlocks.clear();dabRevision=viewDepthRevision;}
+}
+function newDabBlock(w,h){
+ if(dabBlocks.size>=16){
+  const first=dabBlocks.keys().next().value;
+  recycleDabBlock(dabBlocks.get(first));dabBlocks.delete(first);
+ }
+ const b=dabPool.pop()||{rgba:new Uint8Array(dabSide*dabSide*4)};
+ b.w=w;b.h=h;
+ return b;
+}
+// One bounded, asynchronous screen read ahead of the pointer. Neither the
+// brush nor picking waits for a speculative read. A camera change invalidates
+// the result, and a real hit always wins over a sample still in flight.
+const dabAhead={slot:null,job:null,disabled:false,hits:0,misses:0,max:0};
+function warmDabView(){
+ const a=dabAhead;
+ if(a.disabled||(!a.job&&!hoverM))return;
+ const pack=gl.PIXEL_PACK_BUFFER;
+ try{
+  if(a.job?.stale){
+   // A stroke, orbit or redraw may have put new GPU work behind this
+   // fence. Wait for that work too before mapping a speculative buffer.
+   gl.deleteSync(a.job.fence);
+   a.job.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+   if(!a.job.fence)throw Error('sync');
+   a.job.stale=false;gl.flush();return;
+  }
+  if(a.job){
+   const {fence,key,w,h,rev}=a.job,state=gl.clientWaitSync(fence,0,0);
+   if(state===gl.TIMEOUT_EXPIRED)return;
+   gl.deleteSync(fence);a.job=null;
+   if(state===gl.WAIT_FAILED)throw Error('fence');
+   syncDabView();
+   if(!depthDirty&&rev===dabRevision&&!dabBlocks.has(key)){
+    const b=newDabBlock(w,h);
+    b.z??=new Float32Array(dabSide*dabSide);
+    gl.bindBuffer(pack,a.slot);
+    gl.getBufferSubData(pack,0,b.rgba,0,w*h*4);
+    if(compactDepth)gl.getBufferSubData(pack,4*w*h,b.z,0,w*h);
+    else{
+     depthReadback??=new Float32Array(4*dabSide*dabSide);
+     gl.getBufferSubData(pack,4*w*h,depthReadback,0,4*w*h);
+     for(let i=0;i<w*h;i++)b.z[i]=depthReadback[i*4];
+    }
+    gl.bindBuffer(pack,null);
+    b.hasDepth=true;b.prefetched=true;dabBlocks.set(key,b);
+   }
+  }
+  if(!hoverM||depthDirty||noModel||uvMode||fileBusy||!scene.sets||document.hidden||
+     (mode&&mode!=='paint')||!['brush','eraser'].includes(tool)||!is3()||!$('#optAcross').checked||
+     !gl.fenceSync||!gl.getBufferSubData||gl.isContextLost())return;
+  syncDabView();
+  const {gx,gy}=hoverM,s=dabSide,r=Math.min(s-1,Math.ceil(B.size*dpr*tipK()+96));
+  // Nearest first. A 3x3 neighbourhood fits inside the 16-block LRU.
+  let best=Infinity,x,y;
+  for(let i=Math.max(0,Math.floor((gx-r)/s)*s);i<Math.min(W,gx+r);i+=s)
+   for(let j=Math.max(0,Math.floor((gy-r)/s)*s);j<Math.min(H,gy+r);j+=s){
+    if(dabBlocks.has(j*W+i))continue;
+    const d=(i+s/2-gx)**2+(j+s/2-gy)**2;
+    if(d<best){best=d;x=i;y=j;}
+   }
+  if(x===undefined)return;
+  const w=Math.min(W-x,s),h=Math.min(H-y,s);
+  if(!a.slot){
+   a.slot=gl.createBuffer();if(!a.slot)throw Error('buffer');
+   gl.bindBuffer(pack,a.slot);gl.bufferData(pack,s*s*(compactDepth?8:20),gl.STREAM_READ);
+  }else gl.bindBuffer(pack,a.slot);
+  gl.bindFramebuffer(F,dfbo);
+  gl.readBuffer(gl.COLOR_ATTACHMENT1);gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
+  gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(x,y,w,h,compactDepth?gl.RED:gl.RGBA,gl.FLOAT,w*h*4);
+  gl.bindBuffer(pack,null);gl.bindFramebuffer(F,null);
+  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!fence)throw Error('sync');
+  a.job={fence,key:y*W+x,w,h,rev:dabRevision};gl.flush();
+ }catch{
+  gl.bindBuffer(pack,null);gl.bindFramebuffer(F,dfbo);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(F,null);
+  if(a.slot)gl.deleteBuffer(a.slot);
+  a.disabled=true;
+ }
+}
+function dabBlock(x,y,depth){
+ syncDabView();
  const key=y*W+x;
  let b=dabBlocks.get(key);
  if(b){
+  if(b.prefetched){b.prefetched=false;dabAhead.hits++;}
   dabBlocks.delete(key);dabBlocks.set(key,b);
   if(!depth||b.hasDepth)return b;
  }
- const w=Math.min(dabSide,W-x),h=Math.min(dabSide,H-y);
+ const w=Math.min(dabSide,W-x),h=Math.min(dabSide,H-y),start=performance.now();
  gl.bindFramebuffer(F,dfbo);
  try{
   if(!b){
-   if(dabBlocks.size>=16){
-    const first=dabBlocks.keys().next().value;
-    recycleDabBlock(dabBlocks.get(first));dabBlocks.delete(first);
-   }
-   b=dabPool.pop()||{rgba:new Uint8Array(dabSide*dabSide*4)};
-   b.w=w;b.h=h;
+   b=newDabBlock(w,h);b.prefetched=false;
    gl.readBuffer(gl.COLOR_ATTACHMENT1);
    gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b.rgba);
 
@@ -4349,7 +4459,10 @@ function dabBlock(x,y,depth){
    readScreenDepth(x,y,w,h,b.z);
    b.hasDepth=true;
   }
- }finally{gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(F,null);}
+ }finally{
+  gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(F,null);
+  dabAhead.misses++;dabAhead.max=Math.max(dabAhead.max,performance.now()-start);
+ }
  return b;
 }
 function dabPixel(gx,gy,depth=true){
@@ -4452,6 +4565,7 @@ function strokePages(run,pr,du){
 function strokeTarget(run,i){
  const material=scene.materials[i],p=scene.sets[i];
  if(!material?.visible||material.locked||!p||run.selected&&!p.sel)return null;
+ if(!p.bakes.ao&&tool==='brush'&&B.influence?.rows?.slice(0,3).some(a=>a[0]))return null;
  let a=run.sid&&p.layers.length?p.layers.findIndex(l=>l.sid===run.sid):p.active;
  if(run.sid&&p.layers.length&&a<0)return null;
  if(p.layers.length&&(!p.layers[a]||lyT(p.layers[a])!==run.key))a=p.layers.findLastIndex(l=>lyT(l)===run.key);
@@ -4517,7 +4631,8 @@ function parkDabs(c){
   strokeUV:c.strokeUV,ufbo:c.ufbo,comp:c.comp,cfbo:c.cfbo,scratch:c.scratch,below:c.below};
  // Clear both ping-pong targets now, not on the next pen-down.
  gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);
- for(const f of [...c.ufb3,c.ufbo]){gl.bindFramebuffer(F,f);gl.clear(gl.COLOR_BUFFER_BIT);}
+ if(c.u3Used)for(const f of c.ufb3){gl.bindFramebuffer(F,f);gl.clear(gl.COLOR_BUFFER_BIT);}
+ if(!c.uvClean){gl.bindFramebuffer(F,c.ufbo);gl.clear(gl.COLOR_BUFFER_BIT);}
  gl.bindFramebuffer(F,null);
 }
 function allocateStrokeWork(r){
@@ -4677,7 +4792,7 @@ function startStrokePage(page,run){
  for(const k in TD)if(TD[k] instanceof Uint8Array)TD[k]=new Uint8Array(TGA);
  ax={...ax,tex:null,fbo:null,sc:[],sf:[],r:0,on:[0,0,0,0],stale:true};
  CM={...CM,a:null,b:null,fa:null,fb:null,r:0,stale:true};
- NB={...NB,tex:null,fbo:null,vm:null,vl:null,T:null,G:null,res:0,stale:true,dn:true};
+ NB={...NB,seamKey:null,seamVao:null,seamVbo:null,tex:null,fbo:null,vm:null,vl:null,T:null,G:null,res:0,stale:true,dn:true};
  hc=[];hfbo=[];hIdx=-1;hR=0;
  const cached=takeBake(page.i,p.r);
  allocateStrokeWork(p.r);
@@ -4699,8 +4814,9 @@ function startStrokePage(page,run){
   active=layers.length;layers.push(l);page.created=l;
  }
  stackPaint(layers[active]);
- if(missingCond()||B.influence?.rows?.slice(0,3).some(a=>a[0])&&!bakeMap.ao)bakeGen('ao',false,0,null,true);
- else if(condOn(5))renderMix();
+ // Never run hundreds of bake passes inside a dab. Maps are prepared by
+ // the Maps panel or Paint only before the stroke begins.
+ if(condOn(5)&&bakeMap.ao)renderMix();
  studio.prepare();
 }
 function updateStrokePage(page,final,ops,capture){
@@ -4715,6 +4831,9 @@ function updateStrokePage(page,final,ops,capture){
    const [pr,du]=page.batches[page.done];
    dabPass3(pr,du,null,true);
   }
+  // With two materials the sole auxiliary workspace cannot be evicted.
+  // Its accumulated stroke already includes these samples.
+  if(scene.sets.length===2){page.batches.length=0;page.done=0;}
   if(!is3())tdLose('shared screen stroke');
   if(page.pending||!page.context){
    const tr=tdTake();TR=tr;
@@ -4776,6 +4895,7 @@ function releaseStrokePage(page,keep=false,commit=false){
 
   const old=NB;NB=c.NB;
   if(keepTex.has(NB.tex))NB.tex=NB.fbo=null;
+  if(NB.seamVao){gl.deleteVertexArray(NB.seamVao);gl.deleteBuffer(NB.seamVbo);}
   try{nbDrop();}finally{NB=old;}
   for(const l of c.layers)if(!p.layers.includes(l)){freeLayer(l);p.reg.delete(l);}
   page.context=null;page.created=null;page.done=0;
@@ -5701,10 +5821,14 @@ function uvDirection(){
  bakeMap.uvDir={tex,fbo};
 }
 function condReady(){
- if(S||noModel||!mesh)return;
- if(uvMode){if((COND.mask&3)&&!bakeMap.uvDir)uvDirection();return;}
- if(!missingCond()){if(condOn(5)&&scene.sets)renderMix();return;}
- bakeGen('ao',false,0,null,true);
+ if(S||noModel||!mesh)return false;
+ if(uvMode){if((COND.mask&3)&&!bakeMap.uvDir)uvDirection();return !missingCond();}
+ if(missingCond()){
+  say(LANG==='it'?'Ricalcola le mappe in Mappe prima di usare questo filtro.':'Rebake in Maps before using this filter.');
+  return false;
+ }
+ if(condOn(5)&&scene.sets)renderMix();
+ return true;
 }
 async function toggleCondition(mode){
  if(S)return;
@@ -5733,35 +5857,88 @@ function bakeGen(...args){
  let step;do{step=job.next();}while(!step.done);
  return step.value;
 }
-function* mapJob(kind,asMask,K,into,mapOnly,progress=false){if(S||!mesh||!GEN[kind])return false;if(uvMode)setUvMode(false);if(into){const ix=layers.indexOf(into);if(ix<0)return false;active=ix;}fixTarget();const la=layers[active];if(asMask&&effLock(la)){say('Il livello è bloccato: togli il lucchetto per cambiargli la maschera.',6000);return false;}
- // Snapshot the final tangent-space normal once, before accumulating views.
- let detail=null;
- if(kind!=='grad'&&mapOptions.normals&&mapOptions.normalStrength>0){
-  detail=mapOptions.panNormal?nbWith(()=>nbBake()?NB.tex:null):nmapT;
-  if(mapOptions.panNormal&&!detail)throw Error('Normal map PAN non disponibile');
+// Sample each material's own tangent space. Every visible object can still
+// cast contact shadows on every other object, including across UV sets.
+// Two faces may share a texel even within the same material. A bake can
+// only store one value there. Prefer the face turned toward the artist,
+// instead of letting the final triangle in the file overwrite it.
+function bakeUvPass(q,prefer){
+ const range=mesh.ranges?.[scene.cur];
+ const priority=prefer&&(!range||range.testSize!==R||range.shared);
+ gl.viewport(0,0,R,R);gl.useProgram(q.p);gl.uniform2f(q.u.uOff,0,0);
+ gl.bindVertexArray(mesh.vao);
+ if(!priority){if(q.u.uVisible)bind(3,maskT,q.u.uVisible);paintFaces();return;}
+ const rb=gl.createRenderbuffer();
+ try{
+  gl.bindRenderbuffer(gl.RENDERBUFFER,rb);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,R,R);
+  gl.framebufferRenderbuffer(F,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(q.u.uCamera,false,VP);gl.uniform3fv(q.u.uLook,fwd);gl.uniform3fv(q.u.uOrigin,eye);
+  gl.uniform1f(q.u.uSpan,meshBounds().r);bind(3,maskT,q.u.uVisible);paintFaces();
+ }finally{
+  gl.framebufferRenderbuffer(F,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,null);
+  gl.deleteRenderbuffer(rb);gl.disable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);
  }
- const br=Math.min(R,mapOptions.samples>=512?4096:mapOptions.samples<200?1024:2048),mkA=()=>{const tex=mkTex(br,br,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.LINEAR),fbo=mkFbo([tex]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return{tex,fbo};};let A=mkA(),B2=null,dn=null;
+}
+function bakeDetail(){
+ if(!mapOptions.normals||mapOptions.normalStrength<=0)return null;
+ const detail=mapOptions.panNormal?nbWith(()=>nbBake()?NB.tex:null):nmapT;
+ if(!detail){
+  if(mapOptions.panNormal)throw Error('Normal map PAN non disponibile');
+  return null;
+ }
+ const tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR),dn={tex,fbo:mkFbo([tex])};
+ gl.viewport(0,0,R,R);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ const q=P.bakeNormal??=prog(VS_UV,bakePriority(FS_GDN));gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.useProgram(q.p);
+ bind(0,detail,q.u.uNm);gl.uniform1f(q.u.uDetail,mapOptions.normalStrength);
+ bakeUvPass(q,true);gl.bindFramebuffer(F,null);
+ return dn;
+}
+function bakeView(q,dn,details){
+ if(!details?.size){
+  bind(0,dn?dn.tex:whiteT,q.u.uD);gl.uniform1i(q.u.uHasD,dn?1:0);drawMesh(q);return;
+ }
+ gl.useProgram(q.p);bind(7,stateT,q.u.uState);
+ gl.uniformMatrix4fv(q.u.uVP,false,VP);gl.uniform3fv(q.u.uEye,eye);gl.uniform3fv(q.u.uFwd,fwd);
+ gl.bindVertexArray(mesh.vao);
+ for(const [i,m] of scene.materials.entries())if(m.visible){
+  const d=details.get(i);
+  bind(0,d?.tex||whiteT,q.u.uD);gl.uniform1i(q.u.uHasD,d?1:0);paintFaces(i);
+ }
+}
+function* mapJob(kind,asMask,K,into,mapOnly,progress=false,details=null){if(S||!mesh||!GEN[kind])return false;if(uvMode)setUvMode(false);if(into){const ix=layers.indexOf(into);if(ix<0)return false;active=ix;}fixTarget();const la=layers[active];if(asMask&&effLock(la)){say('Il livello è bloccato: togli il lucchetto per cambiargli la maschera.',6000);return false;}
+ // Snapshot the final tangent-space normal once, before accumulating views.
+ let dn=kind==='grad'?null:details?details.get(scene.cur):bakeDetail();
+ const {r:radius,c:center}=meshBounds();
+ const range=mesh.ranges?.[scene.cur];
+ const resolve=progress&&(!range||range.testSize!==R||range.shared);
+ if(resolve){
+  gl.disable(gl.BLEND);gl.bindFramebuffer(F,bfbo[bIdx]);
+  bakeUvPass(P.bakeUV??=prog(VS_UV,bakePriority(FS_UV)),true);
+ }
+ try{
+ const br=Math.min(R,mapOptions.samples>=512?4096:mapOptions.samples<200?1024:2048),mkA=()=>{const tex=mkTex(br,br,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.LINEAR),fbo=mkFbo([tex]);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return{tex,fbo};};let A=mkA(),B2=null;
  if(kind!=='grad'){B2=mkA();
-  if(detail){const tex=mkTex(R,R,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);dn={tex,fbo:mkFbo([tex])};gl.viewport(0,0,R,R);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);const q=P.gdn;gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.useProgram(q.p);bind(0,detail,q.u.uNm);gl.uniform1f(q.u.uDetail,mapOptions.normalStrength);gl.bindVertexArray(mesh.vao);paintFaces();}
   const V=mapOptions.samples>=512?3072:mapOptions.samples<200?1024:2048,vt=mkTex(V,V,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST),rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,V,V);
   const vf=mkFbo([vt]);gl.framebufferRenderbuffer(F,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);const sv=[VP,eye,fwd];K=K||mapOptions.samples;let stopped=false;
   for(let i=0;i<K;i++){const y=1-2*(i+.5)/K,rr=Math.sqrt(1-y*y),ph=i*2.399963,z=[rr*Math.cos(ph),y,rr*Math.sin(ph)],u=Math.abs(y)>.99?[1,0,0]:[0,1,0];
    let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];const xl=Math.hypot(x[0],x[1],x[2]);x=x.map(v=>v/xl);const yy=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
-   eye=[z[0]*3,z[1]*3,z[2]*3];fwd=[-z[0],-z[1],-z[2]];const d=a=>a[0]*eye[0]+a[1]*eye[1]+a[2]*eye[2];
-   VP=mul(ortho(1.06,1,1.5,4.5),new Float32Array([x[0],yy[0],z[0],0,x[1],yy[1],z[1],0,x[2],yy[2],z[2],0,-d(x),-d(yy),-d(z),1]));
-   gl.bindFramebuffer(F,vf);gl.viewport(0,0,V,V);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1e9);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const q=P.gview;gl.useProgram(q.p);bind(0,dn?dn.tex:whiteT,q.u.uD);gl.uniform1i(q.u.uHasD,dn?1:0);drawMesh(q);gl.disable(gl.DEPTH_TEST);
+   eye=center.map((v,k)=>v+z[k]*3*radius);fwd=[-z[0],-z[1],-z[2]];const d=a=>a[0]*eye[0]+a[1]*eye[1]+a[2]*eye[2];
+   VP=mul(ortho(1.06*radius,1,1.5*radius,4.5*radius),new Float32Array([x[0],yy[0],z[0],0,x[1],yy[1],z[1],0,x[2],yy[2],z[2],0,-d(x),-d(yy),-d(z),1]));
+   gl.bindFramebuffer(F,vf);gl.viewport(0,0,V,V);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1e9);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const q=P.gview;gl.useProgram(q.p);gl.uniform1f(q.u.uRadius,radius);bakeView(q,dn,details);gl.disable(gl.DEPTH_TEST);
    const a=P.gacc;gl.bindFramebuffer(F,B2.fbo);gl.viewport(0,0,br,br);gl.useProgram(a.p);bind(0,posT[bIdx],a.u.uP);bind(1,geoT[bIdx],a.u.uG);bind(2,nrmT[bIdx],a.u.uN);bind(3,dn?dn.tex:whiteT,a.u.uD);bind(4,A.tex,a.u.uPrev);bind(5,vt,a.u.uV);
-   gl.uniform1i(a.u.uHasD,dn?1:0);gl.uniformMatrix4fv(a.u.uVP,false,VP);gl.uniform3fv(a.u.uEye,eye);gl.uniform3fv(a.u.uFwd,fwd);gl.uniform3fv(a.u.uX,x);gl.uniform3fv(a.u.uY,yy);gl.uniform1f(a.u.uScale,R/br);gl.uniform1f(a.u.uRad,(+$('#genRad').value||6)*V/1536);gl.uniform1f(a.u.uFine,mapOptions.fine);gl.uniform1f(a.u.uReach,mapOptions.reach);full();const t=A;A=B2;B2=t;
+   gl.uniform1i(a.u.uHasD,dn?1:0);gl.uniformMatrix4fv(a.u.uVP,false,VP);gl.uniform3fv(a.u.uEye,eye);gl.uniform3fv(a.u.uFwd,fwd);gl.uniform3fv(a.u.uX,x);gl.uniform3fv(a.u.uY,yy);gl.uniform1f(a.u.uRadius,radius);gl.uniform1f(a.u.uScale,R/br);gl.uniform1f(a.u.uRad,(+$('#genRad').value||6)*V/1536);gl.uniform1f(a.u.uFine,mapOptions.fine);gl.uniform1f(a.u.uReach,mapOptions.reach);full();const t=A;A=B2;B2=t;
    if(progress&&i%16===15){
     VP=sv[0];eye=sv[1];fwd=sv[2];gl.bindFramebuffer(F,null);gl.flush();
     if(yield (i+1)/K){stopped=true;break;}
    }
   }
   VP=sv[0];eye=sv[1];fwd=sv[2];gl.bindFramebuffer(F,null);gl.deleteFramebuffer(vf);gl.deleteTexture(vt);gl.deleteRenderbuffer(rb);
-  if(stopped){freeMaps([A,B2,dn]);depthDirty=dirty=true;return false;}
+  if(stopped){freeMaps([A,B2,details?null:dn]);depthDirty=dirty=true;return false;}
  }
  let y0=1e9,y1=-1e9;for(let i=1;i<mesh.src.length;i+=10){y0=Math.min(y0,mesh.src[i]);y1=Math.max(y1,mesh.src[i]);}
- const fin=(sf,key=kind)=>{const q=P.gfin;gl.bindFramebuffer(F,sf.fbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);bind(0,A.tex,q.u.uA);bind(1,posT[bIdx],q.u.uP);gl.uniform1i(q.u.uKind,({ao:0,curv:1,grad:2,cavity:3,edge:4})[key]);gl.uniform1f(q.u.uStrength,mapOptions.strength);gl.uniform1i(q.u.uSoft,mapOptions.soft);gl.uniform1i(q.u.uMask,asMask?1:0);gl.uniform2f(q.u.uYr,y0,y1);gl.uniform1f(q.u.uGain,+$('#genGain').value||1.6);gl.uniform1i(q.u.uAlpha,kind==='ao'&&!asMask?1:0);full();};
+ const fin=(sf,key=kind)=>{const q=P.gfin;gl.bindFramebuffer(F,sf.fbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);bind(0,A.tex,q.u.uA);bind(1,posT[bIdx],q.u.uP);gl.uniform1i(q.u.uKind,({ao:0,curv:1,grad:2,cavity:3,edge:4})[key]);gl.uniform1f(q.u.uRadius,radius);gl.uniform1f(q.u.uStrength,mapOptions.strength);gl.uniform1i(q.u.uSoft,mapOptions.soft);gl.uniform1i(q.u.uMask,asMask?1:0);gl.uniform2f(q.u.uYr,y0,y1);gl.uniform1f(q.u.uGain,+$('#genGain').value||1.6);gl.uniform1i(q.u.uAlpha,kind==='ao'&&!asMask?1:0);full();};
  if(kind!=='grad'){
   const am=asMask;asMask=true;
   for(const key of MAP_KEYS.slice(0,4))fin(mapSurface(key),key);
@@ -5776,7 +5953,12 @@ function* mapJob(kind,asMask,K,into,mapOnly,progress=false){if(S||!mesh||!GEN[ki
  else if(into){pushOp(swapOp(into,into));fin(into);}
  else pushOp(structOp(()=>{const l=newLayer(T(GEN[kind][0]));l.gid=layers[active].gid;l.mode=GEN[kind][1];fin(l);layers.splice(active+1,0,l);active++;}));
  gl.bindFramebuffer(F,null);[A,B2,dn].forEach(o=>{if(o){gl.deleteFramebuffer(o.fbo);gl.deleteTexture(o.tex);}});if(kind==='curv')lastGen={asMask,layer:asMask?la:(into||layers[active])};picked.clear();target=asMask?target:'content';depthDirty=true;compose();renderLayers();
- say(GEN[kind][0]+(asMask?': maschera del livello «'+la.name+'»':': nuovo livello')+(nmapT&&kind!=='grad'?', con le normal map':''),6000);return true;}
+ say(GEN[kind][0]+(asMask?': maschera del livello «'+la.name+'»':': nuovo livello')+(nmapT&&kind!=='grad'?', con le normal map':''),6000);return true;
+ }finally{
+  // Restore exactly the UV ownership used by painting and its tile caches.
+  if(resolve){gl.bindFramebuffer(F,bfbo[bIdx]);bakeUvPass(P.uv,false);gl.bindFramebuffer(F,null);}
+ }
+}
 function genRun(kind,asMask){if(S)return;say('Calcolo in corso…',0);setTimeout(()=>{try{bakeGen(kind,asMask);}catch(err){console.error(err);say('Il calcolo non è riuscito.',7000);}},60);}
 // Filtra il colore premoltiplicato per evitare aloni scuri sui bordi trasparenti.
 // I limiti locali impediscono di campionare il materiale adiacente nell’atlante.
@@ -6148,7 +6330,7 @@ function beginStroke(x,y,p,at){
   if(target!=='content'||l.kind||!l.tex||(healMap?lyT(l)!==healMap:l.ax||l.nrm)){say(healMap?(LANG==='it'?'Seleziona il contenuto del livello della mappa.':'Select the map layer content.'):'Cerotto richiede un livello colore. Seleziona il contenuto del livello.');return false;}
   if(!P.heal)P.heal=prog(VS_FULL,FS_HEAL);
  }
- if(uvMode&&missingCond()){say('Calcola le mappe in vista 3D prima di dipingere.');return false;}condReady();if(!studio.prepare())return false;if(depthDirty)renderDepth();clearStroke();if(B.mix>0){
+ if(uvMode&&missingCond()){say('Calcola le mappe in vista 3D prima di dipingere.');return false;}if(!condReady()||!studio.prepare())return false;if(depthDirty)renderDepth();clearStroke();if(B.mix>0){
   if(tool==='smudge'&&scene.sets&&!uvMode&&lyT(layers[active])==='n')smudgeHeights();
   else drawScene(true);
   gl.bindTexture(T2,sceneT);gl.texParameteri(T2,gl.TEXTURE_MIN_FILTER,B.blur?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);if(B.blur)gl.generateMipmap(T2);}if(tool!=='heal'&&!erase&&B.mix<1)pushRecent();
@@ -6450,7 +6632,10 @@ function canPaint(){if(!hasSel&&sharedSelection()){bucketHint('Materiale fuori d
 function syncSel(){$('#selBox').hidden=!hasSel&&!sharedSelection();dirty=true;}
 function selClear(){if(sel){sel.across=false;gl.bindFramebuffer(F,sel.fbo);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);}hasSel=false;if(selHide)selHideSet(false);syncSel();}
 function selOp(op){if(op===1&&!hasSel)op=0;if(!op)sel.across=false;gl.bindFramebuffer(F,scratch.fbo);gl.viewport(0,0,R,R);const q=P.selop;gl.useProgram(q.p);bind(0,sel.tex,q.u.uL);bind(1,strokeUV,q.u.uStroke);gl.uniform1i(q.u.uOp,op);full();put(sel,scratch.tex);hasSel=true;if(selHide)selHideSet(false);syncSel();}
-const selModeOf=e=>e.shiftKey&&e.altKey?'intersect':e.shiftKey?'add':e.altKey?'sub':$('#selMode').value;
+const selModeOf=e=>{
+ const subtract=e.ctrlKey||e.metaKey||e.altKey;
+ return e.shiftKey?(subtract?'intersect':'add'):subtract?'sub':$('#selMode').value;
+};
 function ovlClear(){octx.clearRect(0,0,ovl.width,ovl.height);}
 function ovlLine(pts,close){ovlClear();if(pts.length<2)return;octx.beginPath();pts.forEach((p,i)=>i?octx.lineTo(p[0]*dpr,p[1]*dpr):octx.moveTo(p[0]*dpr,p[1]*dpr));if(close)octx.closePath();
  octx.lineWidth=3*dpr;octx.strokeStyle='#161617';octx.stroke();octx.lineWidth=1.5*dpr;octx.strokeStyle='#fff';octx.stroke();}
@@ -6528,7 +6713,7 @@ function finishSamples(){if(!S.started)startNow(S.pre[S.pre.length-1]||{x:S.sx,y
 // suoi buffer fino alla registrazione atomica di tutti i materiali.
 let pendingHistory=null,readyTiles=null;
 const historyBuffers=[];
-const historyStats={queued:0,ready:0,forced:0,fallback:0};
+const historyStats={buffered:0,queued:0,ready:0,forced:0,fallback:0,slow:0,waitMax:0,readMax:0};
 function historyEligible(){
  return !S.kind&&!quick&&tool!=='heal'&&S.healAll===undefined&&is3()&&!PF.on&&
   !document.hidden&&!gl.isContextLost()&&!!gl.fenceSync&&!!gl.getBufferSubData&&
@@ -6557,8 +6742,14 @@ function queueHistory(){
  function poll(){
   if(pendingHistory!==job)return;
   const state=gl.clientWaitSync(sync,0,0);
-  if(state===gl.TIMEOUT_EXPIRED&&performance.now()-job.started<250){job.timer=setTimeout(poll,5);return;}
-  finishHistory(state===gl.WAIT_FAILED?'fallback':state===gl.TIMEOUT_EXPIRED?'forced':'ready');
+  // A slow frame is precisely when a synchronous GPU read hurts most.
+  // Keep the live stroke and exact tile list until the fence signals.
+  if(state===gl.TIMEOUT_EXPIRED){
+   const slow=performance.now()-job.started>=250;
+   if(slow&&!job.slow){job.slow=true;historyStats.slow++;}
+   job.timer=setTimeout(poll,slow?16:5);return;
+  }
+  finishHistory(state===gl.WAIT_FAILED?'fallback':'ready');
  }
  job.timer=setTimeout(poll,4);
  return true;
@@ -6567,8 +6758,9 @@ function finishHistory(reason='forced'){
  const job=pendingHistory;
  if(!job)return;
  pendingHistory=null;clearTimeout(job.timer);gl.deleteSync(job.sync);
- if(job.stroke!==S||gl.isContextLost())return;
- const lists=new Map();
+ if(job.stroke!==S||gl.isContextLost()){bufferedPen=null;return;}
+ const lists=new Map(),start=performance.now();
+ historyStats.waitMax=Math.max(historyStats.waitMax,start-job.started);
  try{
   if(reason!=='fallback')for(const {tex,slot,region} of job.entries){
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,slot.buffer);
@@ -6577,10 +6769,18 @@ function finishHistory(reason='forced'){
   }
  }catch{lists.clear();reason='fallback';}
  finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+ historyStats.readMax=Math.max(historyStats.readMax,performance.now()-start);
  historyStats[reason]++;
  readyTiles=lists;
  try{commitPaintPages();}finally{readyTiles=null;syncButtons();}
- for(const command of job.commands)command();
+ for(const command of job.commands){
+  // A buffered contact can itself end and queue another GPU transfer.
+  // Leave following samples and undo/redo on that fence, in FIFO order.
+  if(pendingHistory)pendingHistory.commands.push(command);
+  else command();
+ }
+ // File operations and changes of tools still require a complete document.
+ if(reason==='forced'&&pendingHistory)finishHistory();
 }
 function enqueueHistoryCommand(command){
  if(!pendingHistory)return false;
@@ -6592,6 +6792,7 @@ function enqueueHistoryCommand(command){
 // Il puntatore libero continua a muoversi mentre la GPU lavora.
 function historyBarrier(e){
  if(!pendingHistory)return;
+ if(e.type==='pointerdown'&&canBufferPen(e))return;
  // Dopo il rilascio, Chromium invia anche un clic alla tela. Il tratto è
  // già concluso e questo clic non è un comando. Forzare qui la lettura
  // aspetterebbe la GPU a ogni rilascio, anche con la penna ferma.
@@ -6814,7 +7015,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
   q.useNormals=useNormals;q.bakedNormal=nbOn;q.normalOff=cmOn&&CM.tx?.n===false;
   q.useCompose=!!composeMaps;
  }
- {const cm=composeMaps;gl.uniform1i(q.u.uCm,cm?(axV==='visible'?cmShowN():axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV&&axV!=='visible'?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
+ {const cm=composeMaps;gl.uniform1i(q.u.uCm,cm?(axV==='visible'?cmShowN():axV?{o:2,r:3,g:4,b:5}[axV]:mini?.mode?1:cmShowN()):0);bind(5,cm?cm.a:whiteT,q.u.uBl);if(cm){bindMapTone(q,true);const p=cm.par;gl.uniform4f(q.u.uCmA,p.ok,p.ro,0,0);gl.uniform4f(q.u.uCmE,p.hard,p.oi*4,p.os,p.si);gl.uniform3f(q.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(q.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(q.u.uCmB,p.b0,p.b1,p.bg);const t=axV&&axV!=='visible'?{}:(cm.tx||{});gl.uniform4f(q.u.uCmT,t.o===false?0:1,t.r===false?0:1,t.g===false?0:1,t.b===false?0:1);}
   const ao=cm&&ax&&ax.tex&&ax.on.some(v=>v);bind(6,ao?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,ao?ax.on[0]:0,ao?ax.on[1]:0,ao?ax.on[2]:0,ao?ax.on[3]:0);}
  {const o=scene.other,on=!!(o&&o.tex);bind(4,on?o.tex:whiteT,q.u.uOther);gl.uniform1i(q.u.uOtherOn,on?(uvPos(o.set)>uvPos(scene.uvPaint)?2:1):0);gl.uniform1i(q.u.uOtherPm,on&&o.snap?1:0);gl.uniform1f(q.u.uRep,on?o.rep:1);gl.uniform3fv(q.u.uBase,BASE_COL);}
  {const Lv=nbOn?nbLight():[-.45*camX[0]+.6*camY[0]-.7*fwd[0],-.45*camX[1]+.6*camY[1]-.7*fwd[1],-.45*camX[2]+.6*camY[2]-.7*fwd[2]];gl.uniform3f(q.u.uL,Lv[0],Lv[1],Lv[2]);{const L2=nbOn?nbLight2():[-Lv[0],-Lv[1],-Lv[2]];gl.uniform3f(q.u.uL2,L2[0],L2[1],L2[2]);const bb=nbOn?meshBounds():null;if(bb){const distance=lampRadius(true),D=distance*bb.r;gl.uniform3fv(q.u.uP2,lampPosition(bb,L2,distance));gl.uniform2f(q.u.uP2k,D*D,1);}else{gl.uniform3f(q.u.uP2,0,0,0);gl.uniform2f(q.u.uP2k,0,0);}}bind(8,shM?shM.tex:shdDummy(),q.u.uShd);gl.uniformMatrix4fv(q.u.uLVP,false,shM?shM.m:SHI);gl.uniform4f(q.u.uShP,shM?1:0,shM?shM.ts:0,shM?shM.off:0,0);// Parallel camera rays have a constant view vector across the model.
@@ -6846,9 +7047,9 @@ function drawScene0(toTex,blm,sampleVisible=false){pickBlock.valid=false;if(NB&&
   {const wc=wireCol();gl.uniform4f(w.u.uCol,wc[0],wc[1],wc[2],wc[3]);}gl.bindVertexArray(wire.vao);gl.drawElements(gl.LINES,wire.n,wire.type,0);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);}}
 // Un aggiornamento per cambio effettivo, nessuna riscrittura periodica a riposo.
 let syncTools,syncMapsPanel;
-function frame(){const f0=performance.now();liveAdj?.tick(f0);const bifSubmitted=bifTick?.();liveMips.frame++;if(typeof navStep==='function'&&NAVS)navStep(f0);const busy=dirty||!!S;posR=null;
+function frame(){if(projectLoading||bakingScene){requestAnimationFrame(frame);return;}const f0=performance.now();if(!mode&&!S&&!pendingHistory&&!depthDirty)warmDabView();else if(dabAhead.job)dabAhead.job.stale=true;liveAdj?.tick(f0);const bifSubmitted=bifTick?.();liveMips.frame++;if(typeof navStep==='function'&&NAVS)navStep(f0);const busy=dirty||!!S;posR=null;
  if(queuedCursor){const {e,m,stroke}=queuedCursor;queuedCursor=null;if(S&&S===stroke){moveRing(m);hud(e,true);}}
- if(stageChanged||(rebuildSurface&&!S)||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S?.kind==='grad'&&S.pending){gradDraw(S.pending);S.pending=null;}else if(S&&!S.kind&&flush())paintStep();if(dirty){if(!S){syncTools?.();syncMapsPanel?.();}if(depthDirty)renderDepth();drawScene();lampEditor.draw();dirty=false;lapse.capture();studio.capture();selectionOverlay();surfacePreview();overview.changed();}overview.tick(f0);}bifSubmitted?.();if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
+ if(stageChanged||(rebuildSurface&&!S)||!window.ResizeObserver||dpr!==Math.min(window.devicePixelRatio||1,2))resize();if(PF.on){pfFrame();}else{if(S?.kind==='polygon')polygonFlush();else if(S?.kind==='grad'&&S.pending){gradDraw(S.pending);S.pending=null;}else if(S&&!S.kind&&flush())paintStep();if(dirty){if(!S){syncTools?.();syncMapsPanel?.();}if(depthDirty)renderDepth();drawScene();lampEditor.draw();dirty=false;studio.capture(lapse.capture());selectionOverlay();surfacePreview();overview.changed();}overview.tick(f0);}bifSubmitted?.();if(typeof perfTick==='function')perfTick(f0,performance.now()-f0,!busy);requestAnimationFrame(frame);}
 var PF={on:false,n:0,f:0,dab:0,proj:0,comp:0,draw:0,max:0};window.__pf=PF;function pfFrame(){const fin=()=>{if(!PF.fb){PF.tx=mkTex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);PF.fb=mkFbo([PF.tx]);PF.px=new Uint8Array(4);}gl.bindFramebuffer(F,PF.fb);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PF.px);return performance.now();};let t0=fin(),did=false;if(S&&!S.kind){did=flush();const t1=fin();PF.dab+=t1-t0;if(did){const tr=tdTake();TR=tr;let t2,t3;try{project();t2=fin();PF.proj+=t2-t1;compose();t3=fin();PF.comp+=t3-t2;}finally{TR=null;}tdDone(tr);PF.n++;PF.max=Math.max(PF.max,t3-t0);}}const t4=fin();if(dirty){if(depthDirty)renderDepth();drawScene();dirty=false;PF.draw+=fin()-t4;PF.f++;}}
 function pointAt(m){if(uvMode)return null;if(depthDirty)renderDepth();
  if(S&&!S.kind&&is3()){const {b,i}=dabPixel(m.gx,m.gy);return unprojectDepth(m.gx,m.gy,b.z[i]);}
@@ -7112,7 +7313,7 @@ function guardPaintPointer(e){
 }
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
  canvas.addEventListener(type,guardPaintPointer,true);
-canvas.addEventListener('pointerdown',e=>{if(S?.kind==='polygon'||(PT.down&&PT.pointer!==e.pointerId))return;if(NAVS&&NAVS.cs){camSnap();if(depthDirty)renderDepth();}lastPT=e.pointerType;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){ }if(polygonLasso.down(e))return;if(kdrag&&!kWant(e))kEnd();if((rdrag||kdrag)&&mode){hud(e,true);return;}if(e.button===0&&e.pointerType!=='touch'&&kWant(e)){kdrag=true;kset(kWant(e),e);hud(e,true);return;}readTilt(e);const m=pos(e);hoverM=m;hud(e,true);moveRing(m);
+function canvasDown(e,buffered=false){if(S?.kind==='polygon'||(PT.down&&PT.pointer!==e.pointerId))return;if(NAVS&&NAVS.cs){camSnap();if(depthDirty)renderDepth();}lastPT=e.pointerType;if(!buffered){e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(_){ }}if(polygonLasso.down(e))return;if(kdrag&&!kWant(e))kEnd();if((rdrag||kdrag)&&mode){hud(e,true);return;}if(e.button===0&&e.pointerType!=='touch'&&kWant(e)){kdrag=true;kset(kWant(e),e);hud(e,true);return;}readTilt(e);const m=pos(e);hoverM=m;hud(e,true);moveRing(m);
  cam.ry=cam.yaw;cam.rp=cam.pitch;
  if(padMode&&e.button===0){mode=padMode;if(mode==='orbit')pickOrbit(m);panD=0;if(mode==='pick'){pickP=0;pick(m);}}else if(e.pointerType==='touch')startFreeMotion(motion.touch,e,m);else if(e.button===2||(e.buttons&2)){rdrag={id:e.pointerId,b:2,bit:2};mode=null;rset(e,m);}else if([0,1,3,4].includes(e.button)&&navPick(e,e.button)){rdrag={id:e.pointerId,b:e.button,bit:[1,4,2,8,16][e.button]};mode=null;rset(e,m);}else if(e.button===1)mode=null;
  else if(e.button===0){
@@ -7125,13 +7326,13 @@ canvas.addEventListener('pointerdown',e=>{if(S?.kind==='polygon'||(PT.down&&PT.p
   else if(tool==='particles'){if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hit(m)){mode=null;ptDown(e,m);}else startFreeMotion(motion.empty,e,m);}
   else if(tool==='stencil'&&sten&&stMoving){mode='stmove';stDrag={x:m.x,y:m.y,ox:sten.cx,oy:sten.cy};}
   else if(tool==='stencil'&&(!sten||stArm)&&!qk(e,'pick')&&!vHeld){if(uvMode){mode=null;say('La proiezione si prende nella vista 3D.');}else{mode='stcap';stCap={pts:[[m.x,m.y]]};}}
-  else if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hitNear(m)){if(tool==='brush'){if(qk(e,'erase')){erase=true;quick='erase';}else if(qk(e,'blur')){quick='blur';Bsave=B;B={...paintB,mix:1,blur:true,dual:false,dualTip:null,pSize:false};}}if(!ensureMapTarget()){quickEnd();mode=null;return;}const fl=nrmFlat();mode=beginStroke(m.gx,m.gy,press(e),e.timeStamp)?'paint':null;if(mode==='paint'){paintPointer=e.pointerId;strokeSub=fl;holdStart(m);moveRing(m);}else quickEnd();}else startFreeMotion(motion.empty,e,m);}else mode=null;lastM=m;});
-canvas.addEventListener('pointermove',e=>{if(PT.down&&PT.pointer!==e.pointerId)return;if(S?.kind==='polygon'){polygonMove(e);return;}if(polygonLasso.move(e))return;lastPT=e.pointerType;{const kw=e.pointerType==='touch'?null:kWant(e);if(kdrag){if(!kw)kEnd();else kset(kw,e);}
+  else if(qk(e,'pick')||vHeld){mode='pick';pickP=isPen(e)?press(e):0;pick(m);}else if(hitNear(m)){if(tool==='brush'){if(qk(e,'erase')){erase=true;quick='erase';}else if(qk(e,'blur')){quick='blur';Bsave=B;B={...paintB,mix:1,blur:true,dual:false,dualTip:null,pSize:false};}}if(!ensureMapTarget()){quickEnd();mode=null;return;}const fl=nrmFlat();mode=beginStroke(m.gx,m.gy,press(e),e.timeStamp)?'paint':null;if(mode==='paint'){paintPointer=e.pointerId;strokeSub=fl;holdStart(m);moveRing(m);}else quickEnd();}else startFreeMotion(motion.empty,e,m);}else mode=null;lastM=m;}
+function canvasMove(e,samples){if(PT.down&&PT.pointer!==e.pointerId)return;if(S?.kind==='polygon'){polygonMove(e);return;}if(polygonLasso.move(e))return;lastPT=e.pointerType;{const kw=e.pointerType==='touch'?null:kWant(e);if(kdrag){if(!kw)kEnd();else kset(kw,e);}
   else if(kw&&!mode&&!rdrag){kdrag=true;kset(kw,e);}}
  if(!mode&&!rdrag&&(e.buttons&2)&&e.pointerType!=='touch'&&navMods(e)!==''&&navPick(e,2)){rdrag={id:e.pointerId,hover:true,b:2,bit:2};rset(e,pos(e));}
  if(rdrag){if((rdrag.hover||e.pointerId===rdrag.id)&&!(e.buttons&(rdrag.bit||2))){rdrag=null;mode=null;bsz=null;hud(e,false);return;}rset(e,pos(e));}
  if(mode==='bsize'&&bsz){hud(e,true);const size=Math.round(clamp(bsz.s+motionAxis('size',e.clientX-bsz.x,e.clientY-bsz.y)*motion.sizeSpeed*motionSign('sizeReverse'),1,600));if(B.size!==size){B.size=size;resizeBrushUI(bsz.m);}return;}const m=pos(e);hoverM=m;if(mode!=='paint')moveRing(m);if(vHeld&&!mode&&!S)pick(m);if(mode!=='paint'){readTilt(e);hud(e,e.buttons>0);}else queuedCursor={e,m,stroke:S};
- if(mode==='paint'&&S){holdMove(m);if(S.shape)shapeDraw({x:m.gx,y:m.gy});else{let ev=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!ev.length)ev=[e];{let k=0;const n=ev.length;for(const c of ev){readTilt(c);const q=pos(c);addSample(q.gx,q.gy,press(c,k++,n),c.timeStamp);}}}}
+ if(mode==='paint'&&S){holdMove(m);if(S.shape)shapeDraw({x:m.gx,y:m.gy});else{let ev=samples||(e.getCoalescedEvents?e.getCoalescedEvents():[]);if(!ev.length)ev=[e];{let k=0;const n=ev.length;for(const c of ev){readTilt(c);const q=pos(c);addSample(q.gx,q.gy,press(c,k++,n),c.timeStamp);}}}}
  else if(mode==='stcap')stCapMove(m);else if(mode==='stmove')stMoveTo(m);
  else if(mode==='pick'){/* la penna che si stacca scivola di qualche pixel: quei campioni, a pressione in calo, non contano */if(isPen(e)){const pr=press(e);if(pr>pickP)pickP=pr;if(pr<pickP*.55){moveRing(m);return;}}pick(m);}
  else if(mode==='lasso'){const l=lasso.pts,q=l[l.length-1];if(Math.hypot(m.x-q[0],m.y-q[1])>1.5){l.push([m.x,m.y]);ovlLine(l,true);}}
@@ -7139,7 +7340,7 @@ canvas.addEventListener('pointermove',e=>{if(PT.down&&PT.pointer!==e.pointerId)r
  else if(mode==='zoom'&&lastM){motionZoom(-motionAxis('zoom',m.x-lastM.x,m.y-lastM.y)*.006,m);}
  else if(mode==='orbit'&&lastM&&!uvMode)orbitView(m.x-lastM.x,m.y-lastM.y,navMods(e).split('+').includes(motion.snap));
  else if((mode==='pan'||mode==='orbit')&&lastM)panView(m.x-lastM.x,m.y-lastM.y,panD);
- lastM=m;});
+ lastM=m;}
 let lasso=null;
 function snapView(y,pt){const q=Math.PI/4,sn=(v,wide,narrow)=>{const k=Math.round(v/q),d=Math.abs(v-k*q);return d<(k%2===0?wide:narrow)?k*q:v;};return[sn(y,.3,.14),clamp(sn(pt,.3,.14),-Math.PI/2,Math.PI/2)];}
 function viewName(){if(uvMode){$('#hudView').textContent='Vista UV'+(scene.materials.length>1?': '+scene.materials[scene.cur||0].name:'');$('#hudView').hidden=false;return;}
@@ -7149,7 +7350,51 @@ function setView(y,pt){if(S||uvMode)return;cam.yaw=y;cam.pitch=pt;viewName();dep
 const up=e=>{if(PT.down&&PT.pointer!==e.pointerId)return;polygonLasso.up(e);if(S?.kind==='polygon'){if(S.id===e.pointerId){polygonEnd(e);hud(e,false);}return;}if(mode==='pick'&&!vHeld)pickEnd();pivDot.hidden=true;if(kdrag){hud(e,false);return;}if(mode==='stcap')stCapEnd();else if(mode==='stmove')stDrag=null;else if(mode==='paint'){paintPointer=null;holdStop();endStroke();quickEnd();}else if(mode==='lasso'&&lasso){const l=lasso;lasso=null;selDo(()=>applyLasso(l.pts,l.mode));}
  else if(mode==='grad'&&S){const m=gradientPoint(pos(e),e.shiftKey);ovlClear();if(Math.hypot(m.gx-S.ax,m.gy-S.ay)<4){clearUV();S=null;compose();}else{gradDraw(m);ovlClear();commitStroke();}}
  mode=null;rdrag=null;lastM=null;hud(e,false);};
-canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+// Keep events and timestamps. WinTab pressure arrives separately,
+// so snapshot its packet batch at dispatch, before the next pen contact.
+let bufferedPen=null;
+function canBufferPen(e){
+ return e.target===canvas&&!bufferedPen&&!mode&&e.button===0&&e.isPrimary&&
+  (e.pointerType==='pen'||e.pointerType==='mouse')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&
+  (tool==='brush'||tool==='eraser')&&!padMode&&!vHeld&&!kdrag&&!rdrag&&
+  !kWant(e)&&!navPick(e,0)&&!qk(e,'pick')&&!qk(e,'blur')&&!qk(e,'erase')&&
+  pendingHistory.commands.length<16;
+}
+function bufferContact(e){
+ const q=bufferedPen={id:e.pointerId,events:[]};
+ e.preventDefault();
+ try{canvas.setPointerCapture(e.pointerId);}catch{}
+ historyStats.buffered++;
+ pendingHistory.commands.push(()=>{
+  if(bufferedPen===q)bufferedPen=null;
+  const live=WT;
+  try{
+   for(const {event,wt,samples} of q.events){
+    WT=wt||live;
+    if(event.type==='pointerdown')canvasDown(event,true);
+    else if(event.type==='pointermove')canvasMove(event,samples);
+    else up(event);
+   }
+  }finally{WT=live;}
+ });
+}
+function bufferSample(e){
+ const q=bufferedPen;
+ if(!q)return false;
+ if(e.pointerId!==q.id)return true;
+ const samples=e.type==='pointermove'?e.getCoalescedEvents?.():null;
+ q.events.push({event:e,samples,wt:WT.on&&e.pointerType==='mouse'?{...WT,batch:WT.batch.slice()}:null});
+ if(e.type!=='pointerdown'&&e.type!=='pointermove')bufferedPen=null;
+ // Bound memory even if a driver stops signalling its fence.
+ if(q.events.length>=1024)finishHistory();
+ return true;
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(pendingHistory&&canBufferPen(e)){bufferContact(e);bufferSample(e);}
+ else{if(pendingHistory)finishHistory();canvasDown(e);}
+});
+canvas.addEventListener('pointermove',e=>{if(!bufferSample(e))canvasMove(e);});
+for(const event of ['pointerup','pointercancel'])canvas.addEventListener(event,e=>{if(!bufferSample(e))up(e);});
 window.addEventListener('blur',stopPaintPointer);
 canvas.addEventListener('pointerleave',()=>{hoverM=null;if(previewDrawn)dirty=true;if(!mode){ring.hidden=true;ringDot.hidden=true;if(!vHeld)pickEnd();}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -8157,7 +8402,7 @@ function partButton(list,item,lock){
  if(mem.get(list)?.item===item)b.classList.add('soloTarget');
  return b;
 }
-function renderLayers(deferThumbs=false){if(tool==='heal')healUI();const root=$('#layerList'),scroll=root.scrollTop;root.textContent='';{const mu=scene.uvs&&scene.uvs.length>1,u=mu&&scene.uvs[scene.uvPaint];root.classList.toggle('uvtag',!!mu);if(u){root.style.setProperty('--uvc',GCOL[u.col||0]);const cap=document.createElement('div');cap.className='uvcap';cap.textContent='UV: '+u.name;root.appendChild(cap);}}if(scene.sets){const title=elx('div','uvcap setLabel',LANG==='it'?'Progetto · '+scene.materials.length+' materiali':'Project · '+scene.materials.length+' materials');title.title=scene.materials.map((m,i)=>m.name+' · '+scene.sets[i].r+' px').join('\n');root.appendChild(title);}let prev=0,n0=!relView();if(layers[active]&&axHid(layers[active])){let k=layers.length-1;while(k>=0&&axHid(layers[k]))k--;if(k<0){k=layers.length-1;while(k>0&&layers[k].nrm)k--;}active=k;target='content';}picked=new Set(layers.filter(l=>picked.has(l)&&!axHid(l)));picked.add(layers[active]);
+function renderLayers(deferThumbs=false){CM?.refreshTone?.();if(tool==='heal')healUI();const root=$('#layerList'),scroll=root.scrollTop;root.textContent='';{const mu=scene.uvs&&scene.uvs.length>1,u=mu&&scene.uvs[scene.uvPaint];root.classList.toggle('uvtag',!!mu);if(u){root.style.setProperty('--uvc',GCOL[u.col||0]);const cap=document.createElement('div');cap.className='uvcap';cap.textContent='UV: '+u.name;root.appendChild(cap);}}if(scene.sets){const title=elx('div','uvcap setLabel',LANG==='it'?'Progetto · '+scene.materials.length+' materiali':'Project · '+scene.materials.length+' materials');title.title=scene.materials.map((m,i)=>m.name+' · '+scene.sets[i].r+' px').join('\n');root.appendChild(title);}let prev=0,n0=!relView();if(layers[active]&&axHid(layers[active])){let k=layers.length-1;while(k>=0&&axHid(layers[k]))k--;if(k<0){k=layers.length-1;while(k>0&&layers[k].nrm)k--;}active=k;target='content';}picked=new Set(layers.filter(l=>picked.has(l)&&!axHid(l)));picked.add(layers[active]);
  for(let i=layers.length-1;i>=0;i--){const l=layers[i],g=grp(l);if(!g)l.gid=0;if(axHid(l)){prev=0;continue;}if(!l.nrm&&!n0){n0=true;if(NB&&NB.row0)root.appendChild(NB.row0());}
   if(g&&g.id!==prev){const h=document.createElement('div');h.className='layer grp';h.style.setProperty('--gc',GCOL[g.color]);
    const car=tbtn('eyeb car'+(g.collapsed?' shut':''),'i-caret',!g.collapsed,g.collapsed?'Apri il gruppo':'Chiudi il gruppo',()=>{g.collapsed=!g.collapsed;renderLayers();});
@@ -8226,7 +8471,7 @@ function maskThumbs(){
  }
  gl.bindFramebuffer(F,null);
 }
-function thumbsSoon(){if(!thumbT)thumbT=setTimeout(maskThumbs,300);}
+function thumbsSoon(){clearTimeout(thumbT);thumbT=setTimeout(maskThumbs,350);}
 function layerOp(fn,keep){if(S)return;pushOp(structOp(fn));if(!keep)picked.clear();compose();renderLayers();}
 /* spostare, raggruppare: M = livelli da muovere (dal basso), k = posto tra i livelli che restano, gid = gruppo di arrivo (null: tengono il loro) */
 function moveLayers(M,k,gid){const act=layers[active],rest=layers.filter(l=>!M.includes(l));
@@ -8449,7 +8694,7 @@ $('#genRad').addEventListener('input',e=>{$('#genRadV').textContent=e.target.val
   COND.mode=+e.target.value;
   if(COND.mode)COND.mask|=condBit(COND.mode);else{COND.mask=0;COND.combine=0;}
   sync();
-  if(missingCond()&&!uvMode){say(LANG==='it'?'Preparo le mappe…':'Preparing maps…',1600);setTimeout(condReady,60);}
+  if(missingCond()&&!uvMode)preparePaintOnly(COND.mode);
  });
  $('#condA').addEventListener('input',e=>{COND.width[COND.mode-1]=+e.target.value;sync();});
  $('#condS').addEventListener('input',e=>{COND.contrast[COND.mode-1]=+e.target.value;sync();});sync();}
@@ -9075,7 +9320,7 @@ const polygonLasso=(()=>{
   if(tool!=='lasso'&&tool!=='wand')return;
   const it=LANG==='it';
   if(tool==='lasso')help.textContent=enabled()?(it?'Clic per i vertici. Chiudi sul primo punto o con doppio clic. ⌫ toglie l’ultimo tratto, Esc annulla.':'Click for corners. Close on the first point or double-click. Backspace removes a segment, Esc cancels.'):(it?'Trascina sul modello per disegnare il contorno.':'Drag on the model to draw the outline.');
-  $('#selKeys').textContent=enabled()?(it?'Dal secondo punto, Maiusc vincola a 45° e Alt/Opzione disegna a mano libera.':'After the first point, Shift snaps to 45° and Alt/Option draws freehand.'):(it?'Maiusc aggiunge, Alt sottrae. Insieme intersecano.':'Shift adds, Alt subtracts. Both intersect.');
+  $('#selKeys').textContent=enabled()?(it?'Al primo punto, Maiusc aggiunge e Ctrl sottrae. Dal secondo punto, Maiusc vincola a 45° e Alt/Opzione disegna a mano libera.':'Shift adds and Ctrl subtracts at the first point. After the first point, Shift snaps to 45° and Alt/Option draws freehand.'):(it?'Maiusc aggiunge, Ctrl o Alt sottrae. Maiusc + Ctrl interseca.':'Shift adds, Ctrl or Alt subtracts. Shift + Ctrl intersects.');
  }
  function cancel(){if(path){path=null;ovlClear()}}
  function finish(){
@@ -10220,7 +10465,7 @@ function wandSource(){
   cmBlur();composeAx();
   const q=CM.P.x;
   gl.bindFramebuffer(F,scratch.fbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);
-  cmxU(q,CM.show==='rgb'?1:cmShowN()+4,1);
+  cmxU(q,CM.show==='rgb'?1:cmShowN()+4,1,true);
   bind(2,ax.tex||whiteT,q.u.uAx);gl.uniform4fv(q.u.uAxOn,ax.on);
   full();return scratch.tex;
  }
@@ -10604,7 +10849,7 @@ async function reimport(files){if(S||!files.length||!mesh)return;let ms=[];
  const mk=(t,f)=>{const b=elx('button','btn',t);b.type='button';b.addEventListener('click',f);bar.appendChild(b);return b;};
  let img=null,z=1,ox=0,oy=0,big=false;
  const fit=()=>{if(!img)return;const w=box.clientWidth,h=box.clientHeight;z=Math.min(w/img.width,h/img.height);ox=(w-img.width*z)/2;oy=(h-img.height*z)/2;};
- const draw=()=>{const d=Math.min(window.devicePixelRatio||1,2),w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);}
+ const draw=()=>{const d=Math.min(box.ownerDocument.defaultView.devicePixelRatio||1,2),w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);}
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);empty.hidden=!!img;bar.hidden=!img;if(!img)return;g.setTransform(d*z,0,0,d*z,d*ox,d*oy);g.imageSmoothingEnabled=z<3;g.drawImage(img,0,0);};
  const show=on=>{pA.hidden=on;pB.hidden=!on;tA.setAttribute('aria-selected',!on);tB.setAttribute('aria-selected',on);if(on){if(img&&!z)fit();draw();}};
  async function load(src,keep){try{const bmp=await createImageBitmap(src),k=Math.min(1,2048/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext('2d',{willReadFrequently:true}).drawImage(bmp,0,0,c.width,c.height);img=c;if(!box.closest('.refwin'))show(true);fit();draw();if(window.__ref&&window.__ref.onLoad)window.__ref.onLoad();
@@ -10802,7 +11047,7 @@ function setEmpty(v){v=!!v;if(noModel===v)return;noModel=v;document.body.classLi
  canvas.addEventListener('pointermove',e=>{
   /* un tratto rimasto aperto (pressione finita senza l'evento di rilascio) viene chiuso qui */
   if(mode&&!kdrag&&!rdrag&&e.buttons===0&&e.pointerType!=='touch')up(e);},true);
- canvas.addEventListener('lostpointercapture',e=>{if(mode&&!kdrag&&!rdrag&&(e.buttons===0||paintPointer===e.pointerId))up(e);});
+ canvas.addEventListener('lostpointercapture',e=>{if(bufferSample(e))return;if(mode&&!kdrag&&!rdrag&&(e.buttons===0||paintPointer===e.pointerId))up(e);});
  document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key==='Escape')&&t&&t.tagName==='INPUT'&&/^(text|number)$/.test(t.type)&&!t.readOnly&&!inDlg(t))setTimeout(()=>{if(document.activeElement===t)t.blur();},0);});
  /* --- avvio senza modello --- */
  const box=elx('div');box.id='emptyBox';box.hidden=true;
@@ -11617,7 +11862,81 @@ const brushLayout=(()=>{
  const refOpt=elx('button','ib cmb'),refMenu=elx('div','mlist dkmenu');refOpt.type='button';refOpt.id='refOpt';refOpt.title='Opzioni del riferimento';refOpt.setAttribute('aria-label','Opzioni del riferimento');refOpt.appendChild(icon('i-sliders'));refMenu.id='refOptMenu';refMenu.hidden=true;document.body.appendChild(refMenu);
  {const it=(t,fn)=>{const b=elx('button','mi',t);b.type='button';b.addEventListener('click',()=>{refMenu.hidden=true;fn();});refMenu.appendChild(b);return b;};
   const iCh=it('Cambia immagine…',()=>{if(R)R.change();}),iDet=it('Stacca in una finestra',()=>{const g=gof('ref');if(!g)return;const w=Math.min(420,Math.max(g.w,320));floatP('ref',clamp(g.x-w-GAP,M,WW()-w-M),clamp(g.y+30,TOP,HH()-320),w,360);});
-  refOpt.addEventListener('click',e=>{e.stopPropagation();if(!refMenu.hidden){refMenu.hidden=true;return;}const g=gof('ref');iCh.textContent=T(R&&R.has?'Cambia immagine…':'Carica un’immagine…');iDet.hidden=!g||g.tabs.length<2;refMenu.hidden=false;const q=refOpt.getBoundingClientRect(),w=refMenu.offsetWidth;refMenu.style.left=clamp(q.right-w,8,WW()-w-8)+'px';refMenu.style.top=(q.bottom+6)+'px';});
+  // Reparent the existing canvas. Keep the image, pick handler and pan / zoom in one place.
+let refWindow=null;
+const refText=(it,en)=>LANG==='it'?it:en;
+const bringBack=()=>refText('Riporta in PAN','Bring back to PAN');
+const external=it('',()=>{
+ if(refWindow){refWindow.restore();return;}
+ const w=window.open('about:blank','pan-studio-reference','popup,width=520,height=560');
+ if(!w){
+  say(refText('Per la finestra esterna installa PAN Studio 1.0.11 o successivo.','Install PAN Studio 1.0.11 or later for a separate window.'),8000);
+  return;
+ }
+ const {box,bar,fi}=R.parts,doc=w.document,anchor=elx('button','btn',bringBack());
+ const hint=box.parentElement.querySelector('.refhint');
+ const restore=()=>{
+  if(refWindow?.win!==w)return;
+  refWindow=null;
+  anchor.replaceWith(box,bar);
+  if(hint)hint.hidden=false;
+  requestAnimationFrame(()=>{R.fit();R.draw();});
+  externalLabel();
+ };
+ refWindow={win:w,restore:()=>{restore();w.close();}};
+ anchor.type='button';
+ anchor.onclick=refWindow.restore;
+ w.addEventListener('pagehide',restore,{once:true});
+ doc.title='PAN Studio · '+refText('Riferimento','Reference');
+ doc.documentElement.lang=LANG;
+ const style=doc.createElement('style');
+ style.textContent=`
+ body{margin:0;box-sizing:border-box;height:100vh;display:flex;flex-direction:column;gap:8px;
+  padding:10px;background:#28282d;color:#eee;font:13px system-ui;user-select:none;overflow:hidden}
+ [hidden]{display:none!important}
+ header,.refbar{display:flex;align-items:center;gap:5px}
+ header{justify-content:space-between}
+ button{background:#39393f;color:inherit;font:inherit;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+ button:hover{background:#525259}
+ button:focus-visible{outline:2px solid #ff34b0}
+ .ib{background:none;display:flex;align-items:center}
+ .ib:last-child{margin-left:auto}
+ .ib svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
+ .refbox{position:relative;flex:1;min-height:0;border-radius:7px;overflow:hidden;background:#19191c}
+ canvas{width:100%;height:100%;touch-action:none;cursor:crosshair}
+ .refempty{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;padding:8px}
+ .refempty p{color:#bbb}
+ `;
+ doc.head.append(style);
+ const icons=doc.createElementNS('http://www.w3.org/2000/svg','svg');
+ icons.style.position='absolute';icons.style.width=icons.style.height='0';
+ for(const id of ['i-minus','i-plus','i-trash']){
+  const symbol=document.getElementById(id);
+  if(symbol)icons.append(symbol.cloneNode(true));
+ }
+ const header=doc.createElement('header'),change=doc.createElement('button'),dock=doc.createElement('button');
+ change.textContent=refText('Carica immagine…','Load image…');change.onclick=()=>fi.click();
+ dock.id='refReturn';dock.textContent=bringBack();dock.onclick=refWindow.restore;
+ header.append(change,dock);
+ if(hint)hint.hidden=true;
+ box.before(anchor);
+ doc.body.append(icons,header,box,bar);
+ w.addEventListener('dragover',e=>e.preventDefault());
+ w.addEventListener('drop',e=>e.preventDefault());
+ w.addEventListener('paste',e=>{
+  const file=Array.from(e.clipboardData?.files||[]).find(f=>f.type.startsWith('image/'));
+  if(file){e.preventDefault();R.load(file);}
+ });
+ w.addEventListener('resize',()=>{R.fit();R.draw();});
+ R.fit();R.draw();
+});
+external.id='refExternal';
+function externalLabel(){
+ external.textContent=refWindow?bringBack():refText('Apri in finestra esterna','Open in separate window');
+}
+externalLabel();
+
+  refOpt.addEventListener('click',e=>{externalLabel();e.stopPropagation();if(!refMenu.hidden){refMenu.hidden=true;return;}const g=gof('ref');iCh.textContent=T(R&&R.has?'Cambia immagine…':'Carica un’immagine…');iDet.hidden=!g||g.tabs.length<2;refMenu.hidden=false;const q=refOpt.getBoundingClientRect(),w=refMenu.offsetWidth;refMenu.style.left=clamp(q.right-w,8,WW()-w-8)+'px';refMenu.style.top=(q.bottom+6)+'px';});
   document.addEventListener('pointerdown',e=>{if(!refMenu.hidden&&!refMenu.contains(e.target)&&!refOpt.contains(e.target))refMenu.hidden=true;},true);window.addEventListener('keydown',e=>{if(e.key==='Escape')refMenu.hidden=true;});}
  const HEAD={tools:$('#brushBox .bhbtn'),layers:secLay.querySelector('.tgls'),color:$('#colMode'),ref:refOpt};
  previews.forEach((v,id)=>HEAD[id]=v.display);
@@ -12402,7 +12721,23 @@ function nbTex3(old,v){if(old)gl.deleteTexture(old);const t=gl.createTexture(),f
 /* I tagli delle UV, una volta per modello. Per ogni pixel di bordo di un'isola si cerca chi, in un'altra isola, sta nello stesso punto del modello;
    ai pixel vuoti lì accanto (fino a 2) si assegna l'indirizzo, nell'altra isola, del punto del modello che starebbero coprendo se l'isola continuasse. */
 function nbSeamStamp(){return geoStamp+':'+bIdx+':'+R+':'+(tilMode()?1:0);}
+// The seam links depend only on this material's geometry, UVs and resolution.
+const seamCache=new WeakMap();
+function nbUseSeams(data){
+ NB.seamN=data.vertices.length/4;NB.seamInfo=data.info;
+ if(!NB.seamN)return;
+ if(!NB.seamVao){NB.seamVao=gl.createVertexArray();NB.seamVbo=gl.createBuffer();}
+ gl.bindVertexArray(NB.seamVao);gl.bindBuffer(gl.ARRAY_BUFFER,NB.seamVbo);
+ gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
+ const loc=gl.getAttribLocation(NB.P.j.p,'aV');
+ gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,4,gl.FLOAT,false,0,0);
+ gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
+}
 function nbSeams(){const key=nbSeamStamp();if(NB.seamKey===key)return;NB.seamKey=key;NB.seamN=0;NB.seamInfo=null;if(tilMode())return;const t0=performance.now();
+ const range=scene.sets&&mesh.ranges?.[scene.cur],cached=range&&seamCache.get(range);
+ if(cached&&cached.r===R){nbUseSeams(cached);return;}
+ const data={vertices:new Float32Array(0),info:null,r:R};
+ if(range)seamCache.set(range,data);
  const fb=mkFbo([posT[bIdx]]),BH=Math.max(16,Math.min(R,Math.floor(1.5e6/R))),buf=new Float32Array(R*(BH+2)*4),real=new Uint8Array(R*R),bx=[],by=[],bp=[],bu=[],bv=[];
  for(let y0=0;y0<R;y0+=BH){const ya=Math.max(0,y0-1),yb=Math.min(R,y0+BH+1),ye=Math.min(R,y0+BH);gl.bindFramebuffer(F,fb);gl.readPixels(0,ya,R,yb-ya,gl.RGBA,gl.FLOAT,buf);
   for(let y=y0;y<ye;y++){const row=(y-ya)*R*4;for(let x=0;x<R;x++){const o=row+x*4;if(buf[o+3]<=.75)continue;real[y*R+x]=1;
@@ -12425,9 +12760,10 @@ function nbSeams(){const key=nbSeamStamp();if(NB.seamKey===key)return;NB.seamKey
   if(best<0){miss++;return;}const j=best,ux=bu[j*3],uy=bu[j*3+1],uz=bu[j*3+2],vx=bv[j*3],vy=bv[j*3+1],vz=bv[j*3+2],gx=ex-bp[j*3],gy=ey-bp[j*3+1],gz=ez-bp[j*3+2];
   const uu=ux*ux+uy*uy+uz*uz,uv=ux*vx+uy*vy+uz*vz,vv=vx*vx+vy*vy+vz*vz,du=gx*ux+gy*uy+gz*uz,dv=gx*vx+gy*vy+gz*vz,det=uu*vv-uv*uv;if(!(det>1e-30)){miss++;return;}
   const a=clamp((du*vv-dv*uv)/det,-4,4),b=clamp((dv*uu-du*uv)/det,-4,4);V.push(x+.5,y+.5,bx[j]+.5+a,by[j]+.5+b);});
- if(!NB.seamVao){NB.seamVao=gl.createVertexArray();NB.seamVbo=gl.createBuffer();}gl.bindVertexArray(NB.seamVao);gl.bindBuffer(gl.ARRAY_BUFFER,NB.seamVbo);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(V),gl.STATIC_DRAW);
- const loc=gl.getAttribLocation(NB.P.j.p,'aV');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,4,gl.FLOAT,false,0,0);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
- NB.seamN=V.length/4;NB.seamInfo={border:nb,filled:NB.seamN,noPartner:miss,tooNarrow:clash,ms:Math.round(performance.now()-t0)};}
+ data.vertices=new Float32Array(V);
+ data.info={border:nb,filled:V.length/4,noPartner:miss,tooNarrow:clash,ms:Math.round(performance.now()-t0)};
+ nbUseSeams(data);
+}
 function nbHeight(){const T=NB.T,Pg=NB.P,hs=hIdx>=0&&hc[hIdx];gl.viewport(0,0,R,R);gl.bindFramebuffer(F,T.h.fbo);gl.useProgram(Pg.h.p);bind(0,hs?hc[hIdx]:comp[cIdx],Pg.h.u.uC);bind(1,posT[bIdx],Pg.h.u.uP);gl.uniform3fv(Pg.h.u.uBase,BASE_COL);gl.uniform1i(Pg.h.u.uMu,hs?0:1);full();}
 /* 1. le forme: si rifanno quando cambia la pittura o la scala */
 function nbReadPoints(){
@@ -12966,7 +13302,7 @@ function ptShow(){
 }
 function ptBegin(){if(PT.capturing||!canPaint())return false;if(uvMode||tilMode()){say('Le particelle si usano nella vista 3D, su una texture non ripetuta.',5000);return false;}
  const A=ptAdj();PT.tx=null;A.hid=null;{const ov=scene.objects.map(q=>q.visible===false||q.locked||(isolated&&isolated!==q)),mv=scene.materials.map(q=>q.visible===false||q.locked);if(ov.includes(true)||mv.includes(true)){const s=mesh.src;A.hid=new Uint8Array(A.nt);for(let t=0;t<A.nt;t++)if(ov[s[t*30+8]]||mv[s[t*30+9]])A.hid[t]=1;}}
- condReady();if(depthDirty)renderDepth();clearStroke();ensure3();pushRecent();const bb=meshBounds(),R0=bb?bb.r:1,par=PT.par;
+ if(!condReady())return false;if(depthDirty)renderDepth();clearStroke();ensure3();pushRecent();const bb=meshBounds(),R0=bb?bb.r:1,par=PT.par;
  PT.cfg={settings:{...par},snapshot:PT.snapshot,relief:par.follow&&(nmapT||PT.snapshot)?par.relief:0,R:R0,G:par.grav*R0*3.2,k:4,D:par.drive*R0*.9,W:par.wander*5,vref:R0*.8,vmin:R0*.02,maxAge:9,op:par.op};
  PT.g=par.dir==='view'?p3.mul(camY,-1):[0,-1,0];PT.hsv={h:hsv.h,s:hsv.s,v:hsv.v};PT.w0=0;PT.placed=0;PT.parts=[];PT.pend=[];PT.acc=0;
  PT.B=Object.assign({},DEF,{tip:paintB.tip||null,hard:paintB.tip?paintB.hard:Math.max(paintB.hard,.5),soft:paintB.soft||0,dual:false,dualTip:null,mix:0,blur:false,size:8});
@@ -13268,10 +13604,11 @@ const FS_CMB=HEAD+`uniform sampler2D uT;uniform vec4 uBounds;uniform vec2 uD;uni
 void main(){vec2 sz=vec2(textureSize(uT,0)),uv=gl_FragCoord.xy/sz;int n=int(min(ceil(uS*2.7),72.));vec2 a=vec2(0.);float ws=0.;
  for(int i=-n;i<=n;i++){float w=exp(-float(i*i)/(2.*uS*uS));a+=texture(uT,clamp(uv+uD*float(i)/sz,uBounds.xy,uBounds.zw)).rg*w;ws+=w;}o=vec4(a/ws,0.,1.);}`;
 /* le texture da esportare: Offset (uKind 0, media di uN×uN pixel) e Specular (uKind 1) */
-const FS_CMX=HEAD+'uniform sampler2D uC,uBl,uAx;uniform int uKind,uN;uniform float uMu,uK;uniform vec3 uBase,uCmR,uCmG,uCmB;uniform vec4 uAxOn;out vec4 o;'+CM_FN+`
+const FS_CMX=HEAD+'uniform sampler2D uC,uBl,uAx;uniform int uKind,uN;uniform float uMu,uK;uniform vec3 uBase,uCmR,uCmG,uCmB,uToneR,uToneG,uToneB;uniform vec4 uAxOn;out vec4 o;'+CM_FN+`
 void main(){ivec2 sz=textureSize(uC,0),b=ivec2(gl_FragCoord.xy)*uN;vec4 acc=vec4(0.);
  for(int j=0;j<uN;j++)for(int i=0;i<uN;i++){ivec2 ip=min(b+ivec2(i,j),sz-1);vec4 c=texelFetch(uC,ip,0);float L=cmL(clamp(c.rgb+uBase*(1.-c.a)*uMu,0.,1.));vec2 bw=texture(uBl,(vec2(ip)+.5)/vec2(sz)).rg;float bl=bw.g>.002?bw.r/bw.g:L;
-  vec4 v=vec4(clamp(.5+uK*(bl-L),0.,1.),cmV(uCmR,L),cmV(uCmG,L),cmV(uCmB,L));if(uAxOn.x+uAxOn.y+uAxOn.z+uAxOn.w>.5){vec4 a=texelFetch(uAx,ip,0);if(uAxOn.x>.5)v.y=a.r;if(uAxOn.y>.5)v.z=a.g;if(uAxOn.z>.5)v.w=a.b;if(uAxOn.w>.5)v.x=a.a;}acc+=v;}
+  vec4 v=vec4(clamp(.5+uK*(bl-L),0.,1.),cmV(uCmR,L),cmV(uCmG,L),cmV(uCmB,L));if(uAxOn.x+uAxOn.y+uAxOn.z+uAxOn.w>.5){vec4 a=texelFetch(uAx,ip,0);if(uAxOn.x>.5)v.y=a.r;if(uAxOn.y>.5)v.z=a.g;if(uAxOn.z>.5)v.w=a.b;if(uAxOn.w>.5)v.x=a.a;}
+  v.yzw=vec3(cmV(uToneR,v.y),cmV(uToneG,v.z),cmV(uToneB,v.w));acc+=v;}
  acc/=float(uN*uN);int kk=uKind>=6?uKind-4:uKind;o=kk==0?vec4(acc.xxx,1.):kk==1?vec4(acc.yzw,1.):vec4(vec3(kk==2?acc.x:kk==3?acc.y:kk==4?acc.z:acc.w),uKind>=6?1.:0.);}`;
 
 /* la luminosità sfocata: serve all'Offset. Si rifà quando cambia la pittura o il raggio. */
@@ -13319,11 +13656,31 @@ async function expGame(kind,list,mp){if(!downloads||!list.length||S)return;try{c
   compose();dirty=true;CM.last=files.map(f=>({name:f[0],size:f[1].length}));if(!files.length){say('Non c’è niente da esportare con queste scelte.',5000);return;}
   if(files.length===1)await downloads.save({filename:files[0][0],data:new Blob([files[0][1]],{type:/\.psd$/.test(files[0][0])?'image/vnd.adobe.photoshop':'image/png'})});else await downloads.save({filename:'texture-'+fileSafe(modelName)+'.zip',data:await zipWrite(files)});
   say(files.length===1?'Salvato '+files[0][0]+'.':'Salvato uno zip con '+files.length+' texture.',6000);}catch(err){compose();dirty=true;if(err&&err.code!=='declined')say('Non sono riuscito a salvare.',6000);}}
+// A hand-painted or imported channel already contains the generated
+// underlay. Give its final output a neutral curve instead of applying
+// the colour-to-map conversion twice or overwriting imported bytes.
+const neutralTone={r0:0,r1:1,rg:1,g0:0,g1:1,gg:1,b0:0,b1:1,bg:1};
+function toneSource(key){
+ return Object.hasOwn(neutralTone,key)&&layers.some(l=>l.ax===key[0])?
+  (scene.mapTone??={...neutralTone}):CM.par;
+}
+function bindMapTone(q,final){
+ for(const [k,u] of [['r',q.u.uToneR],['g',q.u.uToneG],['b',q.u.uToneB]]){
+  const t=final&&scene.mapTone&&layers.some(l=>l.ax===k)?scene.mapTone:neutralTone;
+  gl.uniform3f(u,t[k+'0'],t[k+'1'],t[k+'g']);
+ }
+}
 function cmInit(){const pop=elx('div','nbpop isl'),hd=elx('header'),h=elx('h2','','Compose: come nel gioco'),x=elx('button','ib'),body=elx('div','nbbody');pop.id='cmPop';pop.hidden=true;pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Compose: come nel gioco');
  x.type='button';x.id='cmClose';x.title='Chiudi';x.setAttribute('aria-label','Chiudi');x.appendChild(icon('i-close'));hd.append(h,x);pop.append(hd,body);document.body.appendChild(pop);CM.pop=pop;
  const keep=()=>{try{localStorage.setItem('pan-compose',JSON.stringify(CM.par));}catch(err){}},outs=[];
  const sl=(root,id,label,key,min,max,step,fmt,blur)=>{const r=elx('div','row'),lb=elx('label','',label),rg=elx('input'),out=elx('output','num');rg.type='range';rg.id=id;rg.min=min;rg.max=max;rg.step=step;rg.value=CM.par[key];lb.htmlFor=id;out.htmlFor=id;out.textContent=fmt(CM.par[key]);
-  rg.addEventListener('input',()=>{CM.par[key]=+rg.value;out.textContent=fmt(CM.par[key]);if(blur)CM.stale=true;dirty=true;saveControl(keep);});commitRange(rg,autosaveSoon);outs.push(()=>{rg.value=CM.par[key];out.textContent=fmt(CM.par[key]);});r.append(lb,rg,out);root.appendChild(r);return r;};
+  rg.addEventListener('input',()=>{
+   const p=toneSource(key);
+   p[key]=+rg.value;out.textContent=fmt(p[key]);
+   if(blur)CM.stale=true;dirty=true;if(p===CM.par)saveControl(keep);
+  });
+  commitRange(rg,autosaveSoon);
+  outs.push(()=>{const v=toneSource(key)[key];if(+rg.value!==v)rg.value=v;const s=fmt(v);if(out.textContent!==s)out.textContent=s;});r.append(lb,rg,out);root.appendChild(r);return r;};
  const f2=v=>v.toFixed(2),sg=v=>(v>0?'+':'')+v.toFixed(2),sec=t=>{const f=elx('fieldset');f.appendChild(elx('legend','cap',t));body.appendChild(f);return f;};
  body.appendChild(elx('p','hint','Il modello con il materiale del gioco: colore, rilievo, Offset e Specular ricavati dalla pittura. Quello che regoli qui finisce nelle texture esportate.'));
  {const r=elx('div','row cmshow'),lb=elx('label','','Mostra'),s=elx('select');s.id='cmShow';lb.htmlFor='cmShow';[['all','Risultato'],['off','Solo Offset'],['r','Solo Specular (R)'],['g','Solo Roughness (G)'],['b','Solo Tint (B)'],['rgb','Texture Specular (RGB)']].forEach(([v,t])=>{const o=elx('option','',t);o.value=v;s.appendChild(o);});s.value=CM.show;s.addEventListener('change',()=>{if(S){s.value=CM.show;return;}CM.show=s.value;dirty=true;if(typeof cmShowUi==='function')cmShowUi();});r.append(lb,s);body.appendChild(r);}
@@ -13333,7 +13690,7 @@ function cmInit(){const pop=elx('div','nbpop isl'),hd=elx('header'),h=elx('h2','
  const fm=sec('Materiale e luce del gioco');sl(fm,'cmHard','Durezza luce','hard',0,1,.01,f2);sl(fm,'cmOi','Intensità offset','oi',-1,1,.01,sg);sl(fm,'cmOs','Offset riflessi','os',-2,2,.01,sg);sl(fm,'cmSi','Forza riflessi','si',0,10,.05,f2);sl(fm,'cmRo','Offset rugosità','ro',-1,1,.01,sg);
  fm.appendChild(elx('p','hint','Questi cinque valori non entrano nelle texture: servono a provare qui la resa, con gli stessi nomi dei materiali e delle luci del gioco.'));
  const foot=elx('div','nbrow cmfoot'),rs=elx('button','btn','Valori di partenza'),ex=elx('button','btn primary','Esporta le texture…');rs.type='button';rs.id='cmReset';ex.type='button';ex.id='cmExport';foot.append(rs,ex);body.appendChild(foot);
- rs.addEventListener('click',()=>{Object.assign(CM.par,CM.DEF);outs.forEach(f=>f());CM.stale=true;dirty=true;keep();});ex.addEventListener('click',()=>askExport('png',{game:true}));
+ rs.addEventListener('click',()=>{Object.assign(CM.par,CM.DEF);scene.mapTone={...neutralTone};outs.forEach(f=>f());CM.stale=true;dirty=true;keep();});ex.addEventListener('click',()=>askExport('png',{game:true}));
  function place(){floatPlace(pop);}
  function panel(v){pop.hidden=!v;if(v){if(NB.lightBox){if(CM.lightHost)CM.lightHost.appendChild(NB.lightBox);else body.insertBefore(NB.lightBox,foot);if(NB.rimBox&&CM.rimHost)CM.rimHost.appendChild(NB.rimBox);}place();}else if(NB.lightHome)NB.lightHome();}
  x.addEventListener('click',()=>panel(false));window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden&&!document.querySelector('.dlgw'))panel(false);});
@@ -13341,6 +13698,7 @@ function cmInit(){const pop=elx('div','nbpop isl'),hd=elx('header'),h=elx('h2','
   hd.addEventListener('pointermove',e=>{if(!dr||e.pointerId!==dr.id)return;pop.style.left=clamp(e.clientX-dr.dx,4,window.innerWidth-pop.offsetWidth-4)+'px';pop.style.top=clamp(e.clientY-dr.dy,4,window.innerHeight-60)+'px';pop.dataset.moved='1';});
   const end=e=>{if(dr&&e.pointerId===dr.id)dr=null;};hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);}window.addEventListener('lab-layout',()=>{if(!pop.hidden)place();});
  CM.panel=panel;
+ CM.refreshTone=()=>outs.forEach(f=>f());
  window.__cm={get on(){return CM.on;},get par(){return CM.par;},set show(v){CM.show=v;$('#cmShow').value=v;dirty=true;if(typeof cmShowUi==='function')cmShowUi();},get show(){return CM.show;},get blurs(){return CM.n||0;},panel,sync(){outs.forEach(f=>f());CM.stale=true;dirty=true;},
   map(kind,size){const m=cmMapPx(kind,tileOf(0)),k=Math.max(1,Math.round(m.r/(size||m.r))),w=Math.floor(m.r/k),o=new Uint8Array(w*w*3);for(let y=0;y<w;y++)for(let x=0;x<w;x++){let a=0,b=0,c=0;for(let j=0;j<k;j++)for(let i=0;i<k;i++){const s=((m.r-1-(y*k+j))*m.r+x*k+i)*4;a+=m.px[s];b+=m.px[s+1];c+=m.px[s+2];}const d=(y*w+x)*3,n=k*k;o[d]=a/n;o[d+1]=b/n;o[d+2]=c/n;}dirty=true;return{w,data:Array.from(o)};},
   files:async(mp,kind)=>{const got=[],sv=downloads.save;downloads.save=async f=>{got.push({name:f.filename,size:f.data.size||f.data.length||f.data.byteLength||0});};try{await expGame(kind||'png',expChoices(),mp);}finally{downloads.save=sv;}return{saved:got,files:CM.last||[]};}};}
@@ -13355,7 +13713,7 @@ const FS_AXP=HEAD+'uniform sampler2D uT;out vec4 o;void main(){vec3 c=texelFetch
 function lyT(l){return l.ax||(l.nrm?'n':'c');}
 function lyMode(){if(viewMode!==4||!CM||noModel)return null;const m={off:'o',r:'r',g:'g',b:'b'}[CM.show];if(m)return{iso:m};return{grp:CM.show==='rgb'?['r','g','b']:['c','n','o','r','g','b']};}
 function axHid(l){if(viewMode===3)return lyT(l)!=='n';const M=lyMode();if(M){const t=lyT(l);return M.iso?t!==M.iso:!M.grp.includes(t);}return!!l.nrm&&(!relView()||!!l.ax);}
-function cmxU(b,kind,n){const p=CM.par;bind(0,comp[cIdx],b.u.uC);bind(1,CM.a,b.u.uBl);gl.uniform1i(b.u.uKind,kind);gl.uniform1i(b.u.uN,n);gl.uniform1f(b.u.uMu,1);gl.uniform1f(b.u.uK,p.ok);gl.uniform3fv(b.u.uBase,BASE_COL);gl.uniform3f(b.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(b.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(b.u.uCmB,p.b0,p.b1,p.bg);}
+function cmxU(b,kind,n,final=kind<2){bindMapTone(b,final);const p=CM.par;bind(0,comp[cIdx],b.u.uC);bind(1,CM.a,b.u.uBl);gl.uniform1i(b.u.uKind,kind);gl.uniform1i(b.u.uN,n);gl.uniform1f(b.u.uMu,1);gl.uniform1f(b.u.uK,p.ok);gl.uniform3fv(b.u.uBase,BASE_COL);gl.uniform3f(b.u.uCmR,p.r0,p.r1,p.rg);gl.uniform3f(b.u.uCmG,p.g0,p.g1,p.gg);gl.uniform3f(b.u.uCmB,p.b0,p.b1,p.bg);}
 function composeAx(only){const stack=mapPreview?.ax?layers.concat(mapPreview):layers;ax.stale=false;ax.t=performance.now();const kinds=AXK.filter(k=>stack.some(l=>l.ax===k&&effVis(l)));ax.on=AXK.map(k=>kinds.includes(k)?1:0);if(!kinds.length||!mesh||noModel||!comp[cIdx])return;
  if(!CM.a||(CM.stale&&!S)){cmBlur();ax.stale=false;}if(!CM.a)return;if(!ax.P)ax.P=prog(VS_FULL,FS_AXP);
  if(ax.r!==R||!ax.tex){if(ax.tex){gl.deleteTexture(ax.tex);gl.deleteFramebuffer(ax.fbo);ax.sc.forEach(t=>gl.deleteTexture(t));ax.sf.forEach(f=>gl.deleteFramebuffer(f));}
@@ -13388,7 +13746,9 @@ CM.tx={n:true,o:true,r:true,g:true,b:true};
  body.insertBefore(f,first);
  // Only texture controls affect the generated channels.
  pop.querySelectorAll('input[type=range]').forEach(r=>{
-  if(/^cm(O[kr]|[RGB][01g])$/.test(r.id))r.addEventListener('input',()=>{ax.stale=true;});
+  if(/^cm(O[kr]|[RGB][01g])$/.test(r.id))r.addEventListener('input',()=>{
+   if(toneSource(r.id.slice(2).toLowerCase())===CM.par)ax.stale=true;
+  });
  });$('#cmReset').addEventListener('click',()=>{ax.stale=true;});
  Object.assign(window.__cm,{get tx(){return CM.tx;},axInfo:()=>({on:ax.on.slice(),n:ax.n}),addLayer:k=>addPaintLayer(k),importAx:(f,s)=>importAx(f,s)});}
 
@@ -13613,7 +13973,11 @@ function interactionText(q){
  lines.unshift(it?'Interazioni della sessione':'Session interactions');
  if(brushResume.count)lines.push((it?'Preparazioni dopo una pausa · ':'Brush preparations after a pause · ')+brushResume.count);
  const h=historyStats;
- if(h.queued)lines.push((it?'Cronologia · letture pronte ':'History · ready reads ')+h.ready+(it?', forzate ':', forced ')+h.forced+(it?', ripiego ':', fallback ')+h.fallback);
+ if(dabAhead.hits||dabAhead.misses)lines.push((it?'Punta · blocchi anticipati ':'Brush · prefetched blocks ')+dabAhead.hits+(it?', diretti ':', direct ')+dabAhead.misses+(it?', attesa max ':', longest wait ')+Math.round(dabAhead.max)+' ms');
+ if(h.queued){
+  lines.push((it?'Cronologia · letture pronte ':'History · ready reads ')+h.ready+(it?', forzate ':', forced ')+h.forced+(it?', ripiego ':', fallback ')+h.fallback+(it?', tratti in coda totali ':', strokes buffered ')+h.buffered);
+  lines.push((it?'GPU · attese oltre 250 ms ':'GPU · waits over 250 ms ')+h.slow+(it?', attesa max ':', longest wait ')+Math.round(h.waitMax)+(it?' ms, lettura bloccante max ':' ms, longest blocking read ')+Math.round(h.readMax)+' ms');
+ }
  return lines;
 }
 var PERF={start:0,lastPaint:-Infinity,lift:0,slider:0,phases:Array.from({length:4},()=>({frames:0,stalls:0,max:0,work:0})),n:0,dt:new Float32Array(240),wk:new Float32Array(240),idle:new Uint8Array(240),last:0,resets:0,lastReset:0,log:[]};
@@ -13753,12 +14117,17 @@ function setupStudioLooks(row){
 
 CM.bl={on:false,k:.35,profile:'classic',threshold:.72};
 function lookDefaults(){return{cm:{...CM.DEF},tx:{n:true,o:true,r:true,g:true,b:true},bl:{on:false,k:.35,profile:'classic',threshold:.72},nb:JSON.parse(JSON.stringify(NB.par0)),light:JSON.parse(JSON.stringify(NB.light0))};}
-function lookGet(){const l={...NB.light};delete l.spin;return{cm:{...CM.par},tx:{...CM.tx},bl:{...CM.bl},classic:CM.classic||null,nb:{...NB.par},light:l};}
+function lookGet(){const l={...NB.light};delete l.spin;return{cm:{...CM.par},mapTone:{...(scene.mapTone||neutralTone)},tx:{...CM.tx},bl:{...CM.bl},classic:CM.classic||null,nb:{...NB.par},light:l};}
 function lookSet(v){const d=lookDefaults();v=v&&typeof v==='object'?v:{};const mix=(dst,def,src)=>{for(const k in def)dst[k]=src&&typeof src[k]===typeof def[k]?src[k]:def[k];};
  CM.classic=null;
  if(v.classic?.light&&v.classic?.bl){
   const light={},bl={};mix(light,d.light,v.classic.light);mix(bl,d.bl,v.classic.bl);
   bl.profile='classic';CM.classic={light,bl};
+ }
+ scene.mapTone={...neutralTone};
+ for(const k in neutralTone){
+  const x=v.mapTone?.[k];
+  if(Number.isFinite(x))scene.mapTone[k]=k[1]==='g'?clamp(x,.3,3):clamp(x,0,k[1]==='0'?1:2);
  }
  mix(CM.par,d.cm,v.cm);mix(CM.tx,d.tx,v.tx);mix(CM.bl,d.bl,v.bl);
  if(!Object.hasOwn(studioLooks,CM.bl.profile))CM.bl.profile='classic';
@@ -14551,11 +14920,11 @@ const GUIDE=[
  {id:'select',t:{it:'Lazo e bacchetta magica',en:'Lasso and magic wand'},k:'selezione seleziona contorno sfuma tolleranza deseleziona inverti selection feather tolerance',show:{sel:'#tool_lasso'},
   b:{it:['- **Lazo** ({k:tLasso}): disegni un contorno sul modello; può partire anche dal vuoto.','- **Bacchetta magica** ({k:tWand}): un clic seleziona i colori simili; Tolleranza decide quanto simili, con **Attraversa i tagli UV** la ricerca continua sulla faccia adiacente se anche lì il colore rientra nella tolleranza. Disattiva la voce per restare sull’isola UV. Con texture indipendenti e **Pittura → Dipingi tra materiali** attivo, la tolleranza si riferisce sempre al primo clic. In **Campionamento** attiva **Solo questo materiale** per limitare la selezione.',
    'In **Campionamento** puoi confrontare colore, luminanza o opacità, leggere il livello attivo e limitarti al materiale cliccato. **Contorno selezione** regola solo la vista, anche con il lazo.',
-   'Maiusc aggiunge alla selezione, Alt toglie. “Bordi morbidi” e “Sfuma” ammorbidiscono il contorno.',
+   'Maiusc aggiunge alla selezione, Ctrl o Alt sottrae. “Bordi morbidi” e “Sfuma” ammorbidiscono il contorno.',
    'Con una selezione attiva si dipinge solo lì dentro, e Modifica → Riempi, Svuota e Inverti i colori agiscono solo lì.','- {k:desel} deseleziona, {k:invSel} inverte, {k:hideSel} nasconde il contorno senza togliere la selezione.','- Una [[adjust|regolazione]] aggiunta con una selezione attiva la prende come maschera.'],
   en:['- **Lasso** ({k:tLasso}): draw an outline on the model; it may start on the empty area.','- **Magic wand** ({k:tWand}): a click selects similar colours; Tolerance sets how similar, **Cross UV seams** continues onto adjacent faces if the colour is within tolerance. Turn it off to stay on one UV island. With independent textures and **Paint → Paint across materials** enabled, tolerance always refers to the first click. Enable **Same material only** under **Sampling** to limit the selection.',
    'Use **Sampling** to compare colour, luminance or opacity, read the active layer and limit selection to the clicked material. **Selection outline** only affects the display, including the lasso.',
-   'Shift adds to the selection, Alt subtracts. “Soft edges” and “Feather” soften the outline.',
+   'Shift adds to the selection, Ctrl or Alt subtracts. “Soft edges” and “Feather” soften the outline.',
    'With an active selection you paint only inside it, and Edit → Fill, Clear and Invert colours act only there.','- {k:desel} deselects, {k:invSel} inverts, {k:hideSel} hides the outline without dropping the selection.','- An [[adjust|adjustment]] added with an active selection takes it as its mask.']}},
  {id:'fill',t:{it:'Secchiello e sfumatura',en:'Bucket and gradient'},k:'riempi gradiente fill gradient',show:{sel:'#tool_bucket'},
   b:{it:['- **Secchiello** ({k:tBucket}): un clic riempie il livello attivo con il colore scelto. “Area” decide cosa riempire: il colore simile (con Tolleranza), il poligono piano, oppure tutta la parte collegata. Con Poligono piano tieni premuto il tasto sinistro o la punta della penna e passa sui poligoni da riempire. Esc scarta il gesto in corso. Dopo il rilascio, Annulla rimuove tutto il gesto.','- **Sfumatura** ({k:tGrad}): trascini sul modello dal punto di partenza a quello di arrivo. Puoi sfumare in linea retta o a raggiera, dal primario al secondario o verso la trasparenza. Durante il gesto premi Maiusc per vincolare la direzione a passi di 45° e rilascialo per tornare alla direzione libera. X scambia i colori anche a penna ferma. Esc annulla. **Attraversa il modello** include anche le facce nascoste in vista 3D.'],
@@ -14710,6 +15079,7 @@ const GUIDE=[
  ['Trascina il titolo per unire o separare la scheda. Ridimensionala dai bordi della finestra flottante. **Vista → Pannelli** permette di riposizionarla. Vedi [[panels]].','Drag the title to dock or detach the tab. Drag the edges of a floating window to resize. Reposition it in **View → Panels**. See [[panels]].']);
  topic('feel','Dimensione, penna e mescolanza','Size, pen and mixing','zoom miscela mix sfumino stabilizzazione punta proiezione secco pigmento smudge pressure',{menu:'[data-click="#brushOpt"]'},
  ['In **Opzioni del pennello → Tratto**, attiva **Dimensione sul modello** alla distanza di lavoro che preferisci. Avvicinati e la punta cresce sullo schermo. Disattiva per tornare ai pixel dello schermo. In vista UV la misura resta in pixel.','Under **Brush options → Stroke**, enable **Size on model** at your preferred zoom. Zooming in enlarges the tip on screen. Switch it off for screen pixels. UV view always uses pixels.'],
+ ['**Riferimento** · Nel menu del pannello scegli **Apri in finestra esterna** e trascina la finestra sul secondo schermo. Per riagganciarla, chiudila oppure scegli **Riporta in PAN**. Richiede PAN Studio 1.0.11 o successivo.','**Reference** · Choose **Open in separate window** in the panel menu and drag the window to your second display. Close it or choose **Bring back to PAN** to dock it. Requires PAN Studio 1.0.11 or later.'],
  ['**Pittura → Cursore del pennello** · Scegli **Forma della punta** oppure **Cerchio con punto centrale**. Il cerchio indica la dimensione del pennello anche con punte allungate. Tornando alla forma della punta ritrovi le preferenze di rotazione e anteprima sulla superficie.','**Paint → Brush cursor** · Choose **Brush tip shape** or **Circle with center dot**. The circle shows the brush size even with narrow tips. Switching back restores rotation and surface preview preferences.'],
  ['**Pittura → Ruota il cursore del pennello** è disattivato all’inizio. Il cursore mantiene l’angolo di base della punta. Attiva la voce per vedere il cursore seguire anche le variazioni di angolo del pennello. La scelta si conserva tra le sessioni e non modifica il tratto.','**Paint → Rotate brush cursor** is off by default. The cursor keeps the tip’s base angle. Enable this to show changes in brush angle. PAN remembers your choice between sessions. Painted strokes are unaffected.'],
  ['**Pittura → Anteprima punta sulla superficie** mostra in azzurro la forma prima del tratto. Per seguirne l’inclinazione attiva il pennello 3D e disattiva Avvolge. La grana, la dispersione casuale e la pressione cambiano il segno finale.','**Painting → Surface tip preview** shows the tip in blue before painting. To follow the slope enable the 3D brush and disable Wrap. Grain, random scatter and pressure affect the final mark.'],
@@ -14817,7 +15187,7 @@ const GUIDE=[
  add('select','In **Modo** scegli **Interseca** per tenere solo la parte comune. Con la bacchetta su **Oggetto** o **Materiale**, il colore azzurro anticipa il bersaglio. Anche il secchiello **Per oggetto** evidenzia il bersaglio prima del clic.','Choose **Intersect** under **Mode** to keep only the overlap. In the wand’s **Object** or **Material** mode, blue highlights the target. The **Per object** bucket also highlights the target before you click.');
  page('select').k+=' poligonale poligono vertici polygonal lasso';
  edit('select',0,'**Lazo** ({k:tLasso}) · Scegli **Mano libera** per disegnare sul modello. Con **Poligonale** fai clic sui vertici, anche fuori dal modello. Chiudi sul primo punto, con doppio clic, Invio o Ctrl/Cmd + clic. Canc o Backspace rimuove un tratto. Esc annulla il contorno.','**Lasso** ({k:tLasso}) · Choose **Freehand** to draw on the model. In **Polygonal** mode click to place points, even outside the model. Click the first point, double-click, press Enter or Ctrl/Cmd-click to close. Delete or Backspace removes a segment. Esc cancels.');
- add('select','**Poligonale** · Al primo clic Maiusc aggiunge, Alt/Opzione sottrae e insieme intersecano la selezione. Dal secondo vertice tieni Maiusc per angoli a passi di 45° o trascina con Alt/Opzione per un tratto libero.','**Polygonal** · On the first click Shift adds, Alt/Option subtracts and both together intersect. After that hold Shift for 45° increments or Alt/Option-drag to draw freehand.');
+ add('select','**Poligonale** · Al primo clic Maiusc aggiunge, Ctrl o Alt/Opzione sottrae e insieme intersecano la selezione. Dal secondo vertice tieni Maiusc per angoli a passi di 45° o trascina con Alt/Opzione per un tratto libero.','**Polygonal** · On the first click Shift adds, Ctrl or Alt/Option subtracts and both together intersect. After that hold Shift for 45° increments or Alt/Option-drag to draw freehand.');
  add('select','Con la Bacchetta puoi anche [[surface|selezionare per geometria]].','The wand also supports [[surface|geometry selection]].');
  add('generate','Per regolare le distanze e dipingere l’usura vedi [[wear]].','To adjust distances and paint wear see [[wear]].');
  add('normal','Per il rilievo indipendente dal colore vedi [[heightPaint]].','For relief independent of colour see [[heightPaint]].');
@@ -16824,15 +17194,20 @@ const lapse=(()=>{
    }
    if(pending)dirty=true;
   });
+  return {surface,k};
  }
  async function snapshot(){
   if(pending&&busy>=3)await Promise.all(frames.slice(-3).map(f=>f.ready));
   if(pending&&!S&&!noModel){if(depthDirty)renderDepth();drawScene();capture();dirty=true;}
   const list=frames.slice();await Promise.all(list.map(f=>f.ready));return list.filter(f=>f.blob);
  }
- async function write(files,list){
+ async function write(files,list,check){
   for(const [i,f] of list.entries()){
-   if(!f.packed)f.packed=await encData(new Uint8Array(await f.blob.arrayBuffer()));
+   check?.();
+   if(!f.packed){
+    const data=new Uint8Array(await f.blob.arrayBuffer());
+    check?.();f.packed=await encData(data);
+   }
    files.push(['film/'+i+'.jpg',null,f.packed]);
   }
  }
@@ -17033,8 +17408,8 @@ const encodeRecovery=(()=>{
 const encCache=new WeakMap();
 function hash2(u8){const w=new Uint32Array(u8.buffer,u8.byteOffset,u8.byteLength>>2);let a=0x811c9dc5|0,b=0x9e3779b9|0;for(let i=0;i<w.length;i++){const v=w[i];a=Math.imul(a^v,16777619);b=(Math.imul(b,31)+v)|0;}return a+'/'+b+'/'+u8.byteLength;}
 async function encCached(key,data,encode=encData){const h=hash2(data);let c=encCache.get(key);if(!c||c.h!==h){c={h,e:await encode(data)};encCache.set(key,c);}return c.e;}
-async function zipWrite(files,encode=encData){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
- for(const[name,data0,pre]of files){const E=pre||await encode(data0),data={length:E.len},nm=enc.encode(name),comp=E.comp,crc=E.crc,h=new DataView(new ArrayBuffer(30));
+async function zipWrite(files,encode=encData,check){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+ for(const[name,data0,pre]of files){const E=pre||await encode(data0);check?.();const data={length:E.len},nm=enc.encode(name),comp=E.comp,crc=E.crc,h=new DataView(new ArrayBuffer(30));
   h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,8,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,comp.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
   parts.push(new Uint8Array(h.buffer),nm,comp);const c=new DataView(new ArrayBuffer(46));
   c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,8,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,comp.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
@@ -17056,7 +17431,7 @@ async function unzipEntry(data,method,size,crc){
  if(out.length!==size)throw Error('Dati incompleti');
  return out;
 }
-async function zipRead(buf){
+async function zipRead(buf,progress){
  const u=new Uint8Array(buf),dv=new DataView(buf),dec=new TextDecoder();
  let e=u.length-22;
  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
@@ -17073,6 +17448,7 @@ async function zipRead(buf){
   const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);
   if(st+cs>directory)throw Error('Progetto troncato');
   out[name]=await unzipEntry(u.subarray(st,st+cs),method,size,crc);
+  if(progress)await progress(8+49*(st+cs)/directory,'Estrazione delle texture','Unpacking textures',i+1,n);
   q+=46+nl+el+cl;
  }
  return out;
@@ -17172,6 +17548,7 @@ async function encBg(sf,gone,size=R){const R=size,fp=await backgroundFingerprint
  const hs=a+'/'+b+'/'+px.byteLength;if(c&&c.h===hs){c.fp=fp;c.fpR=R;return c.e;}c={h:hs,e:await encodeRecovery(px),fp,fpR:R};encCache.set(sf,c);return c.e;}
 window.__save={get st(){return FPST;},fp:sf=>surfFp(sf)};
 
+const encodedNormal=new WeakMap();
 async function saveProject(bg,pause){finishHistory();stackSync();const sc0=scene,L0=layers,R0=R,mesh0=mesh,same=()=>scene===sc0&&layers===L0&&R===R0&&mesh===mesh0;const rev0=fileRev,recording=lapse.enabled,film=await lapse.snapshot();
  const checkSnapshot=()=>{if(!same()||S||fileRev!==rev0||pause?.())throw Object.assign(new Error('Il progetto è cambiato durante il salvataggio. Riprova.'),{changed:true})};
  checkSnapshot();
@@ -17209,8 +17586,22 @@ async function saveProject(bg,pause){finishHistory();stackSync();const sc0=scene
  }
  checkSnapshot();
  sc0.uvs.forEach((u,i)=>files.push(['uv'+i+'.bin',new Uint8Array(u.d.buffer.slice(u.d.byteOffset,u.d.byteOffset+u.d.byteLength))]));if(sc0.other&&sc0.other.img)files.push(['uvimg.png',new Uint8Array(await(await new Promise(ok=>sc0.other.img.toBlob(ok,'image/png'))).arrayBuffer())]);
- for(let i=0;i<sc0.materials.length;i++){const c=sc0.materials[i].nimg;if(c)files.push(['normale'+i+'.png',new Uint8Array(await(await new Promise(ok=>c.toBlob(ok,'image/png'))).arrayBuffer())]);}await lapse.write(files,film);checkSnapshot();
- const zip=await zipWrite(files,encode);if(bg)checkSnapshot();
+ // Imported normals are immutable. Replacing an image gives it a new canvas.
+ const guard=bg?checkSnapshot:null;
+ for(const [i,m] of sc0.materials.entries()){
+  const c=m.nimg;if(!c)continue;
+  guard?.();
+  let packed=encodedNormal.get(c);
+  if(!packed){
+   const png=await new Promise(ok=>c.toBlob(ok,'image/png'));guard?.();
+   const bytes=new Uint8Array(await png.arrayBuffer());guard?.();
+   packed=await encode(bytes);
+   if(packed.comp.length<=32*1024*1024)encodedNormal.set(c,packed);
+  }
+  files.push(['normale'+i+'.png',null,packed]);
+ }
+ await lapse.write(files,film,guard);checkSnapshot();
+ const zip=await zipWrite(files,encode,guard);if(bg)checkSnapshot();
  return meta.sets?zip.slice(0,zip.size,'application/x-pan-sets'):meta.model.tiles?zip.slice(0,zip.size,'application/x-pan-atlas'):zip;}
 // Controllo prima di liberare le texture del documento aperto.
 function checkProject(meta,z){
@@ -17258,17 +17649,56 @@ async function projectImage(data){
   c.getContext('2d').drawImage(bmp,0,0);return c;
  }finally{bmp.close()}
 }
+let projectLoading=false,bakingScene=false;
 async function loadProject(blob){
  finishHistory();
+ if(projectLoading||fileBusy||S)throw Object.assign(Error('Project busy'),{changed:true});
+ const it=LANG==='it',box=elx('dialog','dlgw'),title=elx('b','',it?'Apertura progetto':'Opening project');
+ const bar=elx('progress'),pct=elx('output'),label=elx('span');
+ box.id='projectLoading';bar.max=100;bar.setAttribute('aria-label',title.textContent);
+ box.setAttribute('aria-label',title.textContent);label.setAttribute('role','status');
+ box.addEventListener('cancel',e=>e.preventDefault());
+ box.append(title,pct,bar,label);document.body.appendChild(box);
+ let last=-Infinity,phase='';
+ async function progress(value,italian,english,i,count){
+  const now=performance.now(),next=it?italian:english;
+  if(phase===next&&now-last<65)return;
+  phase=next;last=now;
+  bar.value=Math.max(bar.value,Math.round(value));pct.textContent=bar.value+'%';
+  label.textContent=next+(count?' · '+i+' / '+count:'');
+  // Give Chromium a paint opportunity, including when a hidden window
+  // has no animation frames. Never advance on a simulated timer.
+  if(!document.hidden)await new Promise(resolve=>{
+   const fallback=setTimeout(resolve,80);
+   requestAnimationFrame(()=>{clearTimeout(fallback);setTimeout(resolve,0);});
+  });
+ }
+ try{
+  projectLoading=true;box.showModal();
+  await readProject(blob,progress);
+  await progress(100,'Progetto pronto','Project ready');
+ }finally{
+  box.close();box.remove();projectLoading=false;dirty=true;
+ }
+}
+async function readProject(blob,progress){
  const previous=scene,rev=fileRev;
  function checkOpen(){if(S||fileBusy||scene!==previous||fileRev!==rev)throw Object.assign(new Error(LANG==='en'?'Project changed. Try opening again.':'Il progetto è cambiato. Riprova ad aprire il file.'),{changed:true});}
- checkOpen();const z=await zipRead(panUnwrap(await blob.arrayBuffer()));if(!z['progetto.json']||!z['modello.bin'])throw new Error('formato');const meta=JSON.parse(new TextDecoder().decode(z['progetto.json']));
+ checkOpen();
+ await progress(1,'Lettura del file','Reading file');
+ const bytes=await blob.arrayBuffer();
+ await progress(5,'Preparazione archivio','Preparing archive');
+ const z=await zipRead(panUnwrap(bytes),progress);
+ await progress(58,'Verifica del progetto','Checking project');
+ if(!z['progetto.json']||!z['modello.bin'])throw new Error('formato');const meta=JSON.parse(new TextDecoder().decode(z['progetto.json']));
  if(meta.app!==(meta.sets?'laboratorio-pennello-sets':meta.model?.tiles?'laboratorio-pennello-atlas':'laboratorio-pennello'))throw new Error('formato');
  checkProject(meta,z);
  if(meta.sets)for(const doc of [meta,...meta.sets])if(doc?.layers){stackExpand(doc);doc.docs?.forEach(stackExpand);}
+ await progress(61,'Decodifica delle immagini','Decoding images');
  const images=new Map();
  for(const key of Object.keys(z))if(key==='uvimg.png'||/^normale[0-9]+[.]png$/.test(key))images.set(key,await projectImage(z[key]));
  const mb=z['modello.bin'];let src=new Float32Array(mb.buffer.slice(mb.byteOffset,mb.byteOffset+mb.byteLength));if(meta.model.stride!==10)src=ids(src);
+ await progress(64,'Preparazione modello e UV','Preparing model and UVs');
  checkOpen();leaveUv();allocTex(meta.R);$('#res').value=meta.res||meta.R;modelName=meta.model.name;setScene(meta.model.objects||[modelName],meta.model.materials,meta.model.G||1,meta.model.norm,meta.model.tiles);if(meta.sets)startSets(meta.sets.map(p=>p?.r||meta.R),meta.cur);setResolutionField();scene.variants=meta.variants||[];scene.variant=meta.variant||'';if(meta.bridge&&Array.isArray(meta.bridge.slots))scene.bridge=meta.bridge;if(typeof meta.blenderLink==="string"&&/^[a-f0-9]{32}$/.test(meta.blenderLink))scene.blenderLink=meta.blenderLink;if(meta.batch&&scene.blenderLink)scene.batchState=meta.batch;scene.uvs=mkUvs(src);
  if(meta.uv){const us=[];meta.uv.names.forEach((nm,i)=>{const d=z['uv'+i+'.bin'];if(d&&d.byteLength===src.length/10*8)us.push({name:nm,d:new Float32Array(d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength))});});if(us.length===meta.uv.names.length){scene.uvs=us;scene.uvPaint=meta.uv.paint|0;}
   if(meta.uv.other&&z['uvimg.png']&&scene.uvs[meta.uv.other.set]){const c=images.get('uvimg.png');scene.other={set:meta.uv.other.set,rep:meta.uv.other.rep||1,img:c};otherTex();}}
@@ -17277,26 +17707,37 @@ async function loadProject(blob){
  {const eb=z['bordi.bin'];scene.edges=eb&&eb.length===src.length/30?new Uint8Array(eb):null;}
  setMesh(src);bakeUV();baseShade=meta.model.shade;selClear();
  const up=(sf,d)=>{if(d&&d.length===R*R*4){gl.bindTexture(T2,sf.tex);gl.texSubImage2D(T2,0,0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,d);}};
- const mkLayers=(ml,pre)=>ml.map((m,i)=>{if(m.fileIndex!==undefined)i=m.fileIndex;const l=newLayer(m.name,m.kind,!!(meta.sets&&m.vacant===true&&m.tex===false));if(Number.isSafeInteger(m.sid)&&m.sid>0&&m.sid<1e10)l.sid=m.sid;if(l.mask&&!m.mask)l.mask=null;if(!l.mask&&m.mask)l.mask=newMask(1);
+ const pages=[meta,...(meta.sets||[])].filter(p=>p?.layers);
+ const total=pages.reduce((n,p)=>n+p.layers.length+(p.docs||[]).reduce((s,d)=>s+(d?.layers?.length||0),0),0);
+ let done=0;
+ const mkLayers=async(ml,pre)=>{
+  const result=[];
+  for(const [index,m] of ml.entries()){
+   await progress(68+22*done/Math.max(1,total),'Caricamento livelli','Loading layers',++done,total);
+   let i=index;if(m.fileIndex!==undefined)i=m.fileIndex;const l=newLayer(m.name,m.kind,!!(meta.sets&&m.vacant===true&&m.tex===false));if(Number.isSafeInteger(m.sid)&&m.sid>0&&m.sid<1e10)l.sid=m.sid;if(l.mask&&!m.mask)l.mask=null;if(!l.mask&&m.mask)l.mask=newMask(1);
   if(m.recipe&&z[pre+'proc'+i+'.rgba']){l.proc=newMask();l.proc.recipe=m.recipe;up(l.proc,z[pre+'proc'+i+'.rgba']);}Object.assign(l,{variant:m.variant,nrm:!!(m.nrm||m.ax),ax:m.ax||'',locked:!!m.locked,gid:m.gid||0,visible:m.visible,opacity:m.opacity,mode:m.mode,lock:m.lock,clip:m.clip,maskOn:m.maskOn,A:m.A,Bp:m.Bp,M:m.M||l.M,bt:m.bt||l.bt,bu:m.bu||l.bu,pts:m.pts,tone:m.tone||0,ch:m.ch||0});
   if(l.tex){
    const data=z[pre+'livello'+i+'.rgba'];up(l,data);
    if(i===0&&data?.length===R*R*4)transparency.checkBase(l,data);
-  }if(l.mask)up(l.mask,z[pre+'maschera'+i+'.rgba']);if(l.pts)updateLut(l);return l;});
- layers=mkLayers(meta.layers,'');(meta.docs||[]).forEach((d,di)=>{if(d&&scene.uvs[di])scene.uvs[di].doc={layers:mkLayers(d.layers,'d'+di+'_'),groups:(d.groups||[]).map(g=>({...g})),active:d.active|0};});
+  }if(l.mask)up(l.mask,z[pre+'maschera'+i+'.rgba']);if(l.pts)updateLut(l);result.push(l);
+  }
+  return result;
+ };
+ layers=await mkLayers(meta.layers,'');
+ for(const [di,d] of (meta.docs||[]).entries())if(d&&scene.uvs[di])scene.uvs[di].doc={layers:await mkLayers(d.layers,'d'+di+'_'),groups:(d.groups||[]).map(g=>({...g})),active:d.active|0};
  groups=(meta.groups||[]).map(g=>({...g}));groupSeq=groups.reduce((a,g)=>Math.max(a,g.id),0);if(!layers.length){resetLayers();}active=clamp(meta.active|0,0,layers.length-1);target='content';Object.assign(cam,meta.cam);Object.assign(OPT,meta.opt||{});lookSet(meta.look||null);$('#optCull').checked=OPT.cull;$('#optOcc').checked=OPT.occ;$('#optSym').value=OPT.sym;
  if(meta.color2)hsv2=meta.color2;if(meta.color){hsv=meta.color;syncColor();}$('#optProj').value=cam.ortho?'1':'0';viewName();(meta.brushes||[]).forEach(b=>{const t=brushes.find(x=>x.id===b.id);if(t)Object.assign(t,{influence:null,guard:false,tangent:false,worldGrain:false,spring:0,curve:null,pressHue:0,extraGrain:'',altTip:''},b);});refreshParams();
  for(let i=0;i<scene.materials.length;i++){const c=images.get('normale'+i+'.png');if(c)scene.materials[i].nimg=c;}uploadNormals();
  if(meta.sets){
   compose();
-  meta.sets.forEach((p,i)=>{
-   if(!p)return;
-   if(p.blank){scene.sets[i].blank=true;return;}
+  for(const [i,p] of meta.sets.entries()){
+   if(!p)continue;
+   if(p.blank){scene.sets[i].blank=true;continue;}
    selectSet(i,true);dropLayers();
    const prefix='m'+i+'_';
-   layers=mkLayers(p.layers,prefix);
+   layers=await mkLayers(p.layers,prefix);
    groups=p.groups||[];active=clamp(p.active|0,0,layers.length-1);
-   p.docs.forEach((d,k)=>{if(d)scene.uvs[k].doc={layers:mkLayers(d.layers,prefix+'d'+k+'_'),groups:d.groups||[],active:d.active|0};});
+   for(const [k,d] of p.docs.entries())if(d)scene.uvs[k].doc={layers:await mkLayers(d.layers,prefix+'d'+k+'_'),groups:d.groups||[],active:d.active|0};
    for(const g of groups.concat(...p.docs.map(d=>d?.groups||[])))groupSeq=Math.max(groupSeq,g.id);
    refreshSnap();
    // Preparing the other page here also warms a large stack when
@@ -17312,11 +17753,16 @@ async function loadProject(blob){
     if(TD.on){const grid=tboxReady();if(grid)tdScreen(grid);}
     if(OPT.b3)sharedUVTiles();
    }
-  });
+  }
+  await progress(91,'Composizione materiali','Compositing materials');
   selectSet(meta.cur,true);stackRebuild();
  }
  scene.uvs.forEach(u=>{if(u.doc)u.doc.groups.forEach(g=>{groupSeq=Math.max(groupSeq,g.id);});});refreshSnap();renderParts();
- syncSetTools();lapse.reset(meta.film||{},z);gc();depthDirty=true;compose(true);renderLayers();docInfo();prepareProjectPaint();}
+ await progress(94,'Ripristino time-lapse','Restoring time-lapse');
+ syncSetTools();lapse.reset(meta.film||{},z);gc();depthDirty=true;compose(true);renderLayers();docInfo();
+ await progress(97,'Preparazione dei pennelli','Preparing brushes');
+ prepareProjectPaint();
+}
 function psdChan(px,c,W=R,H=R){const buf=new Uint8Array(2+H*2+H*(W+(W>>6)+4)),dv=new DataView(buf.buffer),row=new Uint8Array(W);dv.setUint16(0,1);let o=2+H*2;
  for(let y=0;y<H;y++){const src=(H-1-y)*W*4+c,s0=o;for(let x=0;x<W;x++)row[x]=px[src+x*4];let i=0;
   while(i<W){const v=row[i];let j=i+1;while(j<W&&j-i<128&&row[j]===v)j++;
@@ -17385,7 +17831,7 @@ function adjustingControls(){
 }
 function autosaveSoon(){if(noModel)return;const wasClean=!fileDirty;fileDirty=true;fileRev++;if(wasClean)fileIndicator();autoKick();}
 function autoKick(delay=3000){clearTimeout(autoT);autoT=setTimeout(async()=>{
-  if(S||mode||autoBusy||fileBusy){autoKick();return;}
+  if(projectLoading||bakingScene||S||mode||autoBusy||fileBusy){autoKick();return;}
   if(adjustingControls()){autoKick(500);return;}
   if(layers.reduce((n,l)=>n+Number(!!l.tex)+Number(!!l.mask)+Number(!!l.proc),0)*R*R*4>7e8){if(!studio.warned){studio.warned=true;say(LANG==='it'?'Progetto grande. Salva su disco, copia automatica locale sospesa.':'Large project. Save to disk, local recovery paused.',7000)}return;}autoBusy=true;let again=false;
   const doc=scene,rev=fileRev;
@@ -17416,7 +17862,7 @@ const canPick=()=>!pickBroken&&!!window.showSaveFilePicker&&!!window.showOpenFil
 const PTYPES=[{description:'Progetto di PAN',accept:{'application/x-pan-project':['.pan']}}],PTYPES_OPEN=[{description:'Progetto di PAN',accept:{'application/x-pan-project':['.pan'],'application/zip':['.zip']}}];
 const projName=()=>T('progetto')+'-'+(modelName.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||T('modello'))+'.pan';
 async function fileSave(auto,h=projHandle){
- if(!h||S)return false;
+ if(!h||S||projectLoading||bakingScene)return false;
  if(fileBusy){if(!auto&&h===projHandle)fileAgain=true;return false;}
  fileBusy=true;
  const previous=projHandle,doc=scene,rev=fileRev;
@@ -18191,13 +18637,15 @@ const studio=(()=>{
   previewTime=now;
   pendingIcon=op;
  }
- function capture(){
+ function capture(frame){
    if(!pendingIcon||S||iconBusy)return;
    const op=pendingIcon;pendingIcon=null;
    if(!undoS.includes(op)||!canvas.width)return;
    const c=document.createElement('canvas');c.width=84;c.height=50;
    const w=Math.min(canvas.width,canvas.height*1.68);
-   c.getContext('2d').drawImage(canvas,(canvas.width-w)/2,0,w,canvas.height,0,0,84,50);
+   // The time-lapse has already copied this frame before WebGL discards it.
+   const src=frame?.surface||canvas,k=frame?.k||1;
+   c.getContext('2d').drawImage(src,(src.width-w*k)/2,(src.height-canvas.height*k)/2,w*k,canvas.height*k,0,0,84,50);
    iconBusy=true;
    lapse.encodePhoto(c,.65).then(blob=>{
     if(!blob)return;
@@ -19109,9 +19557,10 @@ const mapPresets=[
 let mixValues=mapPresets[0][1].slice(),mixProgram;
 const defaultNoise={kind:0,scale:0,contrast:100,seed:0};
 let mixNoise={...defaultNoise};
-renderMix=function(){
+let mixParked;
+renderMix=function(all=false){
  if(!bakeMap.ao||uvMode)return;
- if(!mixProgram)mixProgram=prog(VS_FULL,HEAD+`
+ const shader=parked=>HEAD+(parked?'in vec3 vPos,vNrm;\n':'')+`
  uniform sampler2D uEdge,uCavity,uAO,uNormal,uPosition,uDir;uniform int uHasDir;
  uniform vec4 uWeight;uniform vec3 uCurve;out vec4 o;
  // Object space keeps the pattern continuous across UV islands.
@@ -19147,8 +19596,8 @@ renderMix=function(){
  }
  void main(){
   ivec2 ip=ivec2(gl_FragCoord.xy);
-  vec4 p=texelFetch(uPosition,ip,0);
-  float up=texelFetch(uNormal,ip,0).y;
+  ${parked?'vec4 p=vec4(vPos,1.);float up=normalize(vNrm).y;':
+    'vec4 p=texelFetch(uPosition,ip,0);float up=texelFetch(uNormal,ip,0).y;'}
   if(uHasDir==1){vec4 d=texelFetch(uDir,ip,0);if(d.a>.5)up=normalize(d.xyz*2.-1.).y;}
   vec4 v=vec4(texelFetch(uEdge,ip,0).r,texelFetch(uCavity,ip,0).r,
    max(0.,up),1.-texelFetch(uAO,ip,0).r);
@@ -19164,16 +19613,34 @@ renderMix=function(){
   }
   mask=smoothstep(uCurve.x,uCurve.x+max(.01,uCurve.y),mask);
   o=vec4(vec3(p.a>0.?mask:0.),p.a>0.?1.:0.);
- }`);
- const q=mixProgram,m=mapSurface('mix');
- gl.bindFramebuffer(F,m.fbo);gl.viewport(0,0,R,R);gl.useProgram(q.p);
- bind(0,bakeMap.edge.tex,q.u.uEdge);bind(1,bakeMap.cavity.tex,q.u.uCavity);
- bind(2,bakeMap.ao.tex,q.u.uAO);bind(3,nrmT[bIdx],q.u.uNormal);bind(4,posT[bIdx],q.u.uPosition);
- bind(5,bakeMap.direction?.tex||whiteT,q.u.uDir);gl.uniform1i(q.u.uHasDir,bakeMap.direction?1:0);
+ }`;
+ function paint(q,maps,r,geometry,i){
+ gl.bindFramebuffer(F,maps.mix.fbo);gl.viewport(0,0,r,r);gl.useProgram(q.p);
+ bind(0,maps.edge.tex,q.u.uEdge);bind(1,maps.cavity.tex,q.u.uCavity);
+ bind(2,maps.ao.tex,q.u.uAO);
+ if(geometry){
+  bind(3,geometry.nrmT[geometry.bIdx],q.u.uNormal);
+  bind(4,geometry.posT[geometry.bIdx],q.u.uPosition);
+ }
+ bind(5,maps.direction?.tex||whiteT,q.u.uDir);gl.uniform1i(q.u.uHasDir,maps.direction?1:0);
  gl.uniform4fv(q.u.uWeight,mixValues.slice(0,4).map(n=>n/100));
  gl.uniform4f(q.u.uNoise,mixNoise.kind,2**(mixNoise.scale/10),mixNoise.contrast/100,mixNoise.seed);
  gl.uniform3fv(q.u.uCurve,mixValues.slice(4).map(n=>n/100));
- full();gl.bindFramebuffer(F,null);dirty=true;
+ if(geometry)full();
+ else{gl.uniform2f(q.u.uOff,0,0);gl.bindVertexArray(mesh.vao);paintFaces(i);}
+ }
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+ mixProgram??=prog(VS_FULL,shader(false));
+ mapSurface('mix');
+ paint(mixProgram,bakeMap,R,{posT,nrmT,bIdx},scene.cur);
+ // A slider must not activate each material or rebuild any UV cache.
+ if(all&&scene.sets)for(const [i,p] of scene.sets.entries()){
+  if(i===scene.cur||!scene.materials[i].visible||!p.bakes.mix)continue;
+  const cached=spareBake?.range===mesh.ranges[i]&&spareBake.R===p.r?spareBake:null;
+  if(!cached)mixParked??=prog(VS_UV,shader(true));
+  paint(cached?mixProgram:mixParked,p.bakes,p.r,cached,i);
+ }
+ gl.bindFramebuffer(F,null);dirty=true;
 };
 (()=>{
  const translations=new Map();
@@ -19267,10 +19734,11 @@ renderMix=function(){
  const detailHint=row('p','mapHint','',body);
  function syncNormals(){
   const imported=source.value==='import';
-  const unavailable=source.value==='mesh'||imported&&!nmapT;
+  const anyNormal=!!nmapT||scene.sets&&scene.materials.some(m=>m.visible&&m.nimg);
+  const unavailable=source.value==='mesh'||imported&&!anyNormal;
   const strength=$('#mapNormalStrength');strength.disabled=unavailable;strength.closest('label').hidden=unavailable;
   const msg=source.value==='mesh'?tr('Usa solo la geometria.','Use mesh geometry only.'):imported?
-   (nmapT?tr('Usa le normal map caricate.','Use loaded normal maps.'):tr('Nessuna normal importata. Si usa solo la mesh.','No imported normals. Using mesh only.')):
+   (anyNormal?tr('Usa le normal map caricate.','Use loaded normal maps.'):tr('Nessuna normal importata. Si usa solo la mesh.','No imported normals. Using mesh only.')):
    tr('Include il rilievo dipinto e le normal importate con le impostazioni di PAN. Ricalcola dopo le modifiche.','Includes painted relief and imported normals with PAN settings. Rebake after edits.');
   if(detailHint.textContent!==msg)detailHint.textContent=msg;
  }
@@ -19300,7 +19768,7 @@ renderMix=function(){
   },v=>(v>0&&i<4?'+':'')+v+'%'));
  function changed(){
   presets.selectedIndex=-1;
-  if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderMix();});
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderMix(true);});
  }
  const typeLine=line(mix,tr('Tipo rumore','Noise type')),type=row('select','','',typeLine);
  type.id='mixType';
@@ -19324,7 +19792,7 @@ renderMix=function(){
    if(Number.isInteger(noise?.[key]))mixNoise[key]=clamp(noise[key],min,max);
    setNoise[i](mixNoise[key]);
   });
-  renderMix();
+  renderMix(true);
  };
  const saveLine=row('div','mapSave','',mix),name=row('input','','',saveLine);
  name.placeholder=tr('Nome preset','Preset name');name.maxLength=42;name.id='mapName';
@@ -19352,19 +19820,33 @@ renderMix=function(){
  const current=row('div','mapHint','',foot);
  const output=row('div','mapGrid','',foot);
  function apply(mask){
-  const key=MAP_KEYS[viewMode-5],src=bakeMap[key];if(!src||S)return;
-  fixTarget();const la=layers[active];let dst;
+  const key=MAP_KEYS[viewMode-5];
+  if(!bakeMap[key]||S||stackBusy)return;
+  fixTarget();
+  const current=layers[active];
   if(mask){
-   if(effLock(la)){say('Livello bloccato');return;}
-   if(la.mask&&!confirm(tr('Sostituire la maschera dipinta di “','Replace the painted mask on “')+la.name+'”?'))return;
-   pushOp(la.mask?swapOp(la.mask,la):maskOp(la,newMask(1)));dst=la.mask;
-  }else{
-   pushOp(structOp(()=>{dst=newLayer(GEN[key][0]);dst.gid=la.gid;dst.mode=key==='ao'?1:GEN[key][1];layers.splice(++active,0,dst);}));
-   target='content';
+   if(effLock(current)){say('Livello bloccato');return;}
+   if(current.mask&&!confirm(tr('Sostituire la maschera dipinta di “','Replace the painted mask on “')+current.name+'”?'))return;
   }
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,src.fbo);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,dst.fbo);
-  gl.blitFramebuffer(0,0,R,R,0,0,R,R,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(F,null);
-  picked.clear();compose();renderLayers();if(viewMode>4)back();toggle(false);
+  // One project row and one undo, but copy the pixels of each page at
+  // its own resolution. Leave unbaked materials empty or unmasked.
+  function copyMap(){
+   const la=layers[active],src=bakeMap[key];
+   let dst;
+   if(mask){
+    pushOp(la.mask?swapOp(la.mask,la):maskOp(la,newMask(1)));dst=la.mask;
+   }else{
+    pushOp(structOp(()=>{dst=newLayer(GEN[key][0]);dst.gid=la.gid;dst.mode=key==='ao'?1:GEN[key][1];layers.splice(++active,0,dst);}));
+    target='content';
+   }
+   if(src){
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,src.fbo);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,dst.fbo);
+    gl.blitFramebuffer(0,0,R,R,0,0,R,R,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(F,null);
+   }
+   compose();
+  }
+  if(!stackPixels(copyMap))copyMap();
+  picked.clear();renderLayers();if(viewMode>4)back();toggle(false);
  }
  button('mapLayer',tr('+ Livello','+ Layer'),()=>apply(false),output);
  button('mapMask',tr('Copia in maschera','Copy to mask'),()=>apply(true),output);
@@ -19413,11 +19895,13 @@ renderMix=function(){
  });
  // The strip can request a first bake without switching the artist's view.
  preparePaintOnly=async mode=>{
-  if(mode<3||bakeMap.mix&&!pending)return true;
+  if(mode<3||(!pending&&bakeMap.mix&&(!scene.sets||scene.sets.every((p,i)=>
+    i===scene.cur||!scene.materials[i].visible||p.bakes.mix))))return true;
   if(uvMode){say(tr('Calcola le mappe in vista 3D prima di dipingere.','Bake the maps in 3D view before painting.'));return false;}
   return generate(null);
  };
  async function generate(n){
+  if(bakingScene||projectLoading||fileBusy)return false;
   if(S||noModel||!mesh){say(tr('Apri prima un modello','Open a model first'));return;}
   const busy=row('dialog','isl mapBusy','',document.body);
   const title=row('strong','',tr('Calcolo mappe','Baking maps'),busy);
@@ -19428,20 +19912,66 @@ renderMix=function(){
   const stopKeys=e=>{if(e.key!=='Escape')e.stopImmediatePropagation();};
   window.addEventListener('keydown',stopKeys,true);
   busy.showModal();
-  const job=mapJob('ao',false,0,null,true,true);
+  const origin=scene.cur,prior=viewMode,modelBefore=modelView,doc=scene;
+  const ids=scene.sets?[origin,...scene.sets.keys()].filter((i,j)=>!j||i!==origin&&scene.materials[i].visible):[origin];
+  const details=new Map(),old=new Map(),staged=new Map();
+  const turn=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  let success=false;
+  const select=i=>{if(scene.sets&&!selectSet(i,true))throw Error('Material busy');};
+  bakingScene=true;stackBusy++;
   try{
-   const turn=()=>new Promise(resolve=>requestAnimationFrame(resolve));
    await turn();
    if(uvMode)setUvMode(false);
-   const model=mesh;
-   let part=job.next();
-   while(!part.done){
-    bar.value=part.value;title.textContent=tr('Calcolo mappe','Baking maps')+' · '+Math.round(part.value*100)+'%';
-    await turn();part=job.next(cancel||mesh!==model);
+   if(depthDirty)renderDepth();
+   if(scene.sets&&mapOptions.normals&&mapOptions.normalStrength>0){
+    for(const i of ids){
+     if(cancel||doc!==scene)return false;
+     select(i);
+     const d=bakeDetail();if(d)details.set(i,d);
+     title.textContent=tr('Preparazione normali','Preparing normals')+' · '+scene.materials[i].name;
+     await turn();
+    }
    }
-   if(part.value){pending=false;if(n!==null)setViewMode(n);return true;}
-  }catch(e){console.error(e);say('Calcolo interrotto. Prova con qualità inferiore.');}
-  finally{window.removeEventListener('keydown',stopKeys,true);busy.close();busy.remove();sync();}
+   for(const [index,i] of ids.entries()){
+    if(cancel||doc!==scene)return false;
+    select(i);
+    const model=mesh;
+    // Keep the previous complete result until the entire bake succeeds.
+    old.set(i,bakeMap);bakeMap={};staged.set(i,bakeMap);
+    const job=mapJob('ao',false,0,null,true,true,scene.sets?details:null);
+    let part=job.next();
+    while(!part.done){
+     bar.value=(index+part.value)/ids.length;
+     title.textContent=tr('Calcolo mappe','Baking maps')+(ids.length>1?' · '+(index+1)+' / '+ids.length:'')+' · '+Math.round(bar.value*100)+'%';
+     await turn();part=job.next(cancel||mesh!==model||doc!==scene);
+    }
+    if(!part.value)return false;
+   }
+   success=true;pending=false;
+   return true;
+  }catch(e){console.error(e);say('Calcolo interrotto. Prova con qualità inferiore.');return false;}
+  finally{
+   try{
+    if(doc===scene){
+     // Only swap the map dictionaries. Keep colour layers, undo stacks,
+     // active material, selected row and texture resolutions untouched.
+     for(const [i,b] of old){
+      const maps=success?staged.get(i):b;
+      if(scene.sets)scene.sets[i].bakes=maps;
+      if(scene.cur===i)bakeMap=maps;
+     }
+     select(origin);
+     if(prior>4){viewMode=prior;$('#viewSel').value=String(prior);modelView=modelBefore;}
+     if(success&&n!==null)setViewMode(n);
+     dirty=depthDirty=true;
+    }
+    for(const b of (success?old:staged).values())freeMaps(Object.values(b));
+    if(!success)for(const [i,d] of details)if(staged.get(i)?.direction!==d)freeMaps([d]);
+   }finally{
+    stackBusy--;bakingScene=false;window.removeEventListener('keydown',stopKeys,true);
+    busy.close();busy.remove();sync();
+   }
+  }
  }
 })();
 

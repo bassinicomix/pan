@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 156,
+ "version": 157,
  "file": "index.html",
- "sha256": "52bc49318acb83c5480993afe3fe4a658e89a09c832d099676ae301a976856f6",
- "note": "Margine UV automatico nelle texture esportate e inviate a Blender. PAN estende il bordo più vicino nello spazio libero fra le isole, anche per Normal, Offset e Specular. Da Esporta puoi scegliere da 2 a 32 px o disattivarlo. I livelli del progetto restano invariati."
+ "sha256": "c1981ab2dac38cca7cab0f5fa21c6a5db4944e4a5ecdad6db98f8390e4a92c04",
+ "note": "Pennellate ravvicinate e passaggi tra materiali più fluidi. Bake su tutti i materiali visibili, regolazioni delle mappe in Compose, avanzamento durante l’apertura dei progetti e Ctrl per sottrarre dalla selezione. Per spostare Riferimento su un altro schermo serve l’app 1.0.11."
 }
