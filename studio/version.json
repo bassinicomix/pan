@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 155,
+ "version": 156,
  "file": "index.html",
- "sha256": "7ea51d2c3d07bd19ca5994548d3adf37b074411c48481d120ef2d45dae79f6c9",
- "note": "Lo zoom segue la superficie anche sui modelli ridimensionati in Blender e nei progetti già salvati. Corretti il taglio della vista ravvicinata e il reticolo. Bridge aggiorna la scala al rientro e le nuove importazioni FBX rispettano le unità del file."
+ "sha256": "52bc49318acb83c5480993afe3fe4a658e89a09c832d099676ae301a976856f6",
+ "note": "Margine UV automatico nelle texture esportate e inviate a Blender. PAN estende il bordo più vicino nello spazio libero fra le isole, anche per Normal, Offset e Specular. Da Esporta puoi scegliere da 2 a 32 px o disattivarlo. I livelli del progetto restano invariati."
 }

@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="155">
+<meta name="lab-version" content="156">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -4897,6 +4897,169 @@ function includeSharedUV(){
  }
 }
 
+// Work on export readbacks only. All maps and PSD channels for one UV /
+// material share the same nearest surface samples, including transparent ones.
+const paddingChoices=['auto','0','2','4','8','16','32'];
+let paddingPref='auto';
+try{
+ const v=localStorage.getItem('pan-uv-padding');
+ if(paddingChoices.includes(v))paddingPref=v;
+}catch{}
+function paddingWidth(side,pref=paddingPref){
+ return pref==='auto'?clamp(Math.round(side/256),2,32):Number(pref);
+}
+function paddingControl(parent){
+ const it=LANG==='it',row=elx('div','frow'),field=elx('label','flab',it?'Margine UV':'UV padding');
+ const menu=elx('select');menu.id='expPadding';field.htmlFor=menu.id;
+ for(const v of paddingChoices){
+  const name=v==='auto'?(it?'Automatico':'Automatic'):v==='0'?(it?'Disattivato':'Off'):v+' px';
+  menu.add(new Option(name,v));
+ }
+ menu.value=paddingPref;
+ row.append(field,menu);
+ const hint=elx('p','hint');
+ function update(){
+  if(menu.value==='0'){
+   hint.textContent=it?'Gli spazi fra le isole restano invariati anche in Blender.':'Gaps between islands stay unchanged, including in Blender.';
+   return;
+  }
+  hint.textContent=(menu.value==='auto'?(it?'4 px a 1K, 8 px a 2K, 16 px a 4K. ':'4 px at 1K, 8 px at 2K, 16 px at 4K. '):'')+
+   (it?'Estende i bordi nello spazio libero fra le isole, anche per Blender. Il progetto resta invariato.':
+       'Extends edges into unused space between islands, including exports to Blender. The project stays unchanged.');
+ }
+ menu.onchange=update;update();parent.append(row,hint);
+ return ()=>{
+  paddingPref=menu.value;
+  try{localStorage.setItem('pan-uv-padding',paddingPref)}catch{}
+ };
+}
+
+// A tile of the binary (pre-dilation) coverage. Read in strips because
+// WebGL guarantees RGBA readback even for single-component attachments.
+function paddingCoverage(t,ui){
+ const uv=scene.uvs[ui],r=t.r,repeated=uv.til&&!scene.sets&&G===1;
+ const cached=ui===scene.uvPaint&&!repeated&&(scene.sets&&t.mi!==scene.cur?scene.sets[t.mi].coverage:coverageTex);
+ const tex=cached||mkTex(r,r,gl.R8,gl.RED,gl.UNSIGNED_BYTE,gl.NEAREST),fb=mkFbo([tex]);
+ const mask=new Uint8Array(r*r),cull=gl.isEnabled(gl.CULL_FACE),scissor=gl.isEnabled(gl.SCISSOR_TEST);
+ let vao,buf;
+ try{
+  if(gl.checkFramebufferStatus(F)!==gl.FRAMEBUFFER_COMPLETE)throw Error('UV coverage unavailable');
+  if(!cached){
+   // A secondary UV document can have an entirely different layout.
+   // Render it separately without switching the project's painting UV.
+   const coords=repeated?uv.d:atlasUvs(uv.d,mesh.src),side=scene.sets?r:R;
+   const q=P.exportMask||(P.exportMask=prog(VS_UV,HEAD+'out float o;void main(){o=1.;}'));
+   gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+   gl.viewport(-t.x,-t.y,side,side);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.useProgram(q.p);vao=gl.createVertexArray();gl.bindVertexArray(vao);
+   buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+   gl.bufferData(gl.ARRAY_BUFFER,coords,gl.STREAM_DRAW);
+   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,0,0);
+   let x0=0,x1=1,y0=0,y1=1;
+   if(repeated){
+    x0=y0=Infinity;x1=y1=-Infinity;
+    for(let i=0;i<coords.length;i+=2){
+     x0=Math.min(x0,Math.floor(coords[i]));x1=Math.max(x1,Math.ceil(coords[i]));
+     y0=Math.min(y0,Math.floor(coords[i+1]));y1=Math.max(y1,Math.ceil(coords[i+1]));
+    }
+    // Never infer free space from incomplete coverage of a repeated texture.
+    if(![x0,x1,y0,y1].every(Number.isSafeInteger)||(x1-x0)*(y1-y0)>144||x1<=x0||y1<=y0)return null;
+   }
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    gl.uniform2f(q.u.uOff,x,y);paintFaces(t.mi);
+   }
+  }
+  const lines=Math.min(256,r),tmp=new Uint8Array(4*r*lines);
+  for(let y=0;y<r;y+=lines){
+   const h=Math.min(lines,r-y);
+   gl.readPixels(cached?t.x:0,(cached?t.y:0)+y,r,h,gl.RGBA,gl.UNSIGNED_BYTE,tmp);
+   for(let i=0;i<h*r;i++)mask[y*r+i]=tmp[i*4];
+  }
+  return mask;
+ }finally{
+  gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fb);
+  if(!cached){
+   if(cull)gl.enable(gl.CULL_FACE);if(scissor)gl.enable(gl.SCISSOR_TEST);
+   gl.bindVertexArray(null);if(vao)gl.deleteVertexArray(vao);
+   if(buf)gl.deleteBuffer(buf);gl.deleteTexture(tex);
+  }
+ }
+}
+
+// Exact Euclidean distance transform bounded by the chosen radius. The
+// vertical sweeps find the nearest covered row in each column. Each row's
+// lower envelope of parabolas then selects the nearest column in linear time.
+function paddingPlan(mask,w,radius){
+ const dy=new Int8Array(w*w),far=radius+1,limit=radius*radius;
+ for(let i=0;i<dy.length;i++)if(!mask[i])dy[i]=i<w?far:Math.min(far,dy[i-w]+1);
+ for(let i=dy.length-w-1;i>=0;i--){
+  if(!dy[i])continue;
+  const below=dy[i+w];
+  if(below<=0&&1-below<dy[i])dy[i]=below-1;
+ }
+ const col=new Int32Array(w),start=new Int32Array(w),rows=[];
+ for(let y=0;y<w;y++){
+  const base=y*w;
+  let last=-1;
+  for(let x=0;x<w;x++){
+   const d=dy[base+x];
+   if(d===far)continue;
+   // An interior column cannot be the closest one to an empty texel.
+   if(!d&&(x===0||!dy[base+x-1])&&(x===w-1||!dy[base+x+1]))continue;
+   let first=0;
+   while(last>=0){
+    const a=col[last],b=dy[base+a];
+    first=Math.floor((x*x+d*d-a*a-b*b)/(2*(x-a)))+1;
+    if(first>start[last])break;
+    last--;
+   }
+   col[++last]=x;start[last]=last?first:0;
+  }
+  let offsets;
+  for(let k=0;k<=last;k++){
+   const a=col[k],d=dy[base+a],end=Math.min(k===last?w:start[k+1],a+radius+1);
+   for(let x=Math.max(start[k],a-radius);x<end;x++){
+    const dx=a-x;
+    if(!dy[base+x]||dx*dx+d*d>limit)continue;
+    if(!offsets){offsets=new Int16Array(w);rows.push({base,offsets});}
+    offsets[x]=(-d<<8)|(dx&255);
+   }
+  }
+ }
+ return px=>{
+  const words=new Uint32Array(px.buffer,px.byteOffset,w*w);
+  for(const {base,offsets} of rows)for(let x=0;x<w;x++){
+   const v=offsets[x];
+   if(v)words[base+x]=words[base+x+(v>>8)*w+(v<<24>>24)];
+  }
+ };
+}
+function exportPadding(t,ui=scene.uvPaint){
+ const pref=paddingPref,plans=new Map();
+ let fullMask;
+ return px=>{
+  const w=Math.sqrt(px.length/4),radius=paddingWidth(w,pref);
+  if(!radius||!mesh||!scene.uvs[ui])return;
+  if(!plans.has(w)){
+   if(fullMask===undefined)fullMask=paddingCoverage(t,ui);
+   if(!fullMask)return;
+   let mask=fullMask;
+   if(w!==t.r){
+    // Offset averages 2 x 2 samples. Protect the whole output texel if
+    // even one of its four source samples belongs to an island.
+    if(w*2!==t.r)throw Error('Invalid map size');
+    mask=new Uint8Array(w*w);
+    for(let y=0;y<w;y++)for(let x=0;x<w;x++){
+     const a=2*(y*t.r+x);
+     mask[y*w+x]=fullMask[a]|fullMask[a+1]|fullMask[a+t.r]|fullMask[a+t.r+1];
+    }
+   }
+   plans.set(w,paddingPlan(mask,w,radius));
+  }
+  plans.get(w)(px);
+ };
+}
+
 function atlasUvs(d,src){const nv=src.length/10,o=new Float32Array(nv*2);for(let t=0;t<nv;t+=3){const fu=Math.floor((d[t*2]+d[t*2+2]+d[t*2+4])/3+1e-6),fv=Math.floor((d[t*2+1]+d[t*2+3]+d[t*2+5])/3+1e-6),mt=src[t*10+9]|0,tile=scene.sets?{x:0,y:0,r:R}:tileOf(mt);
   for(let k=0;k<3;k++){o[(t+k)*2]=(tile.x+clamp(d[(t+k)*2]-fu,0,1)*tile.r)/R;o[(t+k)*2+1]=(tile.y+clamp(d[(t+k)*2+1]-fv,0,1)*tile.r)/R;}}return o;}
 function otherUv(nv,src){const o=scene.other,u=o&&scene.uvs&&scene.uvs[o.set];if(!u||u.d.length!==nv*2)return new Float32Array(nv*2);return o.snap&&!(u.til&&G===1)?atlasUvs(u.d,src):u.d;}
@@ -8629,12 +8792,13 @@ function askExport(kind,opt){if(S||!downloads||document.querySelector('.dlgw'))r
  dlg('Esporta le texture',api=>{const b=api.body,row=elx('div','frow'),seg=elx('div','dseg');
   [['png','PNG'],['psd','PSD a livelli']].forEach(([v,t])=>{const x=elx('button','',t);x.type='button';x.dataset.v=v;x.setAttribute('aria-pressed',v===k?'true':'false');x.addEventListener('click',()=>{k=v;seg.querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x?'true':'false'));});seg.appendChild(x);});
   row.append(elx('span','flab','Formato'),seg);b.appendChild(row);
+  const savePadding=paddingControl(b);
   if(ch.length>1)exportMaterials(b,ch);
   else b.appendChild(elx('p','hint','Texture di '+modelName+', '+tileOf(ch[0]?.mi||0).r+' px.'));
   b.appendChild(elx('p','hint',LANG==='it'?'Per un PNG trasparente spegni Fondo e lascia visibili solo i livelli da esportare. Il PSD conserva i livelli e applica le regolazioni solo all’immagine unita.':'For a transparent PNG, hide Background and leave only the layers to export visible. PSD keeps layers and applies adjustments only to the merged image.'));
   {b.appendChild(elx('p','dlab','Quali texture'));const mb=elx('div','rlist');mb.id='expMaps';[['color','Color: la pittura'],['off','Offset: grigio, a metà risoluzione'],['spec','Specular: R riflesso, G roughness, B tint'],['nrm','Normal: il rilievo dalla pittura']].forEach(([m,t])=>{const l=elx('label','chk'),cb=elx('input');cb.type='checkbox';cb.checked=!!MP[m];cb.dataset.m=m;cb.id='expM_'+m;l.append(cb,elx('span','',t));mb.appendChild(l);});b.appendChild(mb);
    b.appendChild(elx('p','hint','Offset e Specular si regolano nella vista Compose (tasto 4) e sono sempre PNG. Con più di una texture ottieni uno zip.'));}
-  api.btn('Annulla',null);const ok=api.btn('Esporta',()=>{const mp={};b.querySelectorAll('#expMaps input').forEach(x=>{mp[x.dataset.m]=x.checked;});const sel=ch.length>1?[...b.querySelectorAll('input[data-i]:checked')].map(x=>ch[+x.dataset.i]):ch;if(!sel.length||!Object.values(mp).some(Boolean))return;api.close(null);try{if(!opt?.normal)localStorage.setItem('pan-esporta-mappe',JSON.stringify(mp));}catch(err){}
+  api.btn('Annulla',null);const ok=api.btn('Esporta',()=>{const mp={};b.querySelectorAll('#expMaps input').forEach(x=>{mp[x.dataset.m]=x.checked;});const sel=ch.length>1?[...b.querySelectorAll('input[data-i]:checked')].map(x=>ch[+x.dataset.i]):ch;if(!sel.length||!Object.values(mp).some(Boolean))return;savePadding();api.close(null);try{if(!opt?.normal)localStorage.setItem('pan-esporta-mappe',JSON.stringify(mp));}catch(err){}
    if(mp.off||mp.spec||mp.nrm||!mp.color){expGame(k,sel,mp);return;}
    /* una sola texture: il file ha il nome di sempre; più voci: uno zip con i file scelti */
    if(ch.length>1)expRun(k,sel);else{expDirect=true;try{$(k==='png'?'#export':'#psdBtn').click();}finally{expDirect=false;}}},true);ok.id='expOk';
@@ -12374,7 +12538,7 @@ function nbFlatSrc(){if(!NB.show||!mesh||noModel||S)return false;if(NB.stale||!N
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_3D,null);gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(F,null);return true;}
 function nbRgb(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return[1,1,1];const n=parseInt(m[1],16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];}
 function nbLight(){const l=NB.light;return nbFromBasis(nbBasis(),l.az,l.el);}
-function nbTilePNG(t,fmt=NB.par.fmt){if(scene.sets&&t.mi!==scene.cur)return atSet(t.mi,()=>nbTilePNG(t,fmt));if(NB.stale||NB.dn||!NB.tex)nbBake();const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,NB.fbo);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);const dx=fmt==='dx';
+function nbTilePNG(t,fmt=NB.par.fmt,pad=exportPadding(t)){if(scene.sets&&t.mi!==scene.cur)return atSet(t.mi,()=>nbTilePNG(t,fmt,pad));if(NB.stale||NB.dn||!NB.tex)nbBake();const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,NB.fbo);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);pad(px);const dx=fmt==='dx';
  const c=document.createElement('canvas');c.width=c.height=t.r;const g=c.getContext('2d'),im=g.createImageData(t.r,t.r),d=im.data;
  for(let y=0;y<t.r;y++){const so=(t.r-1-y)*t.r*4,o=y*t.r*4;for(let x=0;x<t.r*4;x+=4){if(px[so+x+3]<128){d[o+x]=128;d[o+x+1]=128;d[o+x+2]=255;}else{d[o+x]=px[so+x];d[o+x+1]=dx?255-px[so+x+1]:px[so+x+1];d[o+x+2]=px[so+x+2];}d[o+x+3]=255;}}
  g.putImageData(im,0,0);return new Promise(ok=>c.toBlob(ok,'image/png'));}
@@ -13141,17 +13305,17 @@ function cmShowN(){return{all:1,off:2,r:3,g:4,b:5,rgb:6}[CM.show]||1;}
 function cmMapPx(kind,t,own){cmBlur(own===false?whiteT:null);composeAx();const n=kind==='off'?2:1,w=Math.max(1,Math.floor(R/n)),tex=mkTex(w,w,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST),fb=mkFbo([tex]),q=CM.P.x,any=ax.tex&&ax.on.some(v=>v);
  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,w,w);gl.bindFramebuffer(F,fb);gl.useProgram(q.p);cmxU(q,kind==='off'?0:1,n);bind(2,any?ax.tex:whiteT,q.u.uAx);gl.uniform4f(q.u.uAxOn,any?ax.on[0]:0,any?ax.on[1]:0,any?ax.on[2]:0,any?ax.on[3]:0);full();ax.stale=true;
  const x=Math.floor(t.x/n),y=Math.floor(t.y/n),r=Math.max(1,Math.floor(t.r/n)),px=new Uint8Array(r*r*4);gl.readPixels(x,y,r,r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);gl.deleteFramebuffer(fb);gl.deleteTexture(tex);CM.stale=true;return{px,r};}
-function cmMapPNG(kind,t,own){const m=cmMapPx(kind,t,own),c=document.createElement('canvas');c.width=c.height=m.r;const g=c.getContext('2d'),im=g.createImageData(m.r,m.r);for(let y=0;y<m.r;y++)im.data.set(m.px.subarray((m.r-1-y)*m.r*4,(m.r-y)*m.r*4),y*m.r*4);g.putImageData(im,0,0);return new Promise(ok=>c.toBlob(ok,'image/png'));}
+function cmMapPNG(kind,t,own,pad=exportPadding(t)){const m=cmMapPx(kind,t,own),c=document.createElement('canvas');pad(m.px);c.width=c.height=m.r;const g=c.getContext('2d'),im=g.createImageData(m.r,m.r);for(let y=0;y<m.r;y++)im.data.set(m.px.subarray((m.r-1-y)*m.r*4,(m.r-y)*m.r*4),y*m.r*4);g.putImageData(im,0,0);return new Promise(ok=>c.toBlob(ok,'image/png'));}
 /* la normal map si calcola come nella vista del rilievo, anche se in quel momento si guarda altro */
 function nbWith(fn){const was=NB.show;let r;try{if(!was){NB.show=true;compose();}NB.stale=true;r=fn();}finally{if(!was){NB.show=false;NB.stale=true;compose();}}return r;}
 /* esportazione con scelta delle texture: ogni voce (UV, materiale) dà i file scelti, con i nomi dello studio */
 function expMapsGet(){const d={color:true,off:false,spec:false,nrm:false};try{const v=JSON.parse(localStorage.getItem('pan-esporta-mappe')||'null');if(v&&typeof v==='object')for(const k in d)if(typeof v[k]==='boolean')d[k]=v[k];}catch(err){}return d;}
 async function expGame(kind,list,mp){if(!downloads||!list.length||S)return;try{const files=[],used={},one=expChoices().length<2;
-  for(const c of list){let nm=fileSafe(modelName)+(c.label&&!one?'-'+fileSafe(c.label.replace(' · ','-')):'');if(used[nm])nm+='-'+(files.length+1);used[nm]=1;const t=tileOf(c.mi),own=c.ui===scene.uvPaint,add=async(suf,ext,blob)=>{files.push([nm+suf+'.'+ext,new Uint8Array(await blob.arrayBuffer())]);};
-   if(mp.color)await add('_Color',kind,await docRun(c.ui,c.mi,()=>kind==='png'?tilePNG(t):exportPSD(t).blob));
-   if(mp.off)await add('_Offset','png',await docRun(c.ui,c.mi,()=>cmMapPNG('off',t,own)));
-   if(mp.spec)await add('_Specular','png',await docRun(c.ui,c.mi,()=>cmMapPNG('spec',t,own)));
-   if(mp.nrm&&own)await add('_Normal','png',await nbWith(()=>nbTilePNG(t)));}
+  for(const c of list){let nm=fileSafe(modelName)+(c.label&&!one?'-'+fileSafe(c.label.replace(' · ','-')):'');if(used[nm])nm+='-'+(files.length+1);used[nm]=1;const t=tileOf(c.mi),pad=exportPadding(t,c.ui),own=c.ui===scene.uvPaint,add=async(suf,ext,blob)=>{files.push([nm+suf+'.'+ext,new Uint8Array(await blob.arrayBuffer())]);};
+   if(mp.color)await add('_Color',kind,await docRun(c.ui,c.mi,()=>kind==='png'?tilePNG(t,pad):exportPSD(t,pad).blob));
+   if(mp.off)await add('_Offset','png',await docRun(c.ui,c.mi,()=>cmMapPNG('off',t,own,pad)));
+   if(mp.spec)await add('_Specular','png',await docRun(c.ui,c.mi,()=>cmMapPNG('spec',t,own,pad)));
+   if(mp.nrm&&own)await add('_Normal','png',await atSet(c.mi,()=>nbWith(()=>nbTilePNG(t,NB.par.fmt,pad))));}
   compose();dirty=true;CM.last=files.map(f=>({name:f[0],size:f[1].length}));if(!files.length){say('Non c’è niente da esportare con queste scelte.',5000);return;}
   if(files.length===1)await downloads.save({filename:files[0][0],data:new Blob([files[0][1]],{type:/\.psd$/.test(files[0][0])?'image/vnd.adobe.photoshop':'image/png'})});else await downloads.save({filename:'texture-'+fileSafe(modelName)+'.zip',data:await zipWrite(files)});
   say(files.length===1?'Salvato '+files[0][0]+'.':'Salvato uno zip con '+files.length+' texture.',6000);}catch(err){compose();dirty=true;if(err&&err.code!=='declined')say('Non sono riuscito a salvare.',6000);}}
@@ -14482,10 +14646,12 @@ const GUIDE=[
   en:['The **Reference** tab, next to Colour, keeps an image in sight: load it, paste it with Ctrl V or drag it into the box.',
    '- **Click or drag** on the image: picks the colour.','- **Zoom**: wheel, the − and + buttons, or the same zoom movement as the view ({nav:zoom}). With the pen lifted: Ctrl + Alt and move.','- **Pan**: right button or pen side button and drag, or {nav:pan}. With the pen lifted: Shift + Alt and move.','- Double-click or “Fit” shows it whole again.',
    'From the icon at the panel’s top right: change the image, or **detach it into a window** to place wherever you like. Zoom and pan follow the choices made in [[keys]].']}},
- {id:'export',t:{it:'Esportare le texture',en:'Exporting textures'},k:'esporta png psd offset specular normal map texture gioco export',show:{sel:'#export'},
+ {id:'export',t:{it:'Esportare le texture',en:'Exporting textures'},k:'esporta png psd offset specular normal map texture gioco export margine UV padding',show:{sel:'#export'},
   b:{it:['**Esporta** (in alto a destra, o File → Esporta le texture) salva il colore dipinto:','- **PNG**, oppure **PSD a livelli** per continuare in Photoshop;','- con più materiali o più UV scegli quali esportare: ognuno ha il suo file;','- puoi aggiungere le texture del gioco ricavate dal colore: **Offset** e **Specular**.',
+   '**Margine UV** copia i pixel del bordo più vicino nello spazio tra le isole. In automatico usa 4 px a 1K, 8 px a 2K e 16 px a 4K. La scelta vale anche per Bridge. Disattivalo per mantenere lo spazio originale.',
    'La normal map si esporta dal pannello della vista Normali ([[normal]]), in formato OpenGL o DirectX.'],
   en:['**Export** (top right, or File → Export textures) saves the painted colour:','- **PNG**, or **layered PSD** to continue in Photoshop;','- with several materials or UVs you choose which to export: each gets its own file;','- you can add the game textures derived from colour: **Offset** and **Specular**.',
+   '**UV padding** copies the nearest edge pixels into the gaps between islands. Automatic uses 4 px at 1K, 8 px at 2K and 16 px at 4K. Bridge uses the same setting. Turn it off to keep the original gaps.',
    'The normal map is exported from the Normals view panel ([[normal]]), in OpenGL or DirectX format.']}}]},
 {id:'custom',t:{it:'Pannelli e impostazioni',en:'Panels and settings'},topics:[
  {id:'panels',t:{it:'Spostare e ordinare i pannelli',en:'Moving and arranging panels'},k:'maniglia puntini aggancia ridimensiona schede disposizione layout snap dock grip',show:{menu:'#loStd'},
@@ -16755,7 +16921,7 @@ const lapse=(()=>{
 })();
 
 const fileSafe=t=>(t.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'modello');
-function tilePNG(t){if(scene.sets?.[t.mi]?.blank)return atSet(t.mi,()=>tilePNG(t));const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,scene.sets&&t.mi!==scene.cur?scene.sets[t.mi].colour.fbo:cfbo[cIdx]);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);
+function tilePNG(t,pad=exportPadding(t)){if(scene.sets?.[t.mi]?.blank)return atSet(t.mi,()=>tilePNG(t,pad));const px=new Uint8Array(t.r*t.r*4);gl.bindFramebuffer(F,scene.sets&&t.mi!==scene.cur?scene.sets[t.mi].colour.fbo:cfbo[cIdx]);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);pad(px);
  {for(let i=0;i<px.length;i+=4){const a=px[i+3]/255;if(a>=1)continue;if(a<=0){px[i]=px[i+1]=px[i+2]=0;continue;}for(let k=0;k<3;k++)px[i+k]=Math.max(0,Math.min(255,Math.round(px[i+k]/a)));}}
  const c=document.createElement('canvas');c.width=c.height=t.r;const g=c.getContext('2d'),im=g.createImageData(t.r,t.r);for(let y=0;y<t.r;y++)im.data.set(px.subarray((t.r-1-y)*t.r*4,(t.r-y)*t.r*4),y*t.r*4);g.putImageData(im,0,0);
  return new Promise(ok=>c.toBlob(ok,'image/png'));}
@@ -16785,7 +16951,7 @@ function exportMaterials(b,ch){
 }
 function expChoices(){const out=[],many=scene.uvs.length>1;scene.uvs.forEach((u,ui)=>{if(ui!==scene.uvPaint&&!u.doc)return;scene.materials.forEach((m,mi)=>out.push({ui,mi,label:(many?u.name:'')+(many&&scene.materials.length>1?' · ':'')+(scene.materials.length>1?m.name:'')||modelName}));});return out;}
 function docRun(i,mi,fn){if(scene.sets&&mi!==scene.cur)return atSet(mi,()=>docRun(i,mi,fn));const sv=[layers,groups,active],d=i===scene.uvPaint?null:scene.uvs[i].doc;if(d){layers=d.layers;groups=d.groups;active=d.active;}compose();let r;try{r=fn();}finally{layers=sv[0];groups=sv[1];active=sv[2];if(d)compose();}return r;}
-async function expRun(kind,list){if(!downloads||!list.length)return;try{const files=[],used={};for(const c of list){const blob=await docRun(c.ui,c.mi,()=>kind==='png'?tilePNG(tileOf(c.mi)):exportPSD(tileOf(c.mi)).blob);let nm=fileSafe(modelName)+(c.label?'-'+fileSafe(c.label.replace(' · ','-')):'');if(used[nm])nm+='-'+(files.length+1);used[nm]=1;files.push([nm+'.'+kind,new Uint8Array(await blob.arrayBuffer())]);}compose();
+async function expRun(kind,list){if(!downloads||!list.length)return;try{const files=[],used={};for(const c of list){const blob=await docRun(c.ui,c.mi,()=>{const t=tileOf(c.mi),pad=exportPadding(t,c.ui);return kind==='png'?tilePNG(t,pad):exportPSD(t,pad).blob;});let nm=fileSafe(modelName)+(c.label?'-'+fileSafe(c.label.replace(' · ','-')):'');if(used[nm])nm+='-'+(files.length+1);used[nm]=1;files.push([nm+'.'+kind,new Uint8Array(await blob.arrayBuffer())]);}compose();
   if(files.length===1)await downloads.save({filename:files[0][0],data:new Blob([files[0][1]],{type:kind==='png'?'image/png':'image/vnd.adobe.photoshop'})});else await downloads.save({filename:'texture-'+fileSafe(modelName)+'-'+kind+'.zip',data:await zipWrite(files)});
   say(files.length===1?'Salvato '+files[0][0]+'.':'Salvato uno zip con '+files.length+' file separati.',6000);}catch(err){compose();if(err&&err.code!=='declined')say('Non sono riuscito a salvare.',6000);}}
 let expDirect=false;
@@ -17158,7 +17324,7 @@ function psdChan(px,c,W=R,H=R){const buf=new Uint8Array(2+H*2+H*(W+(W>>6)+4)),dv
   dv.setUint16(2+y*2,o-s0);}
  return buf.slice(0,o);}
 function BW(){const a=[];return{a,u8(v){a.push(v&255);},u16(v){a.push(v>>8&255,v&255);},u32(v){a.push(v>>>24&255,v>>>16&255,v>>>8&255,v&255);},str(t){for(const ch of t)a.push(ch.charCodeAt(0)&255);}};}
-function exportPSD(t){if(scene.sets&&t?.mi!=null&&t.mi!==scene.cur)return atSet(t.mi,()=>exportPSD(t));t=t||{x:0,y:0,r:R};const W=t.r,H=t.r,rd=fbo=>{const px=new Uint8Array(W*H*4);gl.bindFramebuffer(F,fbo);gl.readPixels(t.x,t.y,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);return px;},KEYS=['norm','mul ','scrn','over','sLit','div ','lddg','idiv','dark','lite','colr'],recs=[],data=[];let skipped=0;
+function exportPSD(t,border){if(scene.sets&&t?.mi!=null&&t.mi!==scene.cur)return atSet(t.mi,()=>exportPSD(t,border));t=t||{x:0,y:0,r:R};border=border||exportPadding(t);const W=t.r,H=t.r,rd=fbo=>{const px=new Uint8Array(W*H*4);gl.bindFramebuffer(F,fbo);gl.readPixels(t.x,t.y,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);border(px);return px;},KEYS=['norm','mul ','scrn','over','sLit','div ','lddg','idiv','dark','lite','colr'],recs=[],data=[];let skipped=0;
  const tail=(ex,name)=>{const nm=[...name].map(ch=>ch.charCodeAt(0)<128?ch:'?').join('').slice(0,31);ex.u8(nm.length);ex.str(nm);for(let i=(1+nm.length)%4;i%4;i++)ex.u8(0);
   ex.str('8BIM');ex.str('luni');ex.u32(4+name.length*2+(name.length%2?2:0));ex.u32(name.length);for(const ch of name)ex.u16(ch.charCodeAt(0));if(name.length%2)ex.u16(0);};
  const ranges=(ex,bt,bu)=>{const q=v=>Math.round(clamp(v,0,1)*255);ex.u32(40);bt.forEach(v=>ex.u8(q(v)));bu.forEach(v=>ex.u8(q(v)));for(let i=0;i<8;i++){ex.u8(0);ex.u8(0);ex.u8(255);ex.u8(255);}};
@@ -18600,7 +18766,10 @@ function initBridge(){
      const t=tileOf(i),set=[];
      // Capture the four canvases together. Return to the previous material
      // before yielding to the browser to encode the PNGs.
-     const maps=atSet(i,()=>[tilePNG(t),nbWith(()=>nbTilePNG(t,'gl')),cmMapPNG('spec',t,true),cmMapPNG('off',t,true)]);
+     const maps=atSet(i,()=>{
+      const pad=exportPadding(t);
+      return [tilePNG(t,pad),nbWith(()=>nbTilePNG(t,'gl',pad)),cmMapPNG('spec',t,true,pad),cmMapPNG('off',t,true,pad)];
+     });
      for(const blob of await Promise.all(maps)){
       set.push(new Uint8Array(await blob.arrayBuffer()));guard?.();
      }
@@ -18615,6 +18784,8 @@ function initBridge(){
   if(scene.sets?.[i]?.blank)atSet(i,()=>{});
   const t=tileOf(i),px=new Uint8Array(t.r*t.r*4);
   const items=[t.r,NB.par,CM.par,CM.tx];
+  // Keep old projects' default fingerprints valid on the first update.
+  if(paddingPref!=='auto')items.push(['padding',paddingPref]);
   const pixels=async l=>{
    gl.bindFramebuffer(F,l.fbo);gl.readPixels(t.x,t.y,t.r,t.r,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(F,null);
    return digest(px);
@@ -19275,7 +19446,7 @@ renderMix=function(){
 })();
 
  studio.init();
- window.__lab={get dabs(){return S?S.count:0;},get wireN(){return wire?wire.n/2:0;},get edges(){return scene.edges||null;},panWrap,panUnwrap,saveProject,loadProject,get projName(){return projHandle?projHandle.name:'';},get fileDirty(){return fileDirty;},get sten(){return sten;},stClear,fit:fitView,get bg(){return BG;},bgSave,get wireOpt(){return WIRE;},bounds:meshBounds,empty:()=>noModel,setEmpty,get strokeOpen(){return !!S;},brushes,gl,view(o){Object.assign(cam,o);viewName();depthDirty=dirty=true;},get layers(){return layers;},get active(){return active;},get target(){return target;},get hasSel(){return hasSel;},get cam(){return cam;},newBrush:()=>newBrush(),dupBrush:()=>dupBrush(),get mine(){return mine;},directAdj:k=>directAdj(k),triHit:(x,y)=>triHit(x,y),selStat:()=>{const px=new Uint8Array(R*R*4);gl.bindFramebuffer(F,sel.fbo);gl.readPixels(0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);let on=0,mid=0;for(let i=0;i<px.length;i+=4){const v=px[i];if(v>250)on++;else if(v>5)mid++;}return{on,mid,has:hasSel};},thumb:()=>viewThumb(),reimport:f=>reimport(f),setLang:l=>setLang(l),get lang(){return LANG;},tr:t=>trText(t),welcome:()=>welcome(),newProject:()=>newProject(),askClose:()=>closeDialog(),recents:()=>recents(),set b3(v){OPT.b3=!!v;},get b3(){return OPT.b3;},set sym(v){OPT.sym=v;},pointAt:(x,y)=>pointAt({gx:x,gy:y}),set depth(v){OPT.depth=v;},set noBelow(v){noBelow=!!v;below.s=null;},get below(){return!!(S&&below.s);},get file(){return{name:projHandle&&projHandle.name,dirty:fileDirty,at:fileAt,busy:fileBusy,broken:pickBroken};},fileTick(ms){fileT-=ms;},get pivot(){return pivot;},save:()=>saveProject(),psd:i=>exportPSD(i===undefined?undefined:tileOf(i)),get R(){return R;},get tiles(){return tileN;},expChoices:()=>expChoices().map(c=>c.label),expBlob:(kind,i)=>{const c=expChoices()[i];const r=docRun(c.ui,c.mi,()=>kind==='png'?tilePNG(tileOf(c.mi)):exportPSD(tileOf(c.mi)).blob);compose();return r;},get tips(){return tips;},paintUv:i=>setPaintUv(i),gen:(k,m,K)=>bakeGen(k,m,K),get viewMode(){return viewMode;},get wire(){return wireOn();},get nmapT(){return nmapT;},uv:v=>setUvMode(v),get uvMode(){return uvMode;},get G(){return G;},addObj:(t,n)=>addModel(parseOBJ(t,n)),fbx:async b=>{const m=await parseFBX(b,'x.fbx');return{objects:m.objects,materials:m.materials,raw:Array.from(m.raw),norm:m.norm};},get scene(){return scene;},png:i=>tilePNG(tileOf(i)),load:b=>loadProject(b),get tool(){return tool;},sample(u,v){const px=new Uint8Array(4);gl.bindFramebuffer(F,cfbo[cIdx]);gl.readPixels(u*R|0,v*R|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return[...px];}};requestAnimationFrame(frame);})();
+ window.__lab={get dabs(){return S?S.count:0;},get wireN(){return wire?wire.n/2:0;},get edges(){return scene.edges||null;},panWrap,panUnwrap,saveProject,loadProject,get projName(){return projHandle?projHandle.name:'';},get fileDirty(){return fileDirty;},get sten(){return sten;},stClear,fit:fitView,get bg(){return BG;},bgSave,get wireOpt(){return WIRE;},bounds:meshBounds,empty:()=>noModel,setEmpty,get strokeOpen(){return !!S;},brushes,gl,view(o){Object.assign(cam,o);viewName();depthDirty=dirty=true;},get layers(){return layers;},get active(){return active;},get target(){return target;},get hasSel(){return hasSel;},get cam(){return cam;},newBrush:()=>newBrush(),dupBrush:()=>dupBrush(),get mine(){return mine;},directAdj:k=>directAdj(k),triHit:(x,y)=>triHit(x,y),selStat:()=>{const px=new Uint8Array(R*R*4);gl.bindFramebuffer(F,sel.fbo);gl.readPixels(0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);let on=0,mid=0;for(let i=0;i<px.length;i+=4){const v=px[i];if(v>250)on++;else if(v>5)mid++;}return{on,mid,has:hasSel};},thumb:()=>viewThumb(),reimport:f=>reimport(f),setLang:l=>setLang(l),get lang(){return LANG;},tr:t=>trText(t),welcome:()=>welcome(),newProject:()=>newProject(),askClose:()=>closeDialog(),recents:()=>recents(),set b3(v){OPT.b3=!!v;},get b3(){return OPT.b3;},set sym(v){OPT.sym=v;},pointAt:(x,y)=>pointAt({gx:x,gy:y}),set depth(v){OPT.depth=v;},set noBelow(v){noBelow=!!v;below.s=null;},get below(){return!!(S&&below.s);},get file(){return{name:projHandle&&projHandle.name,dirty:fileDirty,at:fileAt,busy:fileBusy,broken:pickBroken};},fileTick(ms){fileT-=ms;},get pivot(){return pivot;},save:()=>saveProject(),psd:i=>exportPSD(i===undefined?undefined:tileOf(i)),get R(){return R;},get tiles(){return tileN;},expChoices:()=>expChoices().map(c=>c.label),expBlob:(kind,i)=>{const c=expChoices()[i];const r=docRun(c.ui,c.mi,()=>{const t=tileOf(c.mi),pad=exportPadding(t,c.ui);return kind==='png'?tilePNG(t,pad):exportPSD(t,pad).blob;});compose();return r;},get tips(){return tips;},paintUv:i=>setPaintUv(i),gen:(k,m,K)=>bakeGen(k,m,K),get viewMode(){return viewMode;},get wire(){return wireOn();},get nmapT(){return nmapT;},uv:v=>setUvMode(v),get uvMode(){return uvMode;},get G(){return G;},addObj:(t,n)=>addModel(parseOBJ(t,n)),fbx:async b=>{const m=await parseFBX(b,'x.fbx');return{objects:m.objects,materials:m.materials,raw:Array.from(m.raw),norm:m.norm};},get scene(){return scene;},png:i=>tilePNG(tileOf(i)),load:b=>loadProject(b),get tool(){return tool;},sample(u,v){const px=new Uint8Array(4);gl.bindFramebuffer(F,cfbo[cIdx]);gl.readPixels(u*R|0,v*R|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return[...px];}};requestAnimationFrame(frame);})();
 })();
 </script>
 </body>
