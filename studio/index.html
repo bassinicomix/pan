@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="lab-version" content="154">
+<meta name="lab-version" content="155">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PAN Studio</title>
 <!-- PAN © 2026 Matteo Bassini. Tutti i diritti riservati. All rights reserved. -->
@@ -2637,7 +2637,7 @@ const TIPS_SRC={uber:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAcUAAAGPCAAA
 
 /* ---------- shader ---------- */
 const HEAD='#version 300 es\nprecision highp float;precision highp int;\n';
-const VS_LINE=HEAD+'layout(location=0)in vec3 aPos;layout(location=4)in vec2 aId;uniform mat4 uVP;uniform float uBias;out vec2 vId;void main(){vId=aId;gl_Position=uVP*vec4(aPos,1.);gl_Position.z-=uBias*gl_Position.w;}',FS_LINE=HEAD+'uniform sampler2D uState;uniform vec4 uCol;in vec2 vId;out vec4 o;void main(){if(vId.x>-.5&&(texelFetch(uState,ivec2(int(vId.x+.5),0),0).r<.5||texelFetch(uState,ivec2(int(vId.y+.5),1),0).r<.5))discard;o=uCol;}';
+const VS_LINE=HEAD+'layout(location=0)in vec3 aPos;layout(location=4)in vec2 aId;uniform mat4 uVP;uniform float uBias;out vec2 vId;void main(){vId=aId;gl_Position=uVP*vec4(aPos,1.);if(uBias>0. && gl_Position.w>0.)gl_Position.z-=clamp(uBias,6.e-7*gl_Position.w,.0006*gl_Position.w);}',FS_LINE=HEAD+'uniform sampler2D uState;uniform vec4 uCol;in vec2 vId;out vec4 o;void main(){if(vId.x>-.5&&(texelFetch(uState,ivec2(int(vId.x+.5),0),0).r<.5||texelFetch(uState,ivec2(int(vId.y+.5),1),0).r<.5))discard;o=uCol;}';
 const VS_FULL='#version 300 es\nlayout(location=0)in vec2 aQ;uniform int uQ;void main(){vec2 p=uQ==1?aQ:vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}';
 const MESH_IN='#version 300 es\nlayout(location=0)in vec3 aPos;layout(location=1)in vec3 aNrm;layout(location=2)in vec2 aUv;layout(location=3)in vec3 aFn;layout(location=4)in vec2 aId;layout(location=5)in vec2 aUv2;\n';
 const VS_UV=MESH_IN+'uniform vec2 uOff;out vec3 vPos;out vec3 vNrm;out vec3 vFn;out vec2 vId;void main(){vPos=aPos;vNrm=aNrm;vFn=aFn;vId=aId;gl_Position=vec4((aUv-uOff)*2.-1.,0.,1.);}';
@@ -3404,11 +3404,23 @@ const cam={yaw:.7,pitch:.28,dist:3.6,tx:0,ty:0,tz:0,ortho:false};
 let VP=new Float32Array(16),eye=[0,0,1],camX=[1,0,0],camY=[0,1,0];
 let W=2,H=2,dpr=1,R=2048;
 function ortho(hh,asp,n,f){const m=new Float32Array(16);m[0]=1/(hh*asp);m[5]=1/hh;m[10]=-2/(f-n);m[14]=-(f+n)/(f-n);m[15]=1;return m;}
-let fwd=[0,0,-1];
-function updateVP(camera,aspect=W/H){const cam0=cam;{const cam=camera||(typeof camNow==='function'&&NAVS?camNow():cam0);const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),z=[cp*sy,sp,cp*cy],x=[cy,0,-sy],y=[-sp*sy,cp,-sp*cy],rad=1.6+Math.hypot(cam.tx,cam.ty,cam.tz),ed=cam.ortho?Math.max(cam.dist,rad+2):cam.dist;
+let fwd=[0,0,-1],lineOffset=0;
+function updateVP(camera,aspect=W/H,bounds){const cam0=cam;{const cam=camera||(typeof camNow==='function'&&NAVS?camNow():cam0);const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),z=[cp*sy,sp,cp*cy],x=[cy,0,-sy],y=[-sp*sy,cp,-sp*cy];
+ // Bound depth along the view axis. Saved projects can have a tiny, off-centre
+ // mesh after a Blender resize. The orbit target need not be on the surface.
+ const b=bounds||(!uvMode&&meshBounds()),r=b?b.r:1.5,c=b?b.c:[0,0,0];
+ const offset=(cam.tx-c[0])*z[0]+(cam.ty-c[1])*z[1]+(cam.tz-c[2])*z[2];
+ const ed=cam.ortho?Math.max(cam.dist,3.6*r-offset):cam.dist;
+ const depth=ed+offset,extent=1.02*r;
+ // Keep the 24-bit buffer tight at a distance and allow close surface work.
+ const n=Math.max(depth-extent,clamp(ed*.002,r*.00005,r*.0005)),f=Math.max(depth+extent,n+r*.01);
  eye=[cam.tx+ed*z[0],cam.ty+ed*z[1],cam.tz+ed*z[2]];camX=x;camY=y;fwd=[-z[0],-z[1],-z[2]];const d=a=>a[0]*eye[0]+a[1]*eye[1]+a[2]*eye[2];
- const view=new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-d(x),-d(y),-d(z),1]),n=Math.max(Math.min(.03,ed*.2),ed-rad),f=ed+rad;
- VP=mul(cam.ortho?ortho(cam.dist*Math.tan(FOV/2),aspect,n,f):persp(FOV,aspect,n,f),view);}}
+ const view=new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-d(x),-d(y),-d(z),1]);
+ const projection=cam.ortho?ortho(cam.dist*Math.tan(FOV/2),aspect,n,f):persp(FOV,aspect,n,f);
+ // Offset the wire by a fraction of eye-space depth. A constant NDC
+ // offset exposes back edges when the near plane moves towards the eye.
+ if(!camera)lineOffset=cam.ortho?.0006:-projection[14]*.002;
+ VP=mul(projection,view);}}
 
 /* ---------- risorse ---------- */
 let mesh=null,posT=[],nrmT=[],geoT=[],bfbo=[],bIdx=0,strokeUV=null,ufbo=null,comp=[],cfbo=[],cIdx=0,scratch=null;
@@ -6667,7 +6679,7 @@ function drawModel(toTex,nbOn,cmOn,axV,shM,mini=null,target=null){
 }
 function drawScene0(toTex,blm,sampleVisible=false){pickBlock.valid=false;if(NB&&NB.show&&!toTex&&!noModel)nbTick();const nbOn=!!(NB&&NB.show&&NB.tex&&!toTex),cmOn=!!(nbOn&&CM&&CM.on),axV=toTex&&relView()&&layers[active]?.nrm&&!layers[active].ax&&!sampleVisible&&heightSource()?'height':toTex&&CM&&CM.on&&ax&&mesh&&!noModel?(sampleVisible&&CM.show!=='all'?'visible':lyMode()?.iso||layers[active]?.ax||''):'';if(cmOn||axV&&axV!=='height')cmTick();updateVP();shdDummy();const shM=nbOn&&!uvMode&&!noModel&&NB.light.sh?shadowPass(nbLight()):null;axesTick();gl.bindFramebuffer(F,toTex?scfbo:(blm&&BLM?BLM.ms:null));gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(STAGE[0],STAGE[1],STAGE[2],toTex?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!toTex)bgDraw();if(noModel){gl.disable(gl.DEPTH_TEST);return;}
  drawModel(toTex,nbOn,cmOn,axV,shM,null,toTex?scfbo:(blm&&BLM?BLM.ms:null));
- if(wire&&!toTex&&wireOn()){const w=P.line;if(!uvMode){gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);}gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.useProgram(w.p);bind(7,stateT,w.u.uState);gl.uniformMatrix4fv(w.u.uVP,false,VP);gl.uniform1f(w.u.uBias,uvMode?0:.0006);
+ if(wire&&!toTex&&wireOn()){const w=P.line;if(!uvMode){gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);}gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.useProgram(w.p);bind(7,stateT,w.u.uState);gl.uniformMatrix4fv(w.u.uVP,false,VP);gl.uniform1f(w.u.uBias,uvMode?0:lineOffset);
   {const wc=wireCol();gl.uniform4f(w.u.uCol,wc[0],wc[1],wc[2],wc[3]);}gl.bindVertexArray(wire.vao);gl.drawElements(gl.LINES,wire.n,wire.type,0);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);}}
 // Un aggiornamento per cambio effettivo, nessuna riscrittura periodica a riposo.
 let syncTools,syncMapsPanel;
@@ -6680,7 +6692,32 @@ function pointAt(m){if(uvMode)return null;if(depthDirty)renderDepth();
  const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);return unprojectDepth(m.gx,m.gy,px[0]);}
 function unprojectDepth(gx,gy,D){if(!(D>0))return null;
  const th=Math.tan(FOV/2),asp=W/H,sx=2*gx/W-1,sy=2*gy/H-1,kx=cam.ortho?cam.dist*th*asp:D*th*asp,ky=cam.ortho?cam.dist*th:D*th;return[0,1,2].map(i=>eye[i]+fwd[i]*D+camX[i]*sx*kx+camY[i]*sy*ky);}
-const ZMIN=.02;function zoomBy(f,m){const d0=cam.dist,d1=clamp(d0*f,uvMode?.08:ZMIN,12);if(d1===d0)return;const Pz=m&&(f<1||motion.anchor==='cursor')?pointAt(m):null;cam.dist=d1;if(Pz){const k=d1/d0;cam.tx=Pz[0]+(cam.tx-Pz[0])*k;cam.ty=Pz[1]+(cam.ty-Pz[1])*k;cam.tz=Pz[2]+(cam.tz-Pz[2])*k;}depthDirty=dirty=true;}
+let centreZoom=null;
+function zoomBy(f,m){
+ const r=uvMode?1:meshBounds()?.r||1,d0=cam.dist;
+ // A stored view outside the new limits must never jump on the first tick.
+ const d1=clamp(d0*f,Math.min(d0,uvMode?.08:.01*r),Math.max(d0,12*r));
+ if(d1===d0)return;
+ let p=m&&(f<1||motion.anchor==='cursor')?pointAt(m):null;
+ const centred=!p&&!uvMode&&!cam.ortho&&mesh;
+ if(centred){
+  // Keep the centre of a drag on the visible surface. Reuse that hit for
+  // the rest of the gesture instead of reading back depth on every move.
+  const prev=centreZoom;
+  if(prev&&prev.vao===mesh.vao&&prev.state===visibilityRevision&&NAVSK.every(k=>prev.camera[k]===cam[k]))p=prev.point;
+  else if(f<1){
+   const at=pointAt({gx:W/2,gy:H/2});
+   if(at){
+    const depth=(at[0]-eye[0])*fwd[0]+(at[1]-eye[1])*fwd[1]+(at[2]-eye[2])*fwd[2];
+    if(depth<camNow().dist)p=at;
+   }
+  }
+ }
+ cam.dist=d1;
+ if(p){const k=d1/d0;cam.tx=p[0]+(cam.tx-p[0])*k;cam.ty=p[1]+(cam.ty-p[1])*k;cam.tz=p[2]+(cam.tz-p[2])*k;}
+ centreZoom=centred&&p?{vao:mesh.vao,state:visibilityRevision,camera:{...cam},point:p}:null;
+ depthDirty=dirty=true;
+}
 function hit(m,paint=false){if(noModel)return false;if(depthDirty)renderDepth();
  if(paint&&(tool==='brush'||tool==='eraser')&&is3()){const {b,i}=dabPixel(m.gx,m.gy);return b.z[i]>0;}
  const px=new Float32Array(4);gl.bindFramebuffer(F,dfbo);gl.readPixels(clamp(m.gx|0,0,W-1),clamp(m.gy|0,0,H-1),1,1,gl.RGBA,gl.FLOAT,px);return px[0]>0;}
@@ -8164,6 +8201,9 @@ async function parseFBX(buf,fileName){const root=fbxNodes(buf),kid=(n,nm)=>n&&n.
  function world(m){if(m.w)return m.w;m.w=m4.id();m.w=m.parent?m4.mul(world(m.parent),local(m)):local(m);return m.w;}
  const gs=P70(kid(root,'GlobalSettings')),ax=(k,d)=>gs[k]?gs[k][0]|0:d,sg=(k)=>gs[k]&&gs[k][0]<0?-1:1,AX=m4.id();
  [[ax('CoordAxis',0),sg('CoordAxisSign')],[ax('UpAxis',1),sg('UpAxisSign')],[ax('FrontAxis',2),sg('FrontAxisSign')]].forEach(([a,sn],row)=>{for(let c=0;c<3;c++)AX[c*4+row]=c===a?sn:0;});
+ // FBX declares centimetres per file unit. Store world coordinates in
+ // metres for the Blender bridge, leaving unitless files unchanged.
+ const cm=Number(gs.UnitScaleFactor?.[0]),unit=Number.isFinite(cm)&&cm>0?cm/100:1;
  const xs=[],uvNames=[],egs=[];const objs=[],mats=[],verts=[],idx=(list,name)=>{let i=list.indexOf(name);if(i<0){list.push(name);i=list.length-1;}return Math.min(i,255);};
  for(const id in models){const m=models[id],g=m.geo;if(!g)continue;const V=await fbxArr(kid(g,'Vertices')),PI=await fbxArr(kid(g,'PolygonVertexIndex'));if(!V||!PI||!PI.length)continue;
   const layer=async(tag,data,index)=>{const L=kid(g,tag);if(!L)return null;const d=await fbxArr(kid(L,data));if(!d)return null;return{d,ix:str(kid(L,'ReferenceInformationType'))==='IndexToDirect'?await fbxArr(kid(L,index)):null,map:str(kid(L,'MappingInformationType'))};};
@@ -8181,7 +8221,7 @@ async function parseFBX(buf,fileName){const root=fbxNodes(buf),kid=(n,nm)=>n&&n.
    if(last){const mi=lm[Math.min(lm.length-1,Math.max(0,MI&&mmap==='ByPolygon'?MI[pi]|0:MI?MI[0]|0:0))];for(let k=1;k+1<poly.length;k++){const t=flip?[poly[0],poly[k+1],poly[k]]:[poly[0],poly[k],poly[k+1]];
      if(acc){const A=t[0].P,B=t[1].P,C=t[2].P,ex=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],fx=[C[0]-A[0],C[1]-A[1],C[2]-A[2]],n=[ex[1]*fx[2]-ex[2]*fx[1],ex[2]*fx[0]-ex[0]*fx[2],ex[0]*fx[1]-ex[1]*fx[0]];t.forEach(q=>{acc[q.vi*3]+=n[0];acc[q.vi*3+1]+=n[1];acc[q.vi*3+2]+=n[2];});}
      tris.push([t,mi]);{const f0=k===1?1:0,f1=k+2===poly.length?1:0;egs.push(flip?(f1|2|f0<<2):(f0|2|f1<<2));}}poly=[];pi++;}}
-  for(const[t,mi]of tris)for(const q of t){const n=q.N||(acc?[acc[q.vi*3],acc[q.vi*3+1],acc[q.vi*3+2]]:[0,1,0]),l=Math.hypot(n[0],n[1],n[2])||1;const vn=verts.length/10;for(let si=0;si<Math.max(xs.length,q.ux.length);si++){if(!xs[si]){xs[si]=[];for(let k=0;k<vn;k++)xs[si].push(verts[k*10+6],verts[k*10+7]);}const w=q.ux[si]||q.uv;xs[si].push(w[0],w[1]);}verts.push(q.P[0],q.P[1],q.P[2],n[0]/l,n[1]/l,n[2]/l,q.uv[0],q.uv[1],oi,mi);}
+  for(const[t,mi]of tris)for(const q of t){const n=q.N||(acc?[acc[q.vi*3],acc[q.vi*3+1],acc[q.vi*3+2]]:[0,1,0]),l=Math.hypot(n[0],n[1],n[2])||1;const vn=verts.length/10;for(let si=0;si<Math.max(xs.length,q.ux.length);si++){if(!xs[si]){xs[si]=[];for(let k=0;k<vn;k++)xs[si].push(verts[k*10+6],verts[k*10+7]);}const w=q.ux[si]||q.uv;xs[si].push(w[0],w[1]);}verts.push(q.P[0]*unit,q.P[1]*unit,q.P[2]*unit,n[0]/l,n[1]/l,n[2]/l,q.uv[0],q.uv[1],oi,mi);}
   LUs.forEach((L,si)=>{if(!uvNames[si])uvNames[si]=L.name||'UV '+(si+1);});}
  if(!verts.length)throw new Error('Nel file FBX non ho trovato mesh con facce.');
  const out=new Float32Array(verts),mn=[1e30,1e30,1e30],mx=[-1e30,-1e30,-1e30];for(let i=0;i<verts.length;i+=10)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],verts[i+k]);mx[k]=Math.max(mx[k],verts[i+k]);}
@@ -10306,7 +10346,7 @@ const overview=(()=>{
    const geom=trial?.primitive||geometry();
    const trialColor=trial?.render(geom,w,h);
    gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);
-   updateVP(camera,w/h);gl.bindFramebuffer(F,t.fb);gl.viewport(0,0,w,h);
+   updateVP(camera,w/h,b);gl.bindFramebuffer(F,t.fb);gl.viewport(0,0,w,h);
    gl.clearColor(STAGE[0],STAGE[1],STAGE[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
    const nb=!!(needsNormals&&NB.tex);
    if(trial)drawBrushSample(geom,trialColor);
@@ -10517,9 +10557,9 @@ function wireCol(){const c=hex3(uvMode?WIRE.cu:WIRE.c3);return[c[0],c[1],c[2],uv
 /* F: riporta il modello al centro della vista e lo scala perché ci stia tutto */
 function meshBounds(){if(!mesh||!mesh.src)return null;if(mesh.bb&&mesh.bbSrc===mesh.src)return mesh.bb;const d=mesh.src,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(let i=0;i<d.length;i+=10)for(let k=0;k<3;k++){const v=d[i+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}
  const c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];let r=0;for(let i=0;i<d.length;i+=10){const q=Math.hypot(d[i]-c[0],d[i+1]-c[1],d[i+2]-c[2]);if(q>r)r=q;}mesh.bb={c,r:r||1};mesh.height98=[mn[1],mx[1]];mesh.bbSrc=mesh.src;return mesh.bb;}
-function fitView(){if(S||noModel)return;if(uvMode){Object.assign(cam,{tx:0,ty:0,tz:0,dist:1.12/Math.tan(FOV/2)});depthDirty=dirty=true;return;}const b=meshBounds();if(!b)return;
+function fitView(){if(S||noModel)return;camSnap();if(uvMode){Object.assign(cam,{tx:0,ty:0,tz:0,dist:1.12/Math.tan(FOV/2)});depthDirty=dirty=true;return;}const b=meshBounds();if(!b)return;
  const sw=stage.clientWidth,sh=stage.clientHeight;let fw=sw,fh=sh;if(!document.body.classList.contains('noui')&&window.innerWidth>900){const fr=window.__dock&&!stage.classList.contains('divided')?window.__dock.free():[0,sw],lx=fr[0],rx=fr[1];if(rx-lx>200)fw=rx-lx;fh=sh-70;}
- const k=Math.min(fw,fh)/sh,d=b.r/(cam.ortho?Math.tan(FOV/2):Math.sin(FOV/2))/Math.max(.2,k)*1.06;Object.assign(cam,{tx:b.c[0],ty:b.c[1],tz:b.c[2],dist:clamp(d,ZMIN,12)});depthDirty=dirty=true;}
+ const k=Math.min(fw,fh)/sh,d=b.r/(cam.ortho?Math.tan(FOV/2):Math.sin(FOV/2))/Math.max(.2,k)*1.06;Object.assign(cam,{tx:b.c[0],ty:b.c[1],tz:b.c[2],dist:clamp(d,.01*b.r,12*b.r)});depthDirty=dirty=true;}
 /* assi X, Y, Z in alto a sinistra */
 function axesTick(){{const uk=(wireOn()?1:0)+(uvMode?2:0)+(BG.axes?4:0);if(uk!==uiKey){uiKey=uk;if(axCv)axCv.hidden=!BG.axes||uvMode;if(uiSync)uiSync();}}if(!axCv||axCv.hidden)return;const k=cam.yaw.toFixed(4)+'/'+cam.pitch.toFixed(4);if(k===axKey)return;axKey=k;const g=axCv.getContext('2d'),s=axCv.width/64;g.setTransform(s,0,0,s,0,0);g.clearRect(0,0,64,64);
  const AX=[['X','#e5636f',0],['Y','#86c24d',1],['Z','#5694ea',2]],L=20,tips=[];AX.forEach(([n,col,i])=>{[1,-1].forEach(sg=>tips.push({n,col,sg,x:32+camX[i]*sg*L,y:32-camY[i]*sg*L,z:-fwd[i]*sg}));});tips.sort((a,b)=>a.z-b.z);axCv._tips=tips;
@@ -11204,7 +11244,7 @@ function trialPad(model,records,changed,zoom=1,primitive=null){
   while(completed<records.length){
    const rec=records[completed],base=completed?g.layers[(completed-1)%2].tex:null;
    const layer=g.layers[completed%2],camera={...rec.camera,dist:rec.camera.dist*Math.max(1,h/w)};
-   updateVP(camera,w/h);
+   updateVP(camera,w/h,bounds());
    if(!liveRun){
     gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);
     gl.bindFramebuffer(F,g.maskFbo);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -13953,7 +13993,7 @@ const lampEditor=(()=>{
     const z=cam.ortho?0:dot(v,fwd);
     dist=Math.max(dist,bb.r*(1.12*focal*Math.max(Math.abs(x)/dx,Math.abs(y)/dy)-z));
    }
-   Object.assign(cam,{tx:bb.c[0],ty:bb.c[1],tz:bb.c[2],dist:clamp(dist,ZMIN,12)});
+   Object.assign(cam,{tx:bb.c[0],ty:bb.c[1],tz:bb.c[2],dist:clamp(dist,.01*bb.r,12*bb.r)});
   }
   camSnap();viewName();dirty=depthDirty=true;
  });
@@ -17279,7 +17319,7 @@ document.addEventListener('pointerdown',e=>{if(!$('#keysPop').hidden&&!e.target.
 $('#layerList').addEventListener('contextmenu',e=>{const r=e.target.closest('.layer');if(!r)return;e.preventDefault();if(S)return;closeMenus();
  if(r.dataset.i!==undefined){const i=+r.dataset.i;if(i!==active&&!(picked.size>1&&picked.has(layers[i]))){picked=new Set([layers[i]]);setActive(i,e.target.closest('.mchip')?'mask':'content');}}
  const c=$('#ctx');refreshMi(c);c.hidden=false;const w=c.offsetWidth,h=c.offsetHeight;c.style.left=Math.max(4,Math.min(e.clientX,innerWidth-w-4))+'px';c.style.top=Math.max(4,Math.min(e.clientY,innerHeight-h-4))+'px';});
-$('#viewReset').addEventListener('click',()=>{if(S)return;Object.assign(cam,{tx:0,ty:0,tz:0,dist:3.6});depthDirty=dirty=true;});
+$('#viewReset').addEventListener('click',()=>{if(S)return;camSnap();if(uvMode)return fitView();const b=meshBounds();if(b)Object.assign(cam,{tx:b.c[0],ty:b.c[1],tz:b.c[2],dist:3.6*b.r});depthDirty=dirty=true;});
 $('#optProj').addEventListener('change',e=>{if(S||uvMode){e.target.value=cam.ortho?'1':'0';return;}cam.ortho=e.target.value==='1';depthDirty=dirty=true;});
 
 // Piastra a profilo continuo. La stessa altezza determina geometria e normali.
@@ -18338,8 +18378,17 @@ function initBridge(){
     bridge:partial?old:{id:m.id,name:m.name,uv:m.uv,slots,layout:m.layout,series:m.series,order:m.slots}};
    function apply(q){
     leaveUv();dropBakes();resetIsolation();selClear();camSnap();
+    const prev=meshBounds();
     scene.uvs[index]=q.uv;scene.norm=q.norm;scene.edges=q.edges;scene.objects=q.objects;scene.bridge=q.bridge;
-    setMesh(q.src);bakeUV();syncState();
+    setMesh(q.src);
+    // Follow the same detail across a change of workspace coordinates,
+    // including undo/redo of a return from a legacy, off-centre project.
+    const next=meshBounds(),scale=next.r/prev.r;
+    if(!partial||partial.complete||scale>2||scale<.5){
+     for(const [i,key] of ['tx','ty','tz'].entries())cam[key]=next.c[i]+(cam[key]-prev.c[i])*scale;
+     cam.dist*=scale;
+    }
+    bakeUV();syncState();
     if(scene.sets)prepareSets();
     renderParts();depthDirty=dirty=true;
    }
@@ -18457,9 +18506,14 @@ function initBridge(){
     scene.blenderLink=m.link;$('#restore').hidden=true;fitView();
    }else if(model){
     // Retain original triangle order when possible, including interleaved objects.
-    const a=model.data,old=mesh.src,norm=scene.norm,indices=new Map(b.parts.map(i=>[i,[]]));
+    const a=model.data,old=mesh.src,indices=new Map(b.parts.map(i=>[i,[]]));
+    // A complete return already has a freshly centred, unit-radius mesh
+    // and an inverse transform back to the new Blender world coordinates.
+    // Only partial deliveries must join the unchanged parts in their frame.
+    const complete=indices.size===b.objects.length;
+    const norm=complete?model.norm:{...scene.norm};
     for(let i=0;i<a.length;i+=10){
-     for(let k=0;k<3;k++)a[i+k]=(a[i+k]/model.norm.sc+model.norm.ce[k]-norm.ce[k])*norm.sc;
+     if(!complete)for(let k=0;k<3;k++)a[i+k]=(a[i+k]/model.norm.sc+model.norm.ce[k]-norm.ce[k])*norm.sc;
      if(i%30===0)indices.get(a[i+8]).push(i);
     }
     const counts=b.objects.map(()=>0);
@@ -18476,7 +18530,16 @@ function initBridge(){
     }
     if(!same){data.set(a,at);edges.set(a.edges,at/30);}
     data.edges=edges;
-    if(!await updateMesh(m,true,automatic,{data,norm,same}))return;
+    if(!complete){
+     // Keep the frame (and untouched objects' hashes) stable but do not
+     // let the old world bounds distort subsequent File > Add operations.
+     norm.mn=[Infinity,Infinity,Infinity];norm.mx=[-Infinity,-Infinity,-Infinity];
+     for(let i=0;i<data.length;i+=10)for(let k=0;k<3;k++){
+      const v=data[i+k]/norm.sc+norm.ce[k];
+      norm.mn[k]=Math.min(norm.mn[k],v);norm.mx[k]=Math.max(norm.mx[k],v);
+     }
+    }
+    if(!await updateMesh(m,true,automatic,{data,norm,same,complete}))return;
    }
    if(Object.keys(maps).length)await initialMaps(rows,linked);
    const state=scene.batchState||{objects:b.objects,materials:b.materials,hashes:[],auto:false};

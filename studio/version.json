@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 154,
+ "version": 155,
  "file": "index.html",
- "sha256": "22b985905eab3264ec308fbd8f10e96d2eb9ffa6efe5dd98eb4a33c1fc1c6dae",
- "note": "I livelli sono condivisi da tutti i materiali del progetto. Puoi dipingere sullo stesso livello passando da una superficie all’altra ed esportare le texture di uno, più materiali o tutti. Bridge evita di coprire la pittura con mappe invariate. Se Blender è aperto, salvalo e riaprilo per usare il plugin 1.5.2."
+ "sha256": "7ea51d2c3d07bd19ca5994548d3adf37b074411c48481d120ef2d45dae79f6c9",
+ "note": "Lo zoom segue la superficie anche sui modelli ridimensionati in Blender e nei progetti già salvati. Corretti il taglio della vista ravvicinata e il reticolo. Bridge aggiorna la scala al rientro e le nuove importazioni FBX rispettano le unità del file."
 }
