@@ -1,7 +1,7 @@
 {
  "channel": "studio",
- "version": 158,
+ "version": 159,
  "file": "index.html",
- "sha256": "dd1e55e9838d1d39f6cab1fdf8c342995c34a23bd257137cd8fe3e722054af0d",
- "note": "Anteprima 3D su un secondo monitor. Trascina la scheda oltre il bordo di PAN o scegli Apri in finestra esterna con il tasto destro. Richiede PAN Studio 1.0.11 o successivo. Annulla e Ripeti più leggeri su più materiali, meno memoria video occupata in Colore e copie di recupero in background."
+ "sha256": "56f222ca80c1c68c25103e51181fd384c19896be2725272ddfce729f0c46dcb5",
+ "note": "Rinomina i livelli con il tasto destro o con un doppio clic sul nome. Alt + clic sullo stesso occhio ripristina la visibilità iniziale anche dopo aver acceso altri livelli, oggetti o materiali. In Compose, Forza e Raggio regolano anche le mappe Offset importate e dipinte."
 }
